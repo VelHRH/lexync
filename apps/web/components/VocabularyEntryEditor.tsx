@@ -28,8 +28,9 @@ export function toDraft(entry: LibraryEntry): EntryDraft {
   };
 }
 
-export function VocabularyEntryEditor({ entry, draft, setDraft, saving, notice, online, offlineReason, onSubmit, onCancel, onClipChanged }: {
+export function VocabularyEntryEditor({ entry, entries, draft, setDraft, saving, notice, online, offlineReason, onSubmit, onCancel, onClipChanged }: {
   entry: LibraryEntry;
+  entries: LibraryEntry[];
   draft: EntryDraft;
   setDraft: Dispatch<SetStateAction<EntryDraft | null>>;
   saving: boolean;
@@ -41,6 +42,14 @@ export function VocabularyEntryEditor({ entry, draft, setDraft, saving, notice, 
   onClipChanged: () => void;
 }) {
   const draftExamples = draft.senses.flatMap((sense) => sense.examples);
+
+  function otherExpressionsSharing(exampleId: string | null) {
+    if (!exampleId) return [];
+    return entries
+      .filter((other) => other !== entry && other.senses.some((sense) => sense.examples.some((example) => example.id === exampleId)))
+      .map((other) => other.expression)
+      .sort((a, b) => a.localeCompare(b));
+  }
 
   function updateSense(index: number, update: (sense: DraftSense) => DraftSense) {
     setDraft((current) => current && ({ ...current, senses: current.senses.map((sense, senseIndex) => senseIndex === index ? update(sense) : sense) }));
@@ -122,6 +131,7 @@ export function VocabularyEntryEditor({ entry, draft, setDraft, saving, notice, 
         <button className="inline-button" type="button" disabled={!online} aria-describedby={offlineReason} aria-label={`Add translation to Sense ${senseIndex + 1}`} onClick={() => addTranslation(senseIndex)}>Add translation</button>
         {sense.examples.map((item) => {
           const exampleIndex = draftExamples.findIndex((exampleItem) => exampleItem.key === item.key);
+          const sharedWith = otherExpressionsSharing(item.id);
           return <div className="vocabulary-example-editor" key={item.key} role="group" aria-label={`Example ${exampleIndex + 1}`}>
             <button className="icon-button vocabulary-example-remove" type="button" disabled={!online} aria-describedby={offlineReason} aria-label={`Remove Example ${exampleIndex + 1}`} onClick={() => removeExample(senseIndex, item.key)}>
               <span aria-hidden="true">✕</span>
@@ -129,13 +139,14 @@ export function VocabularyEntryEditor({ entry, draft, setDraft, saving, notice, 
             <div className="vocabulary-example-fields">
               <div className="field">
                 <label htmlFor={`example-text-${item.key}`}>Example {exampleIndex + 1} text</label>
-                <textarea id={`example-text-${item.key}`} value={item.text} disabled={!online} onChange={(event) => updateExampleText(senseIndex, item.key, event.target.value)} />
+                <textarea id={`example-text-${item.key}`} value={item.text} disabled={!online} aria-describedby={sharedWith.length ? `example-shared-${item.key}` : undefined} onChange={(event) => updateExampleText(senseIndex, item.key, event.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor={`example-translation-${item.key}`}>Example {exampleIndex + 1} translation</label>
                 <textarea id={`example-translation-${item.key}`} value={item.translations[0]?.text ?? ''} disabled={!online} onChange={(event) => updateExampleTranslationText(senseIndex, item.key, event.target.value)} />
               </div>
             </div>
+            {sharedWith.length > 0 && <p className="vocabulary-example-shared" id={`example-shared-${item.key}`}>Also used by: {sharedWith.join(', ')}</p>}
             {draft.senses.length > 1 && <div className="field vocabulary-example-sense">
               <label id={`example-sense-${item.key}-label`}><span className="visually-hidden">Example {exampleIndex + 1} </span>Move to Sense</label>
               <Select id={`example-sense-${item.key}`} labelId={`example-sense-${item.key}-label`} value={sense.key} disabled={!online} onChange={(senseKey) => moveExample(item.key, senseKey)} options={draft.senses.map((option, optionIndex) => ({ value: option.key, label: `Sense ${optionIndex + 1} · ${option.translations[0]?.text || 'New Sense'}` }))} />

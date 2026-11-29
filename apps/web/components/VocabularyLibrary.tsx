@@ -501,6 +501,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           entry={entry}
           editor={draft?.id === entry.id ? <VocabularyEntryEditor
             entry={entry}
+            entries={entries}
             draft={draft}
             setDraft={setDraft}
             saving={saving}
