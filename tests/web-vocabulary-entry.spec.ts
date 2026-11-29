@@ -247,7 +247,7 @@ test.describe('web Vocabulary Entry library', () => {
     }
   });
 
-  test('lays out the Library search and progress filter in two rows with one selected chip', async ({ page }) => {
+  test('lays out the Library search and progress filter in one row on desktop and two rows on phones', async ({ page }) => {
     const account = credentials('web-library-controls');
     const { pair, client } = await registerWithPair(account);
     await createEntry(client, pair.id, 'casa', 'house');
@@ -257,25 +257,28 @@ test.describe('web Vocabulary Entry library', () => {
 
     const search = page.getByRole('searchbox', { name: 'Search vocabulary' });
     const group = progressStateFilter(page);
-    const toggle = page.getByRole('button', { name: 'Select', exact: true });
+    const mobile = test.info().project.name === 'web-vocabulary-mobile';
     await expect(search).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Select', exact: true })).toHaveCount(0);
     await expect(group.getByRole('radio')).toHaveCount(4);
     await expect(group.getByRole('radio', { checked: true })).toHaveCount(1);
     await expect(progressStateChip(page, 'all')).toBeChecked();
 
     const searchBox = (await search.boundingBox())!;
     const groupBox = (await group.boundingBox())!;
-    const toggleBox = (await toggle.boundingBox())!;
     const controlsBox = (await page.locator('.vocabulary-discovery-controls').boundingBox())!;
-    expect(Math.round(searchBox.width)).toBe(Math.round(controlsBox.width));
-    expect(groupBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
-    expect(Math.abs((toggleBox.y + toggleBox.height / 2) - (groupBox.y + groupBox.height / 2))).toBeLessThan(2);
-    expect(toggleBox.x).toBeGreaterThanOrEqual(groupBox.x + groupBox.width);
-    expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(controlsBox.x + controlsBox.width + 0.5);
+    if (mobile) {
+      expect(Math.round(searchBox.width)).toBe(Math.round(controlsBox.width));
+      expect(groupBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+    } else {
+      expect(Math.abs((searchBox.y + searchBox.height / 2) - (groupBox.y + groupBox.height / 2))).toBeLessThan(2);
+      expect(groupBox.x).toBeGreaterThanOrEqual(searchBox.x + searchBox.width);
+      expect(searchBox.width).toBeGreaterThan(groupBox.width);
+    }
+    expect(groupBox.x + groupBox.width).toBeLessThanOrEqual(controlsBox.x + controlsBox.width + 0.5);
     for (const chip of await group.getByRole('radio').all()) {
       const chipBox = (await chip.boundingBox())!;
       expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(groupBox.x + groupBox.width + 0.5);
-      expect(chipBox.height).toBeGreaterThanOrEqual(toggleBox.height - 2.5);
     }
     for (const chip of await page.locator('.progress-filter-chip').all()) {
       const lineHeight = await chip.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));

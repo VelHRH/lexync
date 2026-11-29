@@ -161,22 +161,8 @@ async function shelfRowCount(page: Page) {
   return collectionShelf(page).getByRole('button').evaluateAll((buttons) => new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size);
 }
 
-async function enterSelectMode(page: Page) {
-  const toggle = page.getByRole('button', { name: 'Select', exact: true });
-  if (await toggle.count()) await toggle.click();
-  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
-}
-
 function entrySummary(page: Page, expression: string) {
   return page.locator('summary').filter({ hasText: expression });
-}
-
-function entryCheckbox(page: Page, expression: string) {
-  return page.getByRole('checkbox', { name: `Select ${expression}` });
-}
-
-function selectionCount(page: Page) {
-  return page.getByRole('status').filter({ hasText: /Vocabulary Entr(?:y|ies) selected/ });
 }
 
 async function expandEntry(page: Page, expression: string) {
@@ -212,14 +198,6 @@ async function choosePickerOption(page: Page, label: string, option: string | Re
   await openPicker(page, label);
   await pickerListbox(page, label).getByRole('option', { name: option }).click();
   await expect(picker(page, label)).toHaveAttribute('aria-expanded', 'false');
-}
-
-async function fileSelectionInto(page: Page, name: string, typed: string) {
-  await openPicker(page, 'Collection to file into');
-  await picker(page, 'Collection to file into').fill(typed);
-  await pickerListbox(page, 'Collection to file into').getByRole('option', { name }).click();
-  await expect(picker(page, 'Collection to file into')).toHaveValue(name);
-  await page.getByRole('button', { name: 'File into Collection' }).click();
 }
 
 async function highlightedPickerOption(page: Page, label: string) {
@@ -1118,237 +1096,6 @@ test.describe('web Collections', () => {
     await expect(offlineNotice).toHaveCount(0);
   });
 
-  test('counts a Library selection and clears the whole selection in one action', async ({ page }) => {
-    const account = credentials('web-library-selection-count');
-    const { client, pairIds } = await register(account);
-    await createEntry(client, pairIds[0], 'hola', 'hello');
-    await createEntry(client, pairIds[0], 'adios', 'goodbye');
-    await createEntry(client, pairIds[0], 'casa', 'house');
-
-    await signIn(page, account);
-    await page.goto('/library');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await expect(selectionCount(page)).toHaveCount(0);
-
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await expect(selectionCount(page)).toHaveText('1 Vocabulary Entry selected');
-    await entryCheckbox(page, 'adios').check();
-    await entryCheckbox(page, 'casa').check();
-    await expect(selectionCount(page)).toHaveText('3 Vocabulary Entries selected');
-
-    await entryCheckbox(page, 'casa').uncheck();
-    await expect(selectionCount(page)).toHaveText('2 Vocabulary Entries selected');
-    await expect(entryCheckbox(page, 'casa')).not.toBeChecked();
-
-    await page.getByRole('button', { name: 'Clear selection' }).click();
-    await expect(selectionCount(page)).toHaveCount(0);
-    for (const expression of ['hola', 'adios', 'casa']) await expect(entryCheckbox(page, expression)).not.toBeChecked();
-  });
-
-  test('files a Library selection into an existing Collection chosen by typing its name', async ({ page }) => {
-    const account = credentials('web-library-selection-merge');
-    const { client, pairIds } = await register(account);
-    await createEntry(client, pairIds[0], 'hola', 'hello');
-    await createEntry(client, pairIds[0], 'adios', 'goodbye');
-    await createEntry(client, pairIds[0], 'casa', 'house');
-    const spanish = await languageIdFor(client, 'es');
-    const travel = await seedCollection(client, spanish, 'Travel');
-    await seedCollection(client, spanish, 'Kitchen');
-
-    await signIn(page, account);
-    await page.goto('/library');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await entryCheckbox(page, 'adios').check();
-    await expect(selectionCount(page)).toHaveText('2 Vocabulary Entries selected');
-
-    await openPicker(page, 'Collection to file into');
-    await picker(page, 'Collection to file into').fill('tra');
-    await expect(pickerOptions(page, 'Collection to file into')).toHaveCount(1);
-    await pickerListbox(page, 'Collection to file into').getByRole('option', { name: 'Travel' }).click();
-    await expect(picker(page, 'Collection to file into')).toHaveValue('Travel');
-    await page.getByRole('button', { name: 'File into Collection' }).click();
-
-    await expect(page.getByText('Filed 2 Vocabulary Entries into Travel.', { exact: true })).toBeVisible();
-    await expect(selectionCount(page)).toHaveCount(0);
-    await expect(entryCheckbox(page, 'hola')).not.toBeChecked();
-    await expect(entryCheckbox(page, 'adios')).not.toBeChecked();
-
-    await chooseCollection(page, /Travel/);
-    await expect(page).toHaveURL(`/library?collection=${travel}`);
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await expect(entrySummary(page, 'adios')).toBeVisible();
-    await expect(entrySummary(page, 'casa')).toHaveCount(0);
-  });
-
-  test('files a Library selection into a Collection named during the same action', async ({ page }) => {
-    const account = credentials('web-library-selection-new-collection');
-    const { client, pairIds } = await register(account);
-    await createEntry(client, pairIds[0], 'hola', 'hello');
-    await createEntry(client, pairIds[0], 'adios', 'goodbye');
-
-    await signIn(page, account);
-    await page.goto('/library');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await entryCheckbox(page, 'adios').check();
-    await expect(selectionCount(page)).toHaveText('2 Vocabulary Entries selected');
-
-    await page.getByRole('button', { name: 'File into new Collection' }).click();
-    const fileIntoNew = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Create and file' }) });
-    await expect(fileIntoNew).toBeVisible();
-    await fileIntoNew.getByLabel('Collection name').fill('Travel');
-    await fileIntoNew.getByRole('button', { name: 'Create and file' }).click();
-    await expect(fileIntoNew).toBeHidden();
-    await expect(page.getByText('Filed 2 Vocabulary Entries into Travel.', { exact: true })).toBeVisible();
-    await expect(selectionCount(page)).toHaveCount(0);
-    const travelOption = collectionCards(page).filter({ hasText: 'Travel' });
-    await expect(travelOption).toHaveCount(1);
-    await expect(travelOption).toContainText('2 entries');
-    await travelOption.click();
-    await expect(page).toHaveURL(/\/library\?collection=/);
-    await expectCollectionScope(page, 'Travel');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await expect(entrySummary(page, 'adios')).toBeVisible();
-  });
-
-  test('reports filing an Entry that is already a member as success without duplicating it', async ({ page }) => {
-    const account = credentials('web-library-selection-member');
-    const { client, pairIds } = await register(account);
-    const hola = await createEntry(client, pairIds[0], 'hola', 'hello');
-    const adios = await createEntry(client, pairIds[0], 'adios', 'goodbye');
-    const spanish = await languageIdFor(client, 'es');
-    const travel = await seedCollection(client, spanish, 'Travel');
-    await fileEntry(client, travel, hola.learningVocabularyEntryId);
-
-    await signIn(page, account);
-    await page.goto('/library');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await entryCheckbox(page, 'adios').check();
-    await fileSelectionInto(page, 'Travel', 'trav');
-
-    await expect(page.getByText('Filed 2 Vocabulary Entries into Travel.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Some Vocabulary Entries could not be filed into Travel')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Library' }).getByRole('alert')).toHaveCount(0);
-    await expect(selectionCount(page)).toHaveCount(0);
-
-    const members = (await snapshotCollections(client, spanish)).find((collection) => collection.id === travel)?.vocabularyEntryIds ?? [];
-    expect(members.filter((id) => id === hola.learningVocabularyEntryId)).toHaveLength(1);
-    expect(members).toContain(adios.learningVocabularyEntryId);
-  });
-
-  test('keeps other Collection memberships intact when filing a selection', async ({ page }) => {
-    const account = credentials('web-library-selection-other-collections');
-    const { client, pairIds } = await register(account);
-    const hola = await createEntry(client, pairIds[0], 'hola', 'hello');
-    await createEntry(client, pairIds[0], 'casa', 'house');
-    const spanish = await languageIdFor(client, 'es');
-    const places = await seedCollection(client, spanish, 'Places');
-    const travel = await seedCollection(client, spanish, 'Travel');
-    await fileEntry(client, places, hola.learningVocabularyEntryId);
-
-    await signIn(page, account);
-    await page.goto('/library');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await expect(selectionCount(page)).toHaveText('1 Vocabulary Entry selected');
-    await fileSelectionInto(page, 'Travel', 'trav');
-    await expect(page.getByText('Filed 1 Vocabulary Entry into Travel.', { exact: true })).toBeVisible();
-
-    await chooseCollection(page, /Places/);
-    await expect(page).toHaveURL(`/library?collection=${places}`);
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-
-    await chooseCollection(page, /Travel/);
-    await expect(page).toHaveURL(`/library?collection=${travel}`);
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-
-    expect(await snapshotCollections(client, spanish)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: places, vocabularyEntryIds: [hola.learningVocabularyEntryId] }),
-      expect.objectContaining({ id: travel, vocabularyEntryIds: [hola.learningVocabularyEntryId] }),
-    ]));
-  });
-
-  test('names the Entries that were not filed, keeps the selection, and leaves the rest filed', async ({ page }) => {
-    const account = credentials('web-library-selection-partial');
-    const { client, pairIds } = await register(account);
-    await createEntry(client, pairIds[0], 'hola', 'hello');
-    const adios = await createEntry(client, pairIds[0], 'adios', 'goodbye');
-    await createEntry(client, pairIds[0], 'casa', 'house');
-    const spanish = await languageIdFor(client, 'es');
-    const travel = await seedCollection(client, spanish, 'Travel');
-
-    await signIn(page, account);
-    await page.route('**/rest/v1/rpc/add_collection_membership', async (route) => {
-      if (!(route.request().postData() ?? '').includes(adios.learningVocabularyEntryId)) {
-        await route.continue();
-        return;
-      }
-      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'The Collection membership could not be stored.' }) });
-    });
-
-    await page.goto('/library');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await entryCheckbox(page, 'adios').check();
-    await entryCheckbox(page, 'casa').check();
-    await fileSelectionInto(page, 'Travel', 'trav');
-
-    await expect(page.getByText('Some Vocabulary Entries could not be filed into Travel: adios.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Filed 3 Vocabulary Entries into Travel.')).toHaveCount(0);
-    await expect(selectionCount(page)).toHaveText('3 Vocabulary Entries selected');
-    for (const expression of ['hola', 'adios', 'casa']) await expect(entryCheckbox(page, expression)).toBeChecked();
-
-    await chooseCollection(page, /Travel/);
-    await expect(page).toHaveURL(`/library?collection=${travel}`);
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await expect(entrySummary(page, 'casa')).toBeVisible();
-    await expect(entrySummary(page, 'adios')).toHaveCount(0);
-  });
-
-  test('drops the selection on a Collection scope change and on an Active Learning Language change', async ({ page }) => {
-    const account = credentials('web-library-selection-reset');
-    const { client, pairIds } = await register(account, [['es', 'en'], ['fr', 'en']]);
-    const hola = await createEntry(client, pairIds[0], 'hola', 'hello');
-    await createEntry(client, pairIds[0], 'adios', 'goodbye');
-    await createEntry(client, pairIds[1], 'bonjour', 'good day');
-    const spanish = await languageIdFor(client, 'es');
-    const french = await languageIdFor(client, 'fr');
-    const places = await seedCollection(client, spanish, 'Places');
-    await fileEntry(client, places, hola.learningVocabularyEntryId);
-
-    await signIn(page, account);
-    await page.goto('/library');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await entryCheckbox(page, 'adios').check();
-    await expect(selectionCount(page)).toHaveText('2 Vocabulary Entries selected');
-
-    await chooseCollection(page, /Places/);
-    await expect(page).toHaveURL(`/library?collection=${places}`);
-    await expect(selectionCount(page)).toHaveCount(0);
-    await expect(entryCheckbox(page, 'hola')).not.toBeChecked();
-
-    await entryCheckbox(page, 'hola').check();
-    await expect(selectionCount(page)).toHaveText('1 Vocabulary Entry selected');
-
-    await selectLearningLanguage(page, french);
-    await expectActiveLearningLanguage(page, french);
-    await expect(page).toHaveURL('/library');
-    await expect(entrySummary(page, 'bonjour')).toBeVisible();
-    await expect(selectionCount(page)).toHaveCount(0);
-    await enterSelectMode(page);
-    await expect(entryCheckbox(page, 'bonjour')).not.toBeChecked();
-  });
-
   test('adds a single Vocabulary Entry to the scoped Collection through the Entry picker', async ({ page }) => {
     const account = credentials('web-library-entry-picker');
     const { client, pairIds } = await register(account);
@@ -1434,53 +1181,19 @@ test.describe('web Collections', () => {
     await expect(pickerListbox(page, 'Vocabulary Entry to add').getByRole('option', { name: 'adios' })).toHaveCount(0);
   });
 
-  test('operates the filing and Entry pickers with the keyboard alone to a completed choice', async ({ page }) => {
+  test('operates the Entry picker with the keyboard alone to a completed choice', async ({ page }) => {
     const account = credentials('web-library-filing-keyboard');
     const { client, pairIds } = await register(account);
-    await createEntry(client, pairIds[0], 'hola', 'hello');
+    const hola = await createEntry(client, pairIds[0], 'hola', 'hello');
     await createEntry(client, pairIds[0], 'adios', 'goodbye');
     await createEntry(client, pairIds[0], 'casa', 'house');
     const spanish = await languageIdFor(client, 'es');
-    await seedCollection(client, spanish, 'Travel');
     const trips = await seedCollection(client, spanish, 'Trips');
+    await fileEntry(client, trips, hola.learningVocabularyEntryId);
 
     await signIn(page, account);
     await page.goto('/library');
     await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await expect(selectionCount(page)).toHaveText('1 Vocabulary Entry selected');
-
-    await picker(page, 'Collection to file into').focus();
-    await page.keyboard.press('ArrowDown');
-    await expect(picker(page, 'Collection to file into')).toHaveAttribute('aria-expanded', 'true');
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.type('zzz');
-    await expect(pickerOptions(page, 'Collection to file into')).toHaveCount(0);
-    await expect(pickerListbox(page, 'Collection to file into')).toContainText('No Collections match');
-    await expect(pickerAnnouncement(page, 'No Collections match')).toHaveText('No Collections match');
-
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.type('tr');
-    await expect(pickerAnnouncement(page, /options available/)).toHaveText('2 options available');
-    await page.keyboard.press('End');
-    await expectHighlightedPickerOption(page, 'Collection to file into', 'Trips');
-    await page.keyboard.press('ArrowUp');
-    await expectHighlightedPickerOption(page, 'Collection to file into', 'Travel');
-    await page.keyboard.press('Home');
-    await expectHighlightedPickerOption(page, 'Collection to file into', 'Travel');
-    await page.keyboard.press('ArrowDown');
-    await expectHighlightedPickerOption(page, 'Collection to file into', 'Trips');
-
-    await page.keyboard.press('Enter');
-    await expect(picker(page, 'Collection to file into')).toHaveAttribute('aria-expanded', 'false');
-    await expect(picker(page, 'Collection to file into')).toHaveValue('Trips');
-    await expect(pickerAnnouncement(page, 'Collection to file into: Trips')).toHaveText('Collection to file into: Trips');
-
-    await page.getByRole('button', { name: 'File into Collection' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Filed 1 Vocabulary Entry into Trips.', { exact: true })).toBeVisible();
-    await expect(selectionCount(page)).toHaveCount(0);
 
     await collectionCard(page, 'Trips').focus();
     await page.keyboard.press('Enter');
@@ -1580,34 +1293,6 @@ test.describe('web Collections', () => {
     expect(refused.error).not.toBeNull();
   });
 
-  test('reflects a Library merge in account_learning_snapshot', async ({ page }) => {
-    const account = credentials('web-library-merge-snapshot');
-    const { client, pairIds } = await register(account);
-    const hola = await createEntry(client, pairIds[0], 'hola', 'hello');
-    const adios = await createEntry(client, pairIds[0], 'adios', 'goodbye');
-    await createEntry(client, pairIds[0], 'casa', 'house');
-    const spanish = await languageIdFor(client, 'es');
-    const travel = await seedCollection(client, spanish, 'Travel');
-
-    await signIn(page, account);
-    await page.goto('/library');
-    await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await entryCheckbox(page, 'adios').check();
-    await fileSelectionInto(page, 'Travel', 'trav');
-    await expect(page.getByText('Filed 2 Vocabulary Entries into Travel.', { exact: true })).toBeVisible();
-
-    expect(await snapshotCollections(client, spanish)).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        id: travel,
-        name: 'Travel',
-        vocabularyEntryIds: expect.arrayContaining([hola.learningVocabularyEntryId, adios.learningVocabularyEntryId]),
-      }),
-    ]));
-    await expect(collectionCards(page).filter({ hasText: 'Travel' })).toContainText('2 entries');
-  });
-
   test('disables every Library filing control with a stated reason while offline', async ({ page }) => {
     const account = credentials('web-library-filing-offline');
     const { client, pairIds } = await register(account);
@@ -1623,19 +1308,12 @@ test.describe('web Collections', () => {
     await chooseCollection(page, /Travel/);
     await expect(page).toHaveURL(`/library?collection=${travel}`);
     const entry = await expandEntry(page, 'hola');
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await expect(selectionCount(page)).toHaveText('1 Vocabulary Entry selected');
-    await choosePickerOption(page, 'Collection to file into', 'Travel');
 
     await page.context().setOffline(true);
     const offlineNotice = page.getByText('You are offline. Vocabulary and Collection changes require a connection.', { exact: true });
     await expect(offlineNotice).toBeVisible();
     const filingControls = [
-      picker(page, 'Collection to file into'),
       picker(page, 'Vocabulary Entry to add'),
-      page.getByRole('button', { name: 'File into Collection' }),
-      page.getByRole('button', { name: 'File into new Collection' }),
       entry.getByRole('button', { name: 'Remove hola from Travel' }),
       entry.getByRole('button', { name: 'Add to collection' }),
     ];
@@ -1653,8 +1331,8 @@ test.describe('web Collections', () => {
     await expect(offlineNotice).toHaveCount(0);
   });
 
-  test('keeps the selection bar and the Collection controls free of horizontal overflow at phone width', async ({ page }) => {
-    const account = credentials('web-library-selection-overflow');
+  test('keeps the Collection controls free of horizontal overflow at phone width', async ({ page }) => {
+    const account = credentials('web-library-collection-overflow');
     const { client, pairIds } = await register(account);
     const hola = await createEntry(client, pairIds[0], 'hola', 'hello');
     await createEntry(client, pairIds[0], 'adios', 'goodbye');
@@ -1665,22 +1343,12 @@ test.describe('web Collections', () => {
     await signIn(page, account);
     await page.goto('/library');
     await expect(entrySummary(page, 'hola')).toBeVisible();
-    await enterSelectMode(page);
-    await entryCheckbox(page, 'hola').check();
-    await entryCheckbox(page, 'adios').check();
-    await expect(selectionCount(page)).toHaveText('2 Vocabulary Entries selected');
-    await expect(picker(page, 'Collection to file into')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'File into Collection' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'File into new Collection' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Clear selection' })).toBeVisible();
     if (test.info().project.name === 'web-collections-mobile') await assertNoHorizontalOverflow(page);
 
     await chooseCollection(page, /Travel plans/);
     await expect(page).toHaveURL(`/library?collection=${travel}`);
     await expect(page.getByText('Filtered by Travel plans for the long summer')).toBeVisible();
     await expect(picker(page, 'Vocabulary Entry to add')).toBeVisible();
-    await entryCheckbox(page, 'hola').check();
-    await expect(selectionCount(page)).toHaveText('1 Vocabulary Entry selected');
     if (test.info().project.name === 'web-collections-mobile') await assertNoHorizontalOverflow(page);
   });
 
