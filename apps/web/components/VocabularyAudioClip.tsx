@@ -109,7 +109,14 @@ export function VocabularyAudioClipPlayer({ entry }: { entry: LibraryEntry }) {
 
 export type AudioClipRecording = { blob: Blob; durationMs: number; url: string };
 
-export function useAudioClipRecorder({ declinedNotice }: { declinedNotice: string }) {
+function microphoneFailureNotice(error: unknown, continueHint: string) {
+  const name = error instanceof DOMException ? error.name : '';
+  if (name === 'NotAllowedError') return "Allow microphone access for this site in your browser settings, and for your browser in your phone's settings.";
+  if (name === 'NotFoundError') return `Lexync could not find a microphone on this device. ${continueHint}`;
+  return `Lexync could not use your microphone. ${continueHint}`;
+}
+
+export function useAudioClipRecorder({ continueHint }: { continueHint: string }) {
   const [recording, setRecording] = useState(false);
   const [preview, setPreview] = useState<AudioClipRecording | null>(null);
   const [notice, setNotice] = useState('');
@@ -150,8 +157,8 @@ export function useAudioClipRecorder({ declinedNotice }: { declinedNotice: strin
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      setNotice(declinedNotice);
+    } catch (error) {
+      setNotice(microphoneFailureNotice(error, continueHint));
       return;
     }
     microphone.current = stream;
@@ -294,7 +301,7 @@ export function VocabularyCaptureAudioRecorder({ busy, online, recorder }: { bus
 }
 
 export function VocabularyAudioClipRecorder({ entry, online, onChanged }: { entry: LibraryEntry; online: boolean; onChanged: () => void }) {
-  const recorder = useAudioClipRecorder({ declinedNotice: 'Lexync could not use your microphone. You can still edit and save this word.' });
+  const recorder = useAudioClipRecorder({ continueHint: 'You can still edit and save this word.' });
   const [busy, setBusy] = useState(false);
   const preview = recorder.preview;
 

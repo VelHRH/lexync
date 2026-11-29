@@ -963,7 +963,7 @@ test.describe('web Vocabulary Entry library', () => {
     await page.goto('/library');
     await page.getByRole('button', { name: 'Add vocabulary' }).click();
     await audioClipControls(page).getByRole('button', { name: 'Record pronunciation' }).click();
-    await expect(audioClipControls(page).getByText(/could not use your microphone/i)).toBeVisible();
+    await expect(audioClipControls(page).getByText("Allow microphone access for this site in your browser settings, and for your browser in your phone's settings.")).toBeVisible();
     await expect(audioClipControls(page).locator('[data-ui="vocabulary-audio-clip-preview"]')).toHaveCount(0);
 
     await page.getByLabel('Expression').fill('descubrir');
@@ -1146,7 +1146,7 @@ test.describe('web Vocabulary Entry library', () => {
     await page.goto('/library');
     await openEditor(page, 'casa');
     await audioClipControls(page).getByRole('button', { name: 'Record pronunciation' }).click();
-    await expect(audioClipControls(page).getByText(/could not use your microphone/i)).toBeVisible();
+    await expect(audioClipControls(page).getByText("Allow microphone access for this site in your browser settings, and for your browser in your phone's settings.")).toBeVisible();
     await expect(audioClipControls(page).locator('[data-ui="vocabulary-audio-clip-preview"]')).toHaveCount(0);
 
     await page.getByLabel('Sense 1 translation 1').fill('home');
@@ -1155,6 +1155,35 @@ test.describe('web Vocabulary Entry library', () => {
     await expandEntry(page, 'casa');
     await expect(page.getByText(/^home en$/)).toBeVisible();
   });
+
+  for (const { errorName, notice } of [
+    { errorName: 'NotFoundError', notice: 'Lexync could not find a microphone on this device. You can still edit and save this word.' },
+    { errorName: 'NotReadableError', notice: 'Lexync could not use your microphone. You can still edit and save this word.' },
+  ]) {
+    test(`explains a ${errorName} from the microphone and keeps the word saveable`, async ({ page }) => {
+      const account = credentials(`web-audio-${errorName.toLowerCase()}`);
+      const { client, pair } = await registerWithPair(account);
+      await createEntry(client, pair.id, 'casa', 'house');
+
+      await signIn(page, account);
+      await page.addInitScript((name) => {
+        Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+          configurable: true,
+          value: () => Promise.reject(new DOMException('Unavailable', name)),
+        });
+      }, errorName);
+      await page.goto('/library');
+      await openEditor(page, 'casa');
+      await audioClipControls(page).getByRole('button', { name: 'Record pronunciation' }).click();
+      await expect(audioClipControls(page).getByText(notice)).toBeVisible();
+
+      await page.getByLabel('Sense 1 translation 1').fill('home');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+      await expandEntry(page, 'casa');
+      await expect(page.getByText(/^home en$/)).toBeVisible();
+    });
+  }
 
   test('explains that a pronunciation cannot be recorded when the browser offers no microphone', async ({ page }) => {
     const account = credentials('web-audio-unsupported');

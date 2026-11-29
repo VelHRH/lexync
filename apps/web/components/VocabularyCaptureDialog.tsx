@@ -14,7 +14,7 @@ export type VocabularyCaptureDraft = { answerLanguage: string; example: string; 
 
 export function VocabularyCaptureDialog({ draft, language, onCaptured, onClose, open }: { draft?: VocabularyCaptureDraft; language: { id: string; languageTag: string }; onCaptured: (expression: string, clipNotice: string) => void | Promise<void>; onClose: () => void; open: boolean }) {
   const online = useOnlineStatus();
-  const recorder = useAudioClipRecorder({ declinedNotice: 'Lexync could not use your microphone. You can still save this word without a pronunciation.' });
+  const recorder = useAudioClipRecorder({ continueHint: 'You can still save this word without a pronunciation.' });
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [expression, setExpression] = useState('');
   const [answerLanguage, setAnswerLanguage] = useState('');
