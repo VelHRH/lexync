@@ -327,7 +327,8 @@ test.describe('web design system surfaces', () => {
 
     await page.locator('summary').filter({ hasText: 'casa' }).click();
     await page.getByRole('button', { name: 'Edit casa' }).click();
-    await expect(themedSelect(page, 'Example 1 Sense')).toBeVisible();
+    await page.getByRole('button', { name: 'Add Sense' }).click();
+    await expect(themedSelect(page, 'Example 1 Move to Sense')).toBeVisible();
     await expect(page.locator('select')).toHaveCount(0);
 
     const sources: string[] = [];

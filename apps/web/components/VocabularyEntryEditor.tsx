@@ -136,10 +136,10 @@ export function VocabularyEntryEditor({ entry, draft, setDraft, saving, notice, 
                 <textarea id={`example-translation-${item.key}`} value={item.translations[0]?.text ?? ''} disabled={!online} onChange={(event) => updateExampleTranslationText(senseIndex, item.key, event.target.value)} />
               </div>
             </div>
-            <div className="field vocabulary-example-sense">
-              <label id={`example-sense-${item.key}-label`}>Example {exampleIndex + 1} Sense</label>
+            {draft.senses.length > 1 && <div className="field vocabulary-example-sense">
+              <label id={`example-sense-${item.key}-label`}><span className="visually-hidden">Example {exampleIndex + 1} </span>Move to Sense</label>
               <Select id={`example-sense-${item.key}`} labelId={`example-sense-${item.key}-label`} value={sense.key} disabled={!online} onChange={(senseKey) => moveExample(item.key, senseKey)} options={draft.senses.map((option, optionIndex) => ({ value: option.key, label: `Sense ${optionIndex + 1} · ${option.translations[0]?.text || 'New Sense'}` }))} />
-            </div>
+            </div>}
           </div>;
         })}
         <button className="inline-button" type="button" disabled={!online} aria-describedby={offlineReason} aria-label={`Add Example to Sense ${senseIndex + 1}`} onClick={() => addExample(senseIndex)}>Add Example</button>

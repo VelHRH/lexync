@@ -457,7 +457,7 @@ test.describe('web Vocabulary Entry library', () => {
     await page.getByLabel('Sense 2 translation 1').fill('uncover');
     await page.getByRole('button', { name: 'Remove Example 2' }).click();
     await page.getByLabel('Example 1 text').fill('Quiero descubrir algo nuevo.');
-    await chooseOption(page, 'Example 1 Sense', { label: 'Sense 2 · uncover' });
+    await chooseOption(page, 'Example 1 Move to Sense', { label: 'Sense 2 · uncover' });
     await page.getByRole('button', { name: 'Add Example to Sense 2' }).click();
     await page.getByLabel('Example 2 text').fill('Descubrimos la respuesta.');
     await page.getByRole('button', { name: 'Save changes' }).press('Enter');
@@ -476,6 +476,43 @@ test.describe('web Vocabulary Entry library', () => {
     expect(JSON.stringify(snapshot)).toContain('descubrir algo');
     expect(JSON.stringify(snapshot)).toContain('Quiero descubrir algo nuevo.');
     expect(JSON.stringify(snapshot)).not.toContain('Esta ciudad es fácil de descubrir.');
+    if (test.info().project.name === 'web-vocabulary-mobile') {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    }
+  });
+
+  test('offers the Example Sense picker only when another Sense can take the Example', async ({ page }) => {
+    const account = credentials('web-move-example');
+    const { client, pair } = await registerWithPair(account);
+    await createEntry(client, pair.id, 'mover', 'to move', 'Voy a mover la mesa.');
+    await signIn(page, account);
+    await page.goto('/library');
+    await page.locator('summary').filter({ hasText: 'mover' }).click();
+    await page.getByRole('button', { name: 'Edit mover' }).click();
+    const example = page.getByRole('group', { name: 'Example 1' });
+    await expect(page.getByLabel('Example 1 text')).toHaveValue('Voy a mover la mesa.');
+    await expect(example.locator('label', { hasText: 'Move to Sense' })).toHaveCount(0);
+    await expect(themedSelect(page, 'Example 1 Move to Sense')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Add Sense' }).click();
+    await expect(example.locator('label', { hasText: 'Move to Sense' })).toBeVisible();
+    await expect(themedSelect(page, 'Example 1 Move to Sense')).toBeVisible();
+    await page.getByRole('button', { name: 'Remove Sense 2' }).click();
+    await expect(themedSelect(page, 'Example 1 Move to Sense')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Add Sense' }).click();
+    await page.getByLabel('Sense 2 translation 1').fill('to relocate');
+    await chooseOption(page, 'Example 1 Move to Sense', { label: 'Sense 2 · to relocate' });
+    await expect(page.getByRole('group', { name: 'Sense 2' }).getByLabel('Example 1 text')).toHaveValue('Voy a mover la mesa.');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.locator('summary').filter({ hasText: 'mover' })).toContainText('to relocate');
+
+    await page.locator('summary').filter({ hasText: 'mover' }).click();
+    await page.getByRole('button', { name: 'Edit mover' }).click();
+    const relocated = page.getByRole('group', { name: 'Sense 2' });
+    await expect(relocated.getByLabel('Sense 2 translation 1')).toHaveValue('to relocate');
+    await expect(relocated.getByLabel('Example 1 text')).toHaveValue('Voy a mover la mesa.');
+    await expect(page.getByRole('group', { name: 'Sense 1' }).getByLabel('Example 1 text')).toHaveCount(0);
     if (test.info().project.name === 'web-vocabulary-mobile') {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     }
