@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { glob, readFile } from 'node:fs/promises';
 import { materialsLinkName } from './support/navigation';
-import { chooseOption, expectSelectValue, themedSelect, themedSelectListbox } from './support/select';
+import { chooseOption, themedSelect, themedSelectListbox } from './support/select';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
@@ -271,64 +271,53 @@ test.describe('web design system surfaces', () => {
     await signIn(page, account);
     await page.goto('/library');
 
-    const label = 'Vocabulary Progress State';
+    await page.locator('summary').filter({ hasText: 'casa' }).click();
+    await page.getByRole('button', { name: 'Edit casa' }).click();
+    await page.getByRole('button', { name: 'Add Sense' }).click();
+
+    const label = 'Example 1 Move to Sense';
     const trigger = themedSelect(page, label);
     const listbox = themedSelectListbox(page, label);
+    const first = listbox.getByRole('option', { name: 'Sense 1 · house' });
+    const second = listbox.getByRole('option', { name: 'Sense 2 · New Sense' });
     await expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(trigger).toHaveAccessibleName(`${label} All states`);
-    await expectSelectValue(page, label, 'all');
+    await expect(trigger).toHaveAccessibleName(`${label} Sense 1 · house`);
 
     await trigger.focus();
     await trigger.press('ArrowDown');
     await expect(listbox).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await expect(listbox.getByRole('option', { name: 'All states' })).toBeFocused();
-    await expect(listbox.getByRole('option', { name: 'All states' })).toHaveAttribute('aria-selected', 'true');
-    await expect(listbox.getByRole('option', { name: 'All states' }).locator('[data-ui="select-check"]')).toBeVisible();
+    await expect(first).toBeFocused();
+    await expect(first).toHaveAttribute('aria-selected', 'true');
+    await expect(first.locator('[data-ui="select-check"]')).toBeVisible();
     await page.keyboard.press('ArrowDown');
-    await expect(listbox.getByRole('option', { name: 'New' })).toBeFocused();
-    await page.keyboard.press('End');
-    await expect(listbox.getByRole('option', { name: 'Learned' })).toBeFocused();
+    await expect(second).toBeFocused();
     await page.keyboard.press('Home');
-    await expect(listbox.getByRole('option', { name: 'All states' })).toBeFocused();
-    await page.keyboard.press('i');
-    await expect(listbox.getByRole('option', { name: 'In practice' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(listbox).toBeHidden();
-    await expect(trigger).toBeFocused();
-    await expectSelectValue(page, label, 'in-practice');
-    await expect(trigger).toHaveAccessibleName(`${label} In practice`);
-
-    await page.keyboard.press('Space');
-    await expect(listbox).toBeVisible();
-    await expect(listbox.getByRole('option', { name: 'In practice' })).toBeFocused();
-    await page.keyboard.press('l');
-    await expect(listbox.getByRole('option', { name: 'Learned' })).toBeFocused();
+    await expect(first).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(second).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(listbox).toBeHidden();
     await expect(trigger).toBeFocused();
-    await expectSelectValue(page, label, 'in-practice');
+    await expect(trigger).toHaveAccessibleName(`${label} Sense 1 · house`);
 
-    await page.keyboard.press('n');
+    await page.keyboard.press('Space');
     await expect(listbox).toBeVisible();
-    await expect(listbox.getByRole('option', { name: 'New' })).toBeFocused();
-    await page.keyboard.press(' ');
+    await expect(first).toBeFocused();
+    await page.keyboard.press('s');
+    await expect(second).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(listbox).toBeHidden();
-    await expectSelectValue(page, label, 'new');
 
-    await chooseOption(page, label, { label: 'All states' });
-    await expectSelectValue(page, label, 'all');
     await trigger.click();
     await expect(listbox).toBeVisible();
-    await page.locator('.vocabulary-discovery-controls').click({ position: { x: 2, y: 2 } });
+    await page.locator('.vocabulary-editor').click({ position: { x: 2, y: 2 } });
     await expect(listbox).toBeHidden();
-    await expectSelectValue(page, label, 'all');
+    await expect(trigger).toHaveAccessibleName(`${label} Sense 1 · house`);
 
-    await page.locator('summary').filter({ hasText: 'casa' }).click();
-    await page.getByRole('button', { name: 'Edit casa' }).click();
-    await page.getByRole('button', { name: 'Add Sense' }).click();
-    await expect(themedSelect(page, 'Example 1 Move to Sense')).toBeVisible();
+    await chooseOption(page, label, { label: 'Sense 2 · New Sense' });
+    await expect(themedSelect(page, label)).toHaveAccessibleName(`${label} Sense 2 · New Sense`);
     await expect(page.locator('select')).toHaveCount(0);
 
     const sources: string[] = [];

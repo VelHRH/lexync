@@ -23,7 +23,3 @@ export async function chooseOption(page: Page, label: string, choice: OptionChoi
   await option.click();
   await expect(listbox).toBeHidden();
 }
-
-export async function expectSelectValue(page: Page, label: string, value: string) {
-  await expect(themedSelect(page, label)).toHaveAttribute('data-value', value);
-}

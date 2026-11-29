@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
 import { selectLearningLanguage } from './support/language-switcher';
 import { PROGRESS_STATE_COPY, defaultVocabulary, fileEntry, practiceStreaks, practiseToMixedStates, seedCollection, seedEntries, stateOf, statesOf } from './support/vocabulary-progress';
-import { chooseOption, expectSelectValue, themedSelect } from './support/select';
+import { chooseOption, themedSelect } from './support/select';
+import { chooseProgressState, progressStateChip, progressStateFilter } from './support/library-filter';
 import { addEntryToCollection, createCollectionFromEntry, entryCollectionPicker, openEntryCollectionPicker, removeFromCollectionButton } from './support/entry-collections';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
@@ -233,17 +234,65 @@ test.describe('web Vocabulary Entry library', () => {
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(entries.length);
 
     for (const [state, expected] of [['learned', tally.learned], ['in-practice', tally.inPractice], ['new', tally.new]] as const) {
-      await chooseOption(page, 'Vocabulary Progress State', state);
+      await chooseProgressState(page, state);
       await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(expected);
       await expect(page.locator(`[data-ui="entry-progress-state"][data-state="${state}"]`)).toHaveCount(expected);
       await expect(page.locator('.library-toolbar')).toContainText(`${expected} shown`);
     }
 
-    await chooseOption(page, 'Vocabulary Progress State', 'all');
+    await chooseProgressState(page, 'all');
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(entries.length);
     if (test.info().project.name === 'web-vocabulary-mobile') {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     }
+  });
+
+  test('lays out the Library search and progress filter in two rows with one selected chip', async ({ page }) => {
+    const account = credentials('web-library-controls');
+    const { pair, client } = await registerWithPair(account);
+    await createEntry(client, pair.id, 'casa', 'house');
+    if (test.info().project.name === 'web-vocabulary-mobile') await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, account);
+    await page.goto('/library');
+
+    const search = page.getByRole('searchbox', { name: 'Search vocabulary' });
+    const group = progressStateFilter(page);
+    const toggle = page.getByRole('button', { name: 'Select', exact: true });
+    await expect(search).toBeVisible();
+    await expect(group.getByRole('radio')).toHaveCount(4);
+    await expect(group.getByRole('radio', { checked: true })).toHaveCount(1);
+    await expect(progressStateChip(page, 'all')).toBeChecked();
+
+    const searchBox = (await search.boundingBox())!;
+    const groupBox = (await group.boundingBox())!;
+    const toggleBox = (await toggle.boundingBox())!;
+    const controlsBox = (await page.locator('.vocabulary-discovery-controls').boundingBox())!;
+    expect(Math.round(searchBox.width)).toBe(Math.round(controlsBox.width));
+    expect(groupBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+    expect(Math.abs((toggleBox.y + toggleBox.height / 2) - (groupBox.y + groupBox.height / 2))).toBeLessThan(2);
+    expect(toggleBox.x).toBeGreaterThanOrEqual(groupBox.x + groupBox.width);
+    expect(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(controlsBox.x + controlsBox.width + 0.5);
+    for (const chip of await group.getByRole('radio').all()) {
+      const chipBox = (await chip.boundingBox())!;
+      expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(groupBox.x + groupBox.width + 0.5);
+      expect(chipBox.height).toBeGreaterThanOrEqual(toggleBox.height - 2.5);
+    }
+    for (const chip of await page.locator('.progress-filter-chip').all()) {
+      const lineHeight = await chip.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
+      const textHeight = await chip.locator('span').evaluate((element) => element.getBoundingClientRect().height);
+      expect(textHeight).toBeLessThan(lineHeight * 1.5);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+
+    await chooseProgressState(page, 'learned');
+    await expect(group.getByRole('radio', { checked: true })).toHaveCount(1);
+    await expect(progressStateChip(page, 'all')).not.toBeChecked();
+    await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(0);
+    await page.keyboard.press('ArrowLeft');
+    await expect(progressStateChip(page, 'in-practice')).toBeChecked();
+    await expect(progressStateChip(page, 'in-practice')).toBeFocused();
+    await chooseProgressState(page, 'all');
+    await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(1);
   });
 
   test('shows an Entry with its details and no Suspend or Resume action', async ({ page }) => {
@@ -275,9 +324,8 @@ test.describe('web Vocabulary Entry library', () => {
     await page.getByLabel('Translation', { exact: true }).fill('to discover');
     await page.getByLabel('Example (optional)', { exact: true }).fill('Quiero descubrir la ciudad.');
 
-    await themedSelect(page, 'Vocabulary Progress State').dispatchEvent('click');
-    await page.locator('#vocabulary-progress-state-listbox [role="option"][data-value="new"]').dispatchEvent('click');
-    await expectSelectValue(page, 'Vocabulary Progress State', 'new');
+    await progressStateChip(page, 'new').dispatchEvent('click');
+    await expect(progressStateChip(page, 'new')).toBeChecked();
 
     const secondPage = await page.context().newPage();
     await secondPage.goto('/');

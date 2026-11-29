@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectActiveLearningLanguage, selectLearningLanguage } from './support/language-switcher';
 import { materialsLinkName } from './support/navigation';
 import { defaultVocabulary, practiceStreaks, practiseToMixedStates, seedEntries, stateOf } from './support/vocabulary-progress';
-import { chooseOption } from './support/select';
+import { chooseProgressState } from './support/library-filter';
 import { addEntryToCollection, removeFromCollectionButton } from './support/entry-collections';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
@@ -595,7 +595,7 @@ test.describe('web Collections', () => {
     await expectCollectionScope(page, 'Places');
 
     await page.getByLabel('Search vocabulary').fill('');
-    await chooseOption(page, 'Vocabulary Progress State', 'learned');
+    await chooseProgressState(page, 'learned');
     await chooseCollection(page, /Sky/);
     await expect(page).toHaveURL(`/library?collection=${sky}`);
     await expect(page.getByRole('heading', { name: 'Nothing here right now.' })).toBeVisible();
@@ -627,7 +627,7 @@ test.describe('web Collections', () => {
     await signIn(page, account);
     await page.goto('/library');
     await chooseCollection(page, /Travel/);
-    await chooseOption(page, 'Vocabulary Progress State', 'learned');
+    await chooseProgressState(page, 'learned');
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(learnedInTravel.length);
     for (const row of learnedInTravel) await expect(entrySummary(page, row.expression)).toBeVisible();
     for (const row of unfiled) await expect(entrySummary(page, row.expression)).toHaveCount(0);
@@ -649,7 +649,7 @@ test.describe('web Collections', () => {
 
     await chooseFromAllCollections(page, 'Not in a Collection');
     await expect(page.getByText('No learned Vocabulary Entries outside a Collection.', { exact: true })).toBeVisible();
-    await chooseOption(page, 'Vocabulary Progress State', 'new');
+    await chooseProgressState(page, 'new');
     for (const row of unfiled) await expect(entrySummary(page, row.expression)).toBeVisible();
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(unfiled.length);
 
