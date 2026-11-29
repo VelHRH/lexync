@@ -1332,7 +1332,7 @@ test.describe('web Collections', () => {
   });
 
   test('keeps the Collection controls free of horizontal overflow at phone width', async ({ page }) => {
-    const account = credentials('web-library-selection-overflow');
+    const account = credentials('web-library-collection-overflow');
     const { client, pairIds } = await register(account);
     const hola = await createEntry(client, pairIds[0], 'hola', 'hello');
     await createEntry(client, pairIds[0], 'adios', 'goodbye');
