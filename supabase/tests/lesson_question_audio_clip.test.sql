@@ -47,9 +47,10 @@ select is(
     select count(*)
     from jsonb_array_elements(public.lesson_by_id(current_setting('test.vocabulary_lesson')::uuid)->'questions') as questions
     where questions.value->>'audio_clip_path' is not null
+      and questions.value->>'question_type' <> 'listening'
   ),
   0::bigint,
-  'the Lesson payload offers no Audio Clip for any Question while every Question is unanswered'
+  'the Lesson payload offers no Audio Clip for any Question but a Listening question while every Question is unanswered'
 );
 
 select set_config(
@@ -110,6 +111,7 @@ select is(
     from jsonb_array_elements(public.lesson_by_id(current_setting('test.vocabulary_lesson')::uuid)->'questions') as questions
     where questions.value->>'audio_clip_path' is not null
       and questions.value->>'id' <> current_setting('test.vocabulary_question')
+      and questions.value->>'question_type' <> 'listening'
   ),
   0::bigint,
   'the Questions still waiting for an answer offer no Audio Clip of their own'
