@@ -172,6 +172,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'], launchOptions: { args: fakeMediaDeviceArgs } },
     },
     {
+      name: 'web-listening-question',
+      testMatch: /web-listening-question\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], launchOptions: { args: fakeMediaDeviceArgs } },
+    },
+    {
+      name: 'web-listening-question-mobile',
+      testMatch: /web-listening-question\.spec\.ts/,
+      use: { ...devices['Pixel 7'], launchOptions: { args: fakeMediaDeviceArgs } },
+    },
+    {
       name: 'web-collection-lesson',
       testMatch: /web-collection-lesson\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 
 type LessonQuestion = {
   ordinal: number;
-  question_type: 'translation' | 'cloze';
+  question_type: 'translation' | 'cloze' | 'listening';
   direction: 'recognition' | 'recall' | null;
   selected_answer: string | null;
   correct_answer: string | null;
@@ -59,7 +59,7 @@ function numberValue(value: unknown, fallback: number): number {
 
 function parseQuestion(value: unknown): LessonQuestion | null {
   if (!isRecord(value)) return null;
-  const questionType = value.question_type === 'translation' || value.question_type === 'cloze' ? value.question_type : null;
+  const questionType = value.question_type === 'translation' || value.question_type === 'cloze' || value.question_type === 'listening' ? value.question_type : null;
   const direction = value.direction === 'recognition' || value.direction === 'recall' ? value.direction : value.direction === null ? null : undefined;
   if (!questionType || direction === undefined || typeof value.ordinal !== 'number') return null;
   return {
@@ -120,7 +120,7 @@ function percentage(lesson: CompletedLesson): number {
 }
 
 function QuestionDetail({ question }: { question: LessonQuestion }) {
-  const typeLabel = question.question_type === 'cloze' ? 'Cloze' : 'Translation';
+  const typeLabel = question.question_type === 'cloze' ? 'Cloze' : question.question_type === 'listening' ? 'Listening' : 'Translation';
   return <li className="lesson-history-question">
     <div className="lesson-history-question-heading"><strong>{typeLabel}</strong>{question.direction && <span>{question.direction === 'recognition' ? 'Recognition' : 'Recall'}</span>}</div>
     <dl className="lesson-history-question-details">

@@ -471,6 +471,12 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .audio-clip-glyph svg { width: .85rem; height: .85rem; fill: currentColor; }
 .audio-clip[data-playing='true'] .audio-clip-glyph { background: var(--web-primary); color: var(--lexync-color-white); }
 .audio-clip-length { font-family: var(--lexync-type-family-body); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); font-variant-numeric: tabular-nums; }
+.audio-clip-action { font-family: var(--lexync-type-family-body); font-size: var(--lexync-type-size-lg); font-weight: var(--lexync-type-weight-bold); }
+.audio-clip-listening .audio-clip-control { gap: var(--lexync-space-3); min-height: 4rem; padding: .5rem 1.4rem .5rem .5rem; }
+.audio-clip-listening .audio-clip-glyph { width: 3rem; height: 3rem; }
+.audio-clip-listening .audio-clip-glyph svg { width: 1.15rem; height: 1.15rem; }
+.audio-clip-listening .audio-clip-length { color: var(--web-muted); }
+.lesson-listening { display: flex; align-items: center; min-height: 4.4rem; }
 .audio-clip-note { color: var(--lexync-color-danger); font-size: var(--lexync-type-size-xs); font-weight: var(--lexync-type-weight-bold); }
 .audio-clip-recording { display: inline-flex; align-items: center; gap: var(--lexync-space-2); min-height: 2.75rem; color: var(--web-ink); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); }
 .vocabulary-capture-pending { display: flex; align-items: center; gap: var(--lexync-space-2); }

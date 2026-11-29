@@ -102,6 +102,79 @@ export function AudioClipPlayer({ dataUi, durationMs, expression, path }: { data
   />;
 }
 
+export function ListeningClip({ dataUi, durationMs, path, onUnavailable }: { dataUi: string; durationMs: number | null; path: string; onUnavailable: () => void }) {
+  const element = useRef<HTMLAudioElement | null>(null);
+  const unavailable = useRef(onUnavailable);
+  const [ready, setReady] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [played, setPlayed] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [length, setLength] = useState(durationMs && durationMs > 0 ? durationMs / 1000 : 0);
+
+  useEffect(() => {
+    unavailable.current = onUnavailable;
+  }, [onUnavailable]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const audio = element.current;
+    void (async () => {
+      const resolved = await signedClipUrl(path);
+      if (cancelled || !audio) return;
+      if (!resolved) {
+        unavailable.current();
+        return;
+      }
+      audio.src = resolved;
+      setReady(true);
+      await audio.play().catch(() => undefined);
+    })();
+    return () => {
+      cancelled = true;
+      audio?.pause();
+    };
+  }, [path]);
+
+  async function play() {
+    const audio = element.current;
+    if (!audio || !ready) return;
+    audio.currentTime = 0;
+    setPosition(0);
+    await audio.play().catch(() => undefined);
+  }
+
+  const progress = length > 0 ? Math.min(1, position / length) : 0;
+  const label = played ? 'Replay the Expression' : 'Play the Expression';
+
+  return <span className="audio-clip audio-clip-listening" data-playing={playing ? 'true' : undefined}>
+    <button
+      className="audio-clip-control"
+      type="button"
+      style={{ ['--audio-clip-progress' as string]: progress }}
+      aria-label={label}
+      disabled={!ready}
+      onClick={(event) => { event.preventDefault(); void play(); }}
+    >
+      <span className="audio-clip-glyph" aria-hidden="true">
+        <svg viewBox="0 0 16 16" focusable="false">{playing ? <path d="M2 6h2.5L8 3v10L4.5 10H2zm8.2-1.6a4.5 4.5 0 0 1 0 7.2l-.9-1.2a3 3 0 0 0 0-4.8zm1.8-2.4a7.5 7.5 0 0 1 0 12l-.9-1.2a6 6 0 0 0 0-9.6z" /> : played ? <path d="M8 2.5a5.5 5.5 0 1 1-5.2 3.7l1.4.5A4 4 0 1 0 8 4v2L4.8 3.25 8 .5z" /> : <path d="M5.2 3.2 12.6 8l-7.4 4.8z" />}</svg>
+      </span>
+      <span className="audio-clip-action" aria-hidden="true">{played ? 'Replay' : 'Play'}</span>
+      {length > 0 && <span className="audio-clip-length" aria-hidden="true">{clipLength(playing ? position : length)}</span>}
+    </button>
+    <audio
+      ref={element}
+      data-ui={dataUi}
+      preload="auto"
+      onPlay={() => { setPlaying(true); setPlayed(true); }}
+      onPause={() => setPlaying(false)}
+      onEnded={() => { setPlaying(false); setPosition(0); }}
+      onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
+      onLoadedMetadata={(event) => { if (Number.isFinite(event.currentTarget.duration)) setLength(event.currentTarget.duration); }}
+      onError={() => { if (element.current?.getAttribute('src')) unavailable.current(); }}
+    />
+  </span>;
+}
+
 export function VocabularyAudioClipPlayer({ entry }: { entry: LibraryEntry }) {
   if (!entry.audioClipPath) return null;
   return <AudioClipPlayer dataUi="vocabulary-audio-clip" durationMs={entry.audioClipDurationMs} expression={entry.expression} path={entry.audioClipPath} />;

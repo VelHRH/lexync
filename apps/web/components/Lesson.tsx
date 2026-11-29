@@ -1,16 +1,16 @@
 'use client';
 
 import { languageName } from '@lexync/domain';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
 import { BrandMark } from './BrandArtwork';
 import { newlyExtendedStreak, readDailyStreak, reportLearnerTimezone, streakDays, type DailyStreak } from '../lib/dailyStreak';
 import { StreakFlame } from './DailyStreak';
-import { AudioClipPlayer } from './VocabularyAudioClip';
+import { AudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 
-type LessonQuestionType = 'translation' | 'cloze';
+type LessonQuestionType = 'translation' | 'cloze' | 'listening';
 type LessonDirection = 'recognition' | 'recall';
 
 type LessonQuestion = {
@@ -75,9 +75,9 @@ function unwrapLesson(value: unknown): unknown {
 function parseQuestion(value: unknown): LessonQuestion | null {
   if (!isRecord(value)) return null;
   const choices = Array.isArray(value.choices) ? value.choices.filter((choice): choice is string => typeof choice === 'string') : [];
-  const questionType = value.question_type === 'cloze' ? 'cloze' : value.question_type === 'translation' ? 'translation' : null;
+  const questionType = value.question_type === 'cloze' ? 'cloze' : value.question_type === 'translation' ? 'translation' : value.question_type === 'listening' ? 'listening' : null;
   const direction = value.direction === 'recall' ? 'recall' : value.direction === 'recognition' ? 'recognition' : null;
-  if (typeof value.id !== 'string' || typeof value.ordinal !== 'number' || typeof value.prompt !== 'string' || !questionType || (questionType === 'translation' && !direction) || (questionType === 'cloze' && value.direction !== null) || choices.length < 2) return null;
+  if (typeof value.id !== 'string' || typeof value.ordinal !== 'number' || typeof value.prompt !== 'string' || !questionType || (questionType === 'translation' && !direction) || (questionType === 'listening' && direction !== 'recognition') || (questionType === 'cloze' && value.direction !== null) || choices.length < 2) return null;
   return {
     id: value.id,
     ordinal: value.ordinal,
@@ -176,6 +176,7 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
   const [captureStatusMessage, setCaptureStatusMessage] = useState('');
   const [captureClipNotice, setCaptureClipNotice] = useState('');
   const [extendedStreak, setExtendedStreak] = useState<number | null>(null);
+  const [unheardQuestionIds, setUnheardQuestionIds] = useState<string[]>([]);
   const [streakMomentShown, setStreakMomentShown] = useState(false);
   const streakBeforeRef = useRef<Promise<DailyStreak | null> | null>(null);
   const lessonRequestId = useRef(0);
@@ -403,6 +404,10 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
     return () => cancelAnimationFrame(frame);
   }, [extendedStreak, isComplete]);
 
+  const presentedAsListening = Boolean(question && question.question_type === 'listening' && question.audio_clip_path && !unheardQuestionIds.includes(question.id));
+  const listening = Boolean(presentedAsListening && question?.audio_clip_path && !questionAnswered(question) && !selectedChoice);
+  const showAsRecognition = useCallback((unheardQuestionId: string) => setUnheardQuestionIds((current) => current.includes(unheardQuestionId) ? current : [...current, unheardQuestionId]), []);
+
   const feedback = question?.is_correct === true ? 'correct' : question?.is_correct === false ? 'incorrect' : '';
   useEffect(() => {
     if (feedback) feedbackCardRef.current?.scrollIntoView({ block: 'nearest' });
@@ -436,10 +441,13 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
           </div>
         </div>
         <section className="lesson-question" role="region" aria-label="Lesson question" ref={lesson.source === 'dynamic' ? captureContainerRef : undefined}>
-          <p className="lesson-direction">{question.question_type === 'cloze' ? 'Cloze' : question.direction === 'recall' ? 'Recall' : 'Recognition'}{question.question_type === 'translation' && question.answer_language_tag ? ` · ${question.answer_language_tag}` : ''}</p>
-          <h1 id="lesson-question-heading">{question.prompt}</h1>
+          <p className="lesson-direction">{question.question_type === 'cloze' ? 'Cloze' : presentedAsListening ? 'Listening' : question.direction === 'recall' ? 'Recall' : 'Recognition'}{question.question_type !== 'cloze' && question.answer_language_tag ? ` · ${question.answer_language_tag}` : ''}</p>
+          {listening && question.audio_clip_path ? <div className="lesson-listening">
+            <h1 className="visually-hidden" id="lesson-question-heading">Listen to the Expression</h1>
+            <ListeningClip dataUi="lesson-listening-clip" durationMs={question.audio_clip_duration_ms} key={question.id} onUnavailable={() => showAsRecognition(question.id)} path={question.audio_clip_path} />
+          </div> : <h1 id="lesson-question-heading">{question.prompt}</h1>}
           <fieldset className="lesson-choices">
-            <legend>{question.question_type === 'cloze' ? 'Choose the missing expression.' : question.direction === 'recall' ? 'Choose the matching Learning Language expression.' : 'Choose the best answer.'}</legend>
+            <legend>{question.question_type === 'cloze' ? 'Choose the missing expression.' : presentedAsListening ? 'Choose the meaning of what you hear.' : question.direction === 'recall' ? 'Choose the matching Learning Language expression.' : 'Choose the best answer.'}</legend>
             {question.choices.map((choice) => {
               const isSelected = selectedChoice === choice || question.selected_answer === choice;
               const isCorrect = question.correct_answer === choice;
