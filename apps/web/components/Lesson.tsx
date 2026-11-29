@@ -405,7 +405,7 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
   }, [extendedStreak, isComplete]);
 
   const presentedAsListening = Boolean(question && question.question_type === 'listening' && question.audio_clip_path && !unheardQuestionIds.includes(question.id));
-  const listening = Boolean(presentedAsListening && question?.audio_clip_path && !questionAnswered(question) && !selectedChoice);
+  const listening = Boolean(question && presentedAsListening && !questionAnswered(question) && !selectedChoice);
   const showAsRecognition = useCallback((unheardQuestionId: string) => setUnheardQuestionIds((current) => current.includes(unheardQuestionId) ? current : [...current, unheardQuestionId]), []);
 
   const feedback = question?.is_correct === true ? 'correct' : question?.is_correct === false ? 'incorrect' : '';
