@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Collection, LibraryEntry } from '../lib/libraryStore';
 import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
 import { SearchablePicker } from './SearchablePicker';
@@ -14,19 +14,14 @@ export function newCollectionChangeKey(entry: LibraryEntry) {
   return `add:new:${entry.learningVocabularyEntryId}`;
 }
 
-export function VocabularyEntryCard({ entry, editor, selecting, selected, filing, memberCollections, otherCollections, changingMembership, online, offlineReason, onSelectClick, onSelectChange, onChangeMembership, onCreateCollection, onEdit, onDelete, onClipChanged }: {
+export function VocabularyEntryCard({ entry, editor, memberCollections, otherCollections, changingMembership, online, offlineReason, onChangeMembership, onCreateCollection, onEdit, onDelete, onClipChanged }: {
   entry: LibraryEntry;
   editor: ReactNode;
-  selecting: boolean;
-  selected: boolean;
-  filing: boolean;
   memberCollections: Collection[];
   otherCollections: Collection[];
   changingMembership: string;
   online: boolean;
   offlineReason: string | undefined;
-  onSelectClick: (event: MouseEvent<HTMLInputElement>) => void;
-  onSelectChange: (selected: boolean) => void;
   onChangeMembership: (collection: Collection, member: boolean) => void;
   onCreateCollection: (name: string) => void;
   onEdit: () => void;
@@ -58,18 +53,7 @@ export function VocabularyEntryCard({ entry, editor, selecting, selected, filing
   }
 
   return (
-    <article className="vocabulary-entry-item" data-selected={selected} data-has-clip={entry.audioClipPath ? 'true' : undefined}>
-      {selecting && <label className="vocabulary-entry-select">
-        <input
-          type="checkbox"
-          checked={selected}
-          disabled={filing}
-          aria-label={`Select ${entry.expression}`}
-          onClick={onSelectClick}
-          onChange={(event) => onSelectChange(event.target.checked)}
-        />
-        <span className="vocabulary-entry-select-mark" aria-hidden="true" />
-      </label>}
+    <article className="vocabulary-entry-item" data-has-clip={entry.audioClipPath ? 'true' : undefined}>
       {entry.audioClipPath && <span className="vocabulary-entry-audio" data-ui="vocabulary-row-audio"><VocabularyAudioClipPlayer entry={entry} /></span>}
       <details className="vocabulary-entry" open={editor ? true : undefined}>
         <summary>

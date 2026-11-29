@@ -40,21 +40,16 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const [collectionRequest, setCollectionRequest] = useState<CollectionDialogRequest | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<LibraryEntry | null>(null);
   const [collectionNotice, setCollectionNotice] = useState('');
-  const [selection, setSelection] = useState<{ scope: string; ids: string[] }>({ scope: ALL_VOCABULARY_SCOPE, ids: [] });
-  const [fileTargetId, setFileTargetId] = useState('');
   const [entryToAddId, setEntryToAddId] = useState('');
   const [filing, setFiling] = useState(false);
   const [fileNotice, setFileNotice] = useState('');
   const [fileError, setFileError] = useState('');
   const [practiceError, setPracticeError] = useState('');
   const [practiceStarting, setPracticeStarting] = useState(false);
-  const [selecting, setSelecting] = useState(false);
   const [showAllCollections, setShowAllCollections] = useState(false);
   const online = useOnlineStatus();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
   const allCollectionsSearchRef = useRef<HTMLInputElement>(null);
-  const lastSelectedIndex = useRef<number | null>(null);
-  const fileIntoNewCollectionRef = useRef<HTMLButtonElement>(null);
 
   const pairIdsKey = useMemo(
     () => pairs.filter((pair) => pair.learningLanguageId === language.id).map((pair) => pair.id).sort().join(','),
@@ -84,7 +79,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   }, [language.id, online, pairIds]);
 
   useEffect(() => {
-    queueMicrotask(() => { setSelection({ scope: ALL_VOCABULARY_SCOPE, ids: [] }); setShowAllCollections(false); });
+    queueMicrotask(() => setShowAllCollections(false));
   }, [language.id]);
 
   useEffect(() => {
@@ -247,11 +242,9 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   }, [selectedCollectionId]);
 
   function selectCollectionScope(id: string) {
-    setFileTargetId('');
     setEntryToAddId('');
     setFileNotice('');
     setFileError('');
-    setSelection({ scope: id, ids: [] });
     router.replace(id === ALL_VOCABULARY_SCOPE ? '/library' : `/library?collection=${encodeURIComponent(id)}`);
   }
 
@@ -263,50 +256,12 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     const haystacks = [entry.expression, ...entry.senses.flatMap((sense) => sense.translations.map((item) => item.text))].map(normalizeSearchText);
     return matchesProgress && matchesCollection && (!normalizedQuery || haystacks.some((text) => text.includes(normalizedQuery)));
   });
-  const selectedEntryIds = selection.scope === selectedCollectionId ? selection.ids : [];
-  const selectedEntries = entries.filter((entry) => selectedEntryIds.includes(entry.learningVocabularyEntryId));
-  const selectionAnnouncement = selectedEntries.length > 0 ? `${selectedEntries.length} ${selectedEntries.length === 1 ? 'Vocabulary Entry' : 'Vocabulary Entries'} selected` : '';
-  const fileTarget = collections.find((collection) => collection.id === fileTargetId);
-  const fileTargetOptions = collections.map((collection) => ({ id: collection.id, label: collection.name }));
   const addableEntryOptions = entries
     .filter((entry) => !selectedCollectionEntryIds.has(entry.learningVocabularyEntryId))
     .map((entry) => ({ id: entry.learningVocabularyEntryId, label: entry.expression, keywords: entry.senses.flatMap((sense) => sense.translations.map((item) => item.text)) }));
   const offlineReason = online ? undefined : 'library-offline-notice';
   const practiceReason = lessonInProgress ? 'Finish the Lesson in progress first.' : '';
   const practiceDescribedBy = lessonInProgress && offlineReason ? `${PRACTICE_REASON_ID} ${offlineReason}` : lessonInProgress ? PRACTICE_REASON_ID : offlineReason;
-
-  function toggleEntrySelected(entry: LibraryEntry, selected: boolean) {
-    setFileNotice('');
-    setFileError('');
-    setSelection({
-      scope: selectedCollectionId,
-      ids: selected ? [...selectedEntryIds, entry.learningVocabularyEntryId] : selectedEntryIds.filter((id) => id !== entry.learningVocabularyEntryId),
-    });
-  }
-
-  async function fileSelectionInto(collectionId: string, name: string) {
-    const filed = selectedEntries;
-    setFiling(true);
-    setFileNotice('');
-    setFileError('');
-    const unfiled: string[] = [];
-    for (const entry of filed) {
-      const { error } = await supabase.rpc('add_collection_membership', {
-        p_collection_id: collectionId,
-        p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
-      });
-      if (error) unfiled.push(entry.expression);
-    }
-    setFiling(false);
-    await reload();
-    if (unfiled.length) {
-      setFileError(`Some Vocabulary Entries could not be filed into ${name}: ${unfiled.join(', ')}.`);
-      return false;
-    }
-    setSelection({ scope: selectedCollectionId, ids: [] });
-    setFileNotice(`Filed ${filed.length} ${filed.length === 1 ? 'Vocabulary Entry' : 'Vocabulary Entries'} into ${name}.`);
-    return true;
-  }
 
   async function addEntryToScopedCollection(learningVocabularyEntryId: string) {
     setEntryToAddId(learningVocabularyEntryId);
@@ -366,30 +321,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
 
   const { heading: emptyHeading, message: noResultsMessage } = emptyStateCopy();
 
-  function toggleSelecting() {
-    setFileNotice('');
-    setFileError('');
-    lastSelectedIndex.current = null;
-    setSelection({ scope: selectedCollectionId, ids: [] });
-    setSelecting((current) => !current);
-  }
-
-  function selectRange(index: number, selected: boolean) {
-    const from = lastSelectedIndex.current;
-    if (from === null) return false;
-    const [start, end] = from < index ? [from, index] : [index, from];
-    const rangeIds = visibleEntries.slice(start, end + 1).map((entry) => entry.learningVocabularyEntryId);
-    setFileNotice('');
-    setFileError('');
-    setSelection({
-      scope: selectedCollectionId,
-      ids: selected
-        ? [...selectedEntryIds, ...rangeIds.filter((id) => !selectedEntryIds.includes(id))]
-        : selectedEntryIds.filter((id) => !rangeIds.includes(id)),
-    });
-    return true;
-  }
-
   return (
     <section className="vocabulary-library" aria-labelledby="app-heading">
       <div className="library-toolbar">
@@ -439,11 +370,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       <LibraryFilterBar
         query={query}
         progress={progress}
-        selecting={selecting}
-        filing={filing}
         onQueryChange={setQuery}
         onProgressChange={setProgress}
-        onToggleSelecting={toggleSelecting}
       />
 
       {selectedCollection && <div className="library-entry-add">
@@ -455,13 +383,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         languageId={language.id}
         request={collectionRequest}
         onClose={() => setCollectionRequest(null)}
-        onSaved={async (name, kind, collectionId) => {
+        onSaved={async (name, kind) => {
           setCollectionRequest(null);
-          if (kind === 'create-and-file') {
-            if (await fileSelectionInto(collectionId ?? '', name)) allCollectionsRef.current?.focus();
-            else fileIntoNewCollectionRef.current?.focus();
-            return;
-          }
           if (kind === 'create') setCollectionNotice(`Created the Collection “${name}”.`);
           await reload();
         }}
@@ -494,9 +417,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       {filing && <p className="collections-sr-only" role="status">Filing into your Collection…</p>}
       {notice && !draft && <p className="form-notice error" role="alert">{notice}</p>}
       {snapshot.error && <p className="form-notice error" role="alert">{snapshot.error}</p>}
-      <p className="visually-hidden" role="status">{selectionAnnouncement}</p>
-      <div className="vocabulary-entry-list" data-selecting={selecting ? 'true' : undefined}>
-        {visibleEntries.map((entry, index) => <VocabularyEntryCard
+      <div className="vocabulary-entry-list">
+        {visibleEntries.map((entry) => <VocabularyEntryCard
           key={entry.id}
           entry={entry}
           editor={draft?.id === entry.id ? <VocabularyEntryEditor
@@ -512,16 +434,11 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
             onCancel={() => { setDraft(null); setNotice(''); }}
             onClipChanged={() => void reload()}
           /> : null}
-          selecting={selecting}
-          selected={selectedEntryIds.includes(entry.learningVocabularyEntryId)}
-          filing={filing}
           memberCollections={filedIn(entry)}
           otherCollections={notFiledIn(entry)}
           changingMembership={changingMembership}
           online={online}
           offlineReason={offlineReason}
-          onSelectClick={(event) => { if (event.shiftKey && selectRange(index, !selectedEntryIds.includes(entry.learningVocabularyEntryId))) event.preventDefault(); }}
-          onSelectChange={(selected) => { lastSelectedIndex.current = index; toggleEntrySelected(entry, selected); }}
           onChangeMembership={(collection, member) => void changeMembership(entry, collection, member)}
           onCreateCollection={(name) => void fileEntryIntoNewCollection(entry, name)}
           onEdit={() => { setShowForm(false); setNotice(''); setDraft(toDraft(entry)); }}
@@ -529,17 +446,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           onClipChanged={() => void reload()}
         />)}
       </div>
-      {selectedEntries.length > 0 && <div className="library-selection" data-ui="bulk-actions" aria-busy={filing}>
-        <p className="library-selection-count">{selectionAnnouncement}</p>
-        <div className="library-selection-controls">
-          <SearchablePicker id="library-file-target" label="Collection to file into" value={fileTargetId} options={fileTargetOptions} onChange={setFileTargetId} emptyMessage="No Collections match" disabled={!online || filing} describedBy={offlineReason} />
-          <div className="library-selection-actions">
-            <button className="primary-button" type="button" disabled={!online || filing || !fileTarget} aria-describedby={offlineReason} onClick={() => { if (fileTarget) void fileSelectionInto(fileTarget.id, fileTarget.name); }}>File into Collection</button>
-            <button className="secondary-button" type="button" ref={fileIntoNewCollectionRef} disabled={!online || filing} aria-describedby={offlineReason} onClick={() => { setFileNotice(''); setFileError(''); setCollectionNotice(''); setCollectionRequest({ kind: 'create-and-file' }); }}>File into new Collection</button>
-            <button className="text-button" type="button" disabled={filing} onClick={() => { setFileNotice(''); setFileError(''); lastSelectedIndex.current = null; setSelection({ scope: selectedCollectionId, ids: [] }); }}>Clear selection</button>
-          </div>
-        </div>
-      </div>}
     </section>
   );
 }
