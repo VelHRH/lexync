@@ -253,7 +253,10 @@ test.describe('web Library data lifetime', () => {
     await addEntryToCollection(entry, 'casa', 'Travel');
     await removeFromCollectionButton(entry, 'casa', 'Travel').click();
     await expect(removeFromCollectionButton(entry, 'casa', 'Travel')).toHaveCount(0);
+    const filed = page.waitForResponse('**/rest/v1/rpc/add_collection_membership');
     await addEntryToCollection(entry, 'casa', 'Travel');
+    await filed;
+    await expect(page.getByRole('status').filter({ hasText: 'Refreshing your vocabulary…' })).toHaveCount(0);
 
     const libraryRequests = trackLibraryRequests(page);
     libraryRequests.reset();

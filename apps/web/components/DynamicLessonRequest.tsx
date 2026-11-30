@@ -20,7 +20,7 @@ const starters = [
   'Drill the words I keep mixing up',
 ];
 
-export function DynamicLessonRequest({ accessToken, learningLanguageId, readyMaterialCount, activeLessonId, onLessonCreated, onLessonDiscarded }: { accessToken: string; learningLanguageId: string; readyMaterialCount: number | null; activeLessonId: string | null; onLessonCreated: () => void; onLessonDiscarded: () => void }) {
+export function DynamicLessonRequest({ accessToken, learningLanguageId, readyMaterialCount, activeLessonId, onLessonCreated, onDiscardLesson }: { accessToken: string; learningLanguageId: string; readyMaterialCount: number | null; activeLessonId: string | null; onLessonCreated: () => void; onDiscardLesson: (lessonId: string) => void }) {
   const online = useOnlineStatus();
   const router = useRouter();
   const [practiceRequest, setPracticeRequest] = useState('');
@@ -94,7 +94,7 @@ export function DynamicLessonRequest({ accessToken, learningLanguageId, readyMat
     </div>
     {activeLessonId ? <div className="dynamic-lesson-blocked" data-ui="dynamic-lesson-blocked">
       <p role="status">You have a Lesson in progress.</p>
-      <LessonInProgressActions lessonId={activeLessonId} onDiscarded={onLessonDiscarded} />
+      <LessonInProgressActions lessonId={activeLessonId} onDiscard={() => onDiscardLesson(activeLessonId)} />
     </div>
     : submitting ? <div className="dynamic-lesson-building" data-ui="dynamic-lesson-building">
       <span className="dynamic-lesson-spinner" aria-hidden="true" />

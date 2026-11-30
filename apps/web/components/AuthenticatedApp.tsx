@@ -60,6 +60,12 @@ function toLearningLanguage(row: LearningLanguageRow): LearningLanguage {
   return { id: row.id, languageTag: row.language_tag };
 }
 
+const PENDING_LANGUAGE_PREFIX = 'optimistic-';
+
+function isPendingLanguage(language: LearningLanguage) {
+  return language.id.startsWith(PENDING_LANGUAGE_PREFIX);
+}
+
 function railSection(activeSection: string, pathname: string) {
   return pathname === '/lessons' || pathname.startsWith('/lessons/') ? 'Lessons' : activeSection;
 }
@@ -172,8 +178,6 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const [lessonLoading, setLessonLoading] = useState(true);
   const [lessonError, setLessonError] = useState('');
   const [languageDraft, setLanguageDraft] = useState('');
-  const [languageSaving, setLanguageSaving] = useState(false);
-  const [removingLanguageId, setRemovingLanguageId] = useState('');
   const [readyMaterialCount, setReadyMaterialCount] = useState<number | null>(null);
 
   const lessonRequestId = useRef(0);
@@ -355,13 +359,14 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   }
 
   async function setActiveLanguage(languageId: string) {
+    const previousId = activeLanguage.id;
     setLanguageError('');
+    setActiveLanguageId(languageId);
     const { error } = await supabase.rpc('set_active_learning_language', { p_learning_language_id: languageId });
     if (error) {
+      setActiveLanguageId((current) => current === languageId ? previousId : current);
       toast.error(`The Learning Language could not be switched. ${error.message}`);
-      return;
     }
-    setActiveLanguageId(languageId);
   }
 
   async function addLanguage(event: React.FormEvent<HTMLFormElement>) {
@@ -372,38 +377,64 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       setLanguageError('Enter a valid BCP 47 language tag.');
       return;
     }
-    setLanguageSaving(true);
+    if (languages.some((language) => language.languageTag.toLowerCase() === languageTag.toLowerCase())) {
+      setLanguageError('This Learning Language already exists.');
+      return;
+    }
+    const pendingId = `${PENDING_LANGUAGE_PREFIX}${crypto.randomUUID()}`;
+    setLanguages((current) => [...current, { id: pendingId, languageTag }]);
+    setLanguageDraft('');
     const { data, error } = await supabase.rpc('create_learning_language', { p_language_tag: languageTag });
-    setLanguageSaving(false);
     if (error) {
-      setLanguageError(error.message.includes('already exists') ? 'This Learning Language already exists.' : error.message);
+      setLanguages((current) => current.filter((language) => language.id !== pendingId));
+      setLanguageDraft((current) => current || languageTag);
+      toast.error(`The Learning Language could not be added. ${error.message.includes('already exists') ? 'This Learning Language already exists.' : error.message}`);
       return;
     }
     const created = toLearningLanguage(data);
-    setLanguages((current) => [...current, created]);
-    setLanguageDraft('');
+    setLanguages((current) => current.map((language) => language.id === pendingId ? created : language));
   }
 
   async function removeLanguage(language: LearningLanguage) {
     setLanguageError('');
-    setRemovingLanguageId(language.id);
+    const previousLanguages = languages;
+    const previousActiveId = activeLanguage.id;
+    const fallbackId = languages.find((candidate) => candidate.id !== language.id && !isPendingLanguage(candidate))?.id ?? '';
+    setLanguages((current) => current.filter((candidate) => candidate.id !== language.id));
+    if (previousActiveId === language.id) setActiveLanguageId(fallbackId);
     const { data, error } = await supabase.rpc('remove_learning_language', { p_learning_language_id: language.id });
-    setRemovingLanguageId('');
     if (error) {
+      setLanguages((current) => [
+        ...previousLanguages.filter((candidate) => candidate.id === language.id || current.some((item) => item.id === candidate.id)),
+        ...current.filter((candidate) => !previousLanguages.some((item) => item.id === candidate.id)),
+      ]);
+      if (previousActiveId === language.id) setActiveLanguageId((current) => current === fallbackId ? previousActiveId : current);
       toast.error(`The Learning Language could not be removed. ${error.message}`);
       return;
     }
-    const nextLanguages = languages.filter((candidate) => candidate.id !== language.id);
-    setLanguages(nextLanguages);
     setActiveLanguageId(data.activeLearningLanguageId);
     await loadPairs();
+  }
+
+  async function discardLesson(lessonId: string, learningLanguageId: string) {
+    const previous = activeLesson;
+    lessonRequestId.current += 1;
+    setActiveLesson(null);
+    const { error } = await supabase.rpc('discard_lesson', { p_lesson_id: lessonId });
+    if (error) {
+      lessonRequestId.current += 1;
+      setActiveLesson((current) => current ?? previous);
+      toast.error(`The Lesson could not be discarded. ${error.message}`);
+      return;
+    }
+    void refreshLessonState(learningLanguageId);
   }
 
   return (
     <main className="app-shell" data-design="app-shell" data-ui="product-shell">
       <AppSidebar activeSection={activeSection} collapsed={navigationCollapsed} onToggle={toggleNavigation}>
         <DailyStreakBadge key={session.user.id} />
-        <LanguageSwitcher languages={languages} value={displayedLanguage.id} onChange={(languageId) => void setActiveLanguage(languageId)} />
+        <LanguageSwitcher languages={languages.filter((language) => !isPendingLanguage(language))} value={displayedLanguage.id} onChange={(languageId) => void setActiveLanguage(languageId)} />
         <div className="profile-region" data-ui="profile-account" aria-label="Profile and account controls">
           <Link aria-current={activeSection === 'Profile' ? 'page' : undefined} aria-label="Profile" className="profile-button" href="/profile">
             <span aria-hidden="true" className="profile-initial">{(session.user.email ?? '?').trim().charAt(0).toUpperCase()}</span>
@@ -420,7 +451,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             </div>
           </div>}
           {activeSection === 'Dynamic Lesson' && <>
-            <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onLessonDiscarded={() => void refreshLessonState(activeLanguage.id)} />
+            <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
             {pathname === '/' && <p className="front-door-lessons"><Link className="text-button" href="/lessons">All lessons <span aria-hidden="true">→</span></Link></p>}
             <ExtensionRecommendation extensionId={extensionId} />
           </>}
@@ -429,7 +460,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               <h2 id="lesson-in-progress-heading">Lesson in progress</h2>
               <p>{lessonSourceLabel(activeLesson.source)} · finish it before starting another one.</p>
             </div>
-            <LessonInProgressActions lessonId={activeLesson.id} onDiscarded={() => void refreshLessonState(activeLanguage.id)} />
+            <LessonInProgressActions lessonId={activeLesson.id} onDiscard={() => void discardLesson(activeLesson.id, activeLanguage.id)} />
           </section>}
           {activeSection === 'Lessons' && <VocabularyProgressPlaque key={`vocabulary-progress-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} />}
           {activeSection === 'Lessons' && <div className="lesson-tiles" data-ui="visual-primitive">
@@ -483,13 +514,13 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               <form className="web-auth-form" onSubmit={addLanguage}>
                 <label htmlFor="settings-learning-language">Learning Language</label>
                 <input id="settings-learning-language" value={languageDraft} onChange={(event) => setLanguageDraft(event.target.value)} placeholder="fr-CA" autoComplete="off" />
-                <button className="primary-button" type="submit" disabled={!online || languageSaving}>{languageSaving ? 'Adding...' : 'Add Learning Language'}</button>
+                <button className="primary-button" type="submit" disabled={!online}>Add Learning Language</button>
               </form>
               {languageError && <p className="form-notice error" role="alert">{languageError}</p>}
               <ul>
                 {languages.map((language) => <li className="language-row" key={language.id}>
                   <span>{languageName(language.languageTag)} · <span>{language.languageTag}</span>{language.id === activeLanguage.id && <strong> Active</strong>}</span>
-                  <button className="text-button danger" type="button" disabled={!online || languages.length === 1 || removingLanguageId === language.id} onClick={() => void removeLanguage(language)}>{removingLanguageId === language.id ? 'Removing…' : `Remove ${language.languageTag}`}</button>
+                  <button className="text-button danger" type="button" disabled={!online || languages.length === 1 || isPendingLanguage(language)} onClick={() => void removeLanguage(language)}>{`Remove ${language.languageTag}`}</button>
                 </li>)}
               </ul>
             </div>

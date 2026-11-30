@@ -946,10 +946,8 @@ test.describe('web Collections', () => {
     if (removedError) throw removedError;
     await page.getByLabel('Collection name').fill('Kitchen shelf');
     await renameDialog.getByRole('button', { name: 'Save Collection' }).click();
-    await expect(renameDialog.getByRole('alert')).toHaveText('Collection is unavailable.');
-    await expect(renameDialog).toBeVisible();
-    await renameDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(renameDialog).toBeHidden();
+    await expect(page.locator('[data-ui="toast"]').filter({ hasText: 'The Collection could not be renamed. Collection is unavailable.' })).toBeVisible();
 
     if (test.info().project.name === 'web-collections-mobile') await assertNoHorizontalOverflow(page);
   });

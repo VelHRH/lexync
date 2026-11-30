@@ -1,0 +1,103 @@
+import type { Collection, LibraryChange, LibraryData, LibraryEntry, Sense } from './libraryStore';
+import { normalizeSearchText } from './searchText';
+
+const OPTIMISTIC_PREFIX = 'optimistic-';
+
+export function optimisticId() {
+  return `${OPTIMISTIC_PREFIX}${crypto.randomUUID()}`;
+}
+
+export function isOptimisticId(id: string) {
+  return id.startsWith(OPTIMISTIC_PREFIX);
+}
+
+export function combineChanges(...changes: LibraryChange[]): LibraryChange {
+  return (data) => changes.reduce((current, change) => change(current), data);
+}
+
+function hasMembership(data: LibraryData, collectionId: string, learningVocabularyEntryId: string) {
+  return data.memberships.some((membership) => membership.collection_id === collectionId && membership.learning_vocabulary_entry_id === learningVocabularyEntryId);
+}
+
+function adjustEntryCount(collections: Collection[], collectionId: string, delta: number) {
+  return collections.map((collection) => collection.id === collectionId ? { ...collection, entryCount: Math.max(collection.entryCount + delta, 0) } : collection);
+}
+
+export function addMembership(collectionId: string, learningVocabularyEntryId: string): LibraryChange {
+  return (data) => hasMembership(data, collectionId, learningVocabularyEntryId) ? data : {
+    ...data,
+    memberships: [...data.memberships, { collection_id: collectionId, learning_vocabulary_entry_id: learningVocabularyEntryId }],
+    collections: adjustEntryCount(data.collections, collectionId, 1),
+  };
+}
+
+export function removeMembership(collectionId: string, learningVocabularyEntryId: string): LibraryChange {
+  return (data) => !hasMembership(data, collectionId, learningVocabularyEntryId) ? data : {
+    ...data,
+    memberships: data.memberships.filter((membership) => !(membership.collection_id === collectionId && membership.learning_vocabulary_entry_id === learningVocabularyEntryId)),
+    collections: adjustEntryCount(data.collections, collectionId, -1),
+  };
+}
+
+export function addCollection(id: string, name: string): LibraryChange {
+  return (data) => data.collections.some((collection) => collection.id === id) ? data : {
+    ...data,
+    collections: [...data.collections, { id, name, entryCount: 0, eligibleSenseCount: 0, canPractise: false }],
+  };
+}
+
+export function renameCollection(id: string, name: string): LibraryChange {
+  return (data) => ({ ...data, collections: data.collections.map((collection) => collection.id === id ? { ...collection, name } : collection) });
+}
+
+export function removeCollection(id: string): LibraryChange {
+  return (data) => ({
+    ...data,
+    collections: data.collections.filter((collection) => collection.id !== id),
+    memberships: data.memberships.filter((membership) => membership.collection_id !== id),
+  });
+}
+
+export function replaceEntry(entry: LibraryEntry): LibraryChange {
+  return (data) => ({ ...data, entries: data.entries.map((item) => item.id === entry.id ? entry : item) });
+}
+
+export function removeEntry(entryId: string): LibraryChange {
+  return (data) => ({ ...data, entries: data.entries.filter((item) => item.id !== entryId) });
+}
+
+export function setEntryAudioClip(learningVocabularyEntryId: string, audioClipPath: string | null, audioClipDurationMs: number | null): LibraryChange {
+  return (data) => ({
+    ...data,
+    entries: data.entries.map((item) => item.learningVocabularyEntryId === learningVocabularyEntryId ? { ...item, audioClipPath, audioClipDurationMs } : item),
+  });
+}
+
+export function captureEntry({ expression, translation, answerLanguageTag, example, exampleTranslation, senseId, createNewSense }: { expression: string; translation: string; answerLanguageTag: string; example: string; exampleTranslation: string; senseId: string | null; createNewSense: boolean }): LibraryChange {
+  const cleanExpression = expression.trim();
+  const translationItem = { id: optimisticId(), text: translation.trim(), answer_language_tag: answerLanguageTag };
+  const exampleItems = example.trim()
+    ? [{ id: optimisticId(), text: example.trim(), translations: exampleTranslation.trim() ? [{ id: optimisticId(), text: exampleTranslation.trim(), answer_language_tag: answerLanguageTag }] : [] }]
+    : [];
+  const newSense: Sense = { id: optimisticId(), translations: [translationItem], examples: exampleItems };
+  const entryId = optimisticId();
+  return (data) => {
+    const key = normalizeSearchText(cleanExpression);
+    const existing = data.entries.find((item) => normalizeSearchText(item.expression) === key);
+    if (!existing) {
+      return {
+        ...data,
+        entries: [...data.entries, { id: entryId, learningVocabularyEntryId: optimisticId(), expression: cleanExpression, senses: [newSense], progressState: null, audioClipPath: null, audioClipDurationMs: null }],
+      };
+    }
+    const targetSenseId = createNewSense ? null : senseId ?? (existing.senses.length === 1 ? existing.senses[0].id : null);
+    const senses = targetSenseId
+      ? existing.senses.map((sense) => {
+        if (sense.id !== targetSenseId) return sense;
+        const duplicate = sense.translations.some((item) => normalizeSearchText(item.text) === normalizeSearchText(translationItem.text));
+        return { ...sense, translations: duplicate ? sense.translations : [...sense.translations, translationItem], examples: [...sense.examples, ...exampleItems] };
+      })
+      : [...existing.senses, newSense];
+    return { ...data, entries: data.entries.map((item) => item.id === existing.id ? { ...existing, senses } : item) };
+  };
+}
