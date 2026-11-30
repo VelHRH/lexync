@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { ActionsMenu } from './ActionsMenu';
 import { learningMaterialMessages, MAX_LEARNING_MATERIAL_BYTES } from '../lib/learning-materials/validation';
@@ -38,7 +39,8 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
   const [deletingId, setDeletingId] = useState('');
   const [deletingMaterial, setDeletingMaterial] = useState<LearningMaterial | null>(null);
   const [deleteNotice, setDeleteNotice] = useState('');
-  const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const toast = useToast();
   const [announcement, setAnnouncement] = useState('');
   const loadRequestId = useRef(0);
   const dragDepth = useRef(0);
@@ -66,13 +68,13 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
       .order('created_at', { ascending: false });
     if (requestId !== loadRequestId.current || activeLanguageRef.current !== learningLanguageId) return;
     if (error) {
-      setNotice('Learning Materials could not be loaded.');
+      setLoadError('Learning Materials could not be loaded.');
       setMaterials([]);
       setLoading(false);
       return;
     }
     setMaterials((data ?? []).map((row) => toLearningMaterial(row as LearningMaterialRow)).filter((row): row is LearningMaterial => row !== null));
-    setNotice('');
+    setLoadError('');
     setLoading(false);
   }, [learningLanguageId]);
 
@@ -148,7 +150,7 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
     if (uploadDisabled) return;
     const files = Array.from(event.dataTransfer.files);
     if (files.length > 1) {
-      setNotice('Drop one Learning Material file at a time.');
+      toast.error('Drop one Learning Material file at a time.');
       return;
     }
     if (files[0]) void upload(files[0]);
@@ -157,12 +159,12 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
   async function upload(selectedFile: File) {
     if (loading || uploading) return;
     if (!online) {
-      setNotice('You are offline. Learning Material uploads require a connection.');
+      toast.error('You are offline. Learning Material uploads require a connection.');
       return;
     }
     const rejection = browserRejection(selectedFile);
     if (rejection) {
-      setNotice(rejection);
+      toast.error(rejection);
       setAnnouncement('');
       return;
     }
@@ -172,7 +174,6 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
     const pendingMaterial: LearningMaterial = { id: pendingId, fileName: selectedFile.name, status: 'processing', createdAt: new Date().toISOString(), failureReason: null, byteSize: selectedFile.size };
     setMaterials((current) => [pendingMaterial, ...current]);
     setAnnouncement(`${selectedFile.name} is processing.`);
-    setNotice('');
     setUploading(true);
     const formData = new FormData();
     formData.append('file', selectedFile);
@@ -205,7 +206,7 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
       try {
         await loadMaterials();
       } finally {
-        if (activeLanguageRef.current === uploadLanguageId) setNotice(uploadError);
+        if (activeLanguageRef.current === uploadLanguageId) toast.error(uploadError);
       }
     } finally {
       if (activeLanguageRef.current === uploadLanguageId) setUploading(false);
@@ -220,7 +221,6 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
     if (!online || retryingId || deletingId) return;
     const retryLanguageId = learningLanguageId;
     setRetryingId(material.id);
-    setNotice('');
     setAnnouncement(`${material.fileName} is processing.`);
     setMaterials((current) => current.map((entry) => entry.id === material.id ? { ...entry, status: 'processing' } : entry));
     try {
@@ -245,7 +245,7 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
       if (activeLanguageRef.current !== retryLanguageId) return;
       const retryError = error instanceof ProductUploadError ? error.message : 'Learning Material could not be retried.';
       setMaterials((current) => current.map((entry) => entry.id === material.id ? { ...entry, status: 'failed', failureReason: error instanceof ProductUploadError ? error.message : entry.failureReason } : entry));
-      setNotice(retryError);
+      toast.error(retryError);
       setAnnouncement('');
     } finally {
       if (activeLanguageRef.current === retryLanguageId) setRetryingId('');
@@ -311,7 +311,7 @@ export function LearningMaterials({ accessToken, learningLanguageId, onMaterials
       <span className="learning-materials-help" id="learning-material-file-help">One UTF-8 .txt file, up to 1 MiB.</span>
     </label>
     {!online && <p className="form-notice" role="status">You are offline. Learning Material uploads require a connection.</p>}
-    {notice && <p className="form-notice error" role="alert">{notice}</p>}
+    {loadError && <p className="form-notice error" role="alert">{loadError}</p>}
     {announcement && <p className="learning-materials-announcement sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</p>}
     {loading ? <div className="materials-skeleton" aria-hidden="true"><div className="skeleton materials-skeleton-row" /><div className="skeleton materials-skeleton-row" /><div className="skeleton materials-skeleton-row" /></div> : materials.length === 0 ? <div className="empty-state"><h3>No reading material yet.</h3><p>No Learning Materials yet. Add a reading text to get started.</p></div> : <ul className="learning-materials-list" aria-label="Learning Material list">
       {materials.map((material) => {

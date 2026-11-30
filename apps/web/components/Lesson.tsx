@@ -2,6 +2,7 @@
 
 import { languageName } from '@lexync/domain';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
 import { BrandMark } from './BrandArtwork';
@@ -173,8 +174,6 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
   const [error, setError] = useState('');
   const [capturedSelection, setCapturedSelection] = useState<{ expression: string; example: string } | null>(null);
   const [captureDialogOpen, setCaptureDialogOpen] = useState(false);
-  const [captureStatusMessage, setCaptureStatusMessage] = useState('');
-  const [captureClipNotice, setCaptureClipNotice] = useState('');
   const [extendedStreak, setExtendedStreak] = useState<number | null>(null);
   const [unheardQuestionIds, setUnheardQuestionIds] = useState<string[]>([]);
   const [streakMomentShown, setStreakMomentShown] = useState(false);
@@ -187,6 +186,7 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
   const justCapturedRef = useRef(false);
   const pendingCaptureFocusRef = useRef<'save' | 'region' | null>(null);
   const online = useOnlineStatus();
+  const toast = useToast();
 
   useEffect(() => {
     if (captureDialogOpen) return;
@@ -212,21 +212,19 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
       if (!block) return;
       const example = normalizeCapturedText(captureBlockText(block));
       setCapturedSelection({ expression, example });
-      setCaptureStatusMessage('');
     }
     document.addEventListener('selectionchange', handleSelectionChange);
     return () => document.removeEventListener('selectionchange', handleSelectionChange);
   }, [lesson?.source]);
 
   function openCaptureDialog() {
-    setCaptureStatusMessage('');
     setCaptureDialogOpen(true);
   }
 
   function handleCaptured(expression: string, clipNotice: string) {
     justCapturedRef.current = true;
-    setCaptureStatusMessage(expression);
-    setCaptureClipNotice(clipNotice);
+    toast.success(`Saved “${expression}” to your vocabulary.`);
+    if (clipNotice) toast.error(clipNotice);
     setCapturedSelection(null);
   }
 
@@ -365,7 +363,6 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
     const nextQuestion = firstPending(continued);
     observeCompletion(lesson, continued);
     setLesson(continued);
-    setCaptureStatusMessage('');
     setCapturedSelection(null);
     if (nextQuestion) {
       setQuestionId(nextQuestion.id);
@@ -474,8 +471,6 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
             <p className="lesson-capture-expression" id="lesson-capture-expression">{capturedSelection.expression}</p>
             <button className="secondary-button lesson-capture-save" type="button" aria-describedby="lesson-capture-expression" disabled={!online} onClick={openCaptureDialog} ref={captureSaveButtonRef}>Save to vocabulary</button>
           </> : <p className="lesson-capture-hint">Select a word or phrase to save it to your vocabulary.</p>}
-          {captureStatusMessage && <p className="lesson-capture-status" role="status" aria-live="polite">Saved “{captureStatusMessage}” to your vocabulary.</p>}
-          {captureClipNotice && <p className="lesson-capture-status error" role="alert">{captureClipNotice}</p>}
         </section>}
         {lesson.source === 'dynamic' && <VocabularyCaptureDialog draft={capturedSelection ? { expression: capturedSelection.expression, example: capturedSelection.example, answerLanguage: question.answer_language_tag ?? '' } : undefined} language={{ id: lesson.learning_language_id, languageTag: lessonLanguageTag }} onCaptured={handleCaptured} onClose={closeCaptureDialog} open={captureDialogOpen} />}
         <div className="lesson-footer"><button className="primary-button lesson-continue" type="button" disabled={!question.selected_answer && !selectedChoice || submitting || advancing} onClick={() => void continueLesson()}>{advancing ? 'Loading…' : 'Continue'}</button></div>

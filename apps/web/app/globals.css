@@ -1,5 +1,6 @@
 @import '@lexync/design-system/tokens.css';
 @import '@lexync/design-system/select.css';
+@import '@lexync/design-system/toast.css';
 
 :root {
   --web-content-width: 78rem;
@@ -579,6 +580,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
   .app-sidebar-bottom .language-switcher-trigger { padding: .35rem .6rem; }
   .app-sidebar-bottom .language-switcher-menu { inset: auto 0 calc(100% + .6rem) auto; width: min(14rem, calc(100vw - 2rem)); min-width: 0; }
   .app-main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  body:has(.app-sidebar) .lexync-toast-region { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 44rem) {
@@ -666,8 +668,6 @@ html:has(.lesson-footer) { scroll-padding-bottom: 7rem; }
 .lesson-capture { min-height: calc(2.75rem + 1.5rem + 1px); display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; padding: .75rem 0; border-top: var(--web-outline); }
 .lesson-capture-hint { margin: 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); }
 .lesson-capture-expression { font-family: var(--lexync-type-family-material); color: var(--web-ink); font-weight: var(--lexync-type-weight-bold); }
-.lesson-capture-status { margin-left: auto; color: var(--lexync-color-success); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); }
-.lesson-capture-status.error { color: var(--lexync-color-danger); }
 .lesson-state { align-self: center; display: grid; justify-items: start; gap: 1rem; max-width: 34rem; color: var(--web-muted); line-height: var(--lexync-type-line-relaxed); }
 .lesson-state p { margin: 0; }
 .lesson-state .secondary-button { width: fit-content; }
@@ -934,7 +934,6 @@ h1, h2, h3, h4,
 .library-scope-clear:hover { background: var(--web-strong); color: var(--web-ink); }
 @keyframes library-scope-lock-enter { from { opacity: 0; transform: translate(-50%, .25rem); } }
 @media (prefers-reduced-motion: reduce) { .library-scope-lock { animation: none; } }
-.library-scope-error { flex: 1 1 100%; margin: 0; font-weight: var(--lexync-type-weight-regular); }
 
 .vocabulary-discovery-controls { margin-top: 1rem; }
 @media (max-width: 44rem) { .vocabulary-discovery-controls { grid-template-columns: minmax(0, 1fr); } }

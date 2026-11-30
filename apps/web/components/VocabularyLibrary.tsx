@@ -4,6 +4,7 @@ import type { StudyPair } from '@lexync/domain';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
 import { EMPTY_LIBRARY_SNAPSHOT, invalidateLibrary, loadLibrary, librarySnapshot, revalidateLibrary, subscribeLibrary, type Collection, type LibraryEntry } from '../lib/libraryStore';
@@ -30,8 +31,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const { entries, collections, memberships, minimumEntries } = snapshot;
   const [showForm, setShowForm] = useState(false);
   const [notice, setNotice] = useState('');
-  const [capturedNotice, setCapturedNotice] = useState('');
-  const [capturedClipError, setCapturedClipError] = useState('');
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<EntryDraft | null>(null);
   const [query, setQuery] = useState('');
@@ -39,15 +38,12 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const [changingMembership, setChangingMembership] = useState('');
   const [collectionRequest, setCollectionRequest] = useState<CollectionDialogRequest | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<LibraryEntry | null>(null);
-  const [collectionNotice, setCollectionNotice] = useState('');
   const [entryToAddId, setEntryToAddId] = useState('');
   const [filing, setFiling] = useState(false);
-  const [fileNotice, setFileNotice] = useState('');
-  const [fileError, setFileError] = useState('');
-  const [practiceError, setPracticeError] = useState('');
   const [practiceStarting, setPracticeStarting] = useState(false);
   const [showAllCollections, setShowAllCollections] = useState(false);
   const online = useOnlineStatus();
+  const toast = useToast();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
   const allCollectionsSearchRef = useRef<HTMLInputElement>(null);
 
@@ -85,8 +81,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   useEffect(() => {
     queueMicrotask(() => {
       if (new URLSearchParams(window.location.search).get('add') === '1') {
-        setCapturedNotice('');
-        setCapturedClipError('');
         setShowForm(true);
         const remaining = new URLSearchParams(window.location.search);
         remaining.delete('add');
@@ -171,7 +165,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
 
   async function changeMembership(entry: LibraryEntry, collection: Collection, member: boolean) {
     setChangingMembership(membershipChangeKey(member, collection, entry));
-    setNotice('');
     const { error } = member
       ? await supabase.rpc('remove_collection_membership', {
         p_collection_id: collection.id,
@@ -183,7 +176,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       });
     setChangingMembership('');
     if (error) {
-      setNotice(`Collection membership could not be ${member ? 'removed' : 'added'}. ${error.message}`);
+      toast.error(`Collection membership could not be ${member ? 'removed' : 'added'}. ${error.message}`);
       return;
     }
     await reload();
@@ -196,12 +189,11 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       return;
     }
     setChangingMembership(newCollectionChangeKey(entry));
-    setNotice('');
     const created = await supabase.rpc('create_collection', { p_learning_language_id: language.id, p_name: name });
     const collectionId = (created.data as { id: string } | null)?.id;
     if (created.error || !collectionId) {
       setChangingMembership('');
-      setNotice(`The Collection could not be created. ${created.error?.message ?? ''}`.trim());
+      toast.error(`The Collection could not be created. ${created.error?.message ?? ''}`.trim());
       return;
     }
     const { error } = await supabase.rpc('add_collection_membership', {
@@ -209,7 +201,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
     });
     setChangingMembership('');
-    if (error) setNotice(`Collection membership could not be added. ${error.message}`);
+    if (error) toast.error(`Collection membership could not be added. ${error.message}`);
     await reload();
   }
 
@@ -237,14 +229,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     if (staleScope) router.replace('/library');
   }, [router, staleScope]);
 
-  useEffect(() => {
-    queueMicrotask(() => setPracticeError(''));
-  }, [selectedCollectionId]);
-
   function selectCollectionScope(id: string) {
     setEntryToAddId('');
-    setFileNotice('');
-    setFileError('');
     router.replace(id === ALL_VOCABULARY_SCOPE ? '/library' : `/library?collection=${encodeURIComponent(id)}`);
   }
 
@@ -268,24 +254,20 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     const entry = entries.find((item) => item.learningVocabularyEntryId === learningVocabularyEntryId);
     if (!entry || !selectedCollection) return;
     setFiling(true);
-    setFileNotice('');
-    setFileError('');
     const { error } = await supabase.rpc('add_collection_membership', {
       p_collection_id: selectedCollection.id,
       p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
     });
     setFiling(false);
     if (error) {
-      setFileError(`${entry.expression} could not be filed into ${selectedCollection.name}. ${error.message}`);
+      toast.error(`${entry.expression} could not be filed into ${selectedCollection.name}. ${error.message}`);
       return;
     }
     setEntryToAddId('');
     await reload();
-    setFileNotice(`Added ${entry.expression} to ${selectedCollection.name}.`);
   }
 
   async function practiseCollection(collectionId: string) {
-    setPracticeError('');
     setPracticeStarting(true);
     const { data, error } = await supabase.rpc('start_or_resume_vocabulary_lesson', {
       p_collection_id: collectionId,
@@ -293,13 +275,13 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     });
     if (error) {
       setPracticeStarting(false);
-      setPracticeError(`This Collection could not be practised. ${error.message}`);
+      toast.error(`This Collection could not be practised. ${error.message}`);
       return;
     }
     const lessonId = data && typeof data === 'object' && 'id' in data && typeof (data as { id: unknown }).id === 'string' ? (data as { id: string }).id : '';
     if (!lessonId) {
       setPracticeStarting(false);
-      setPracticeError('This Collection could not be practised. A Vocabulary Lesson could not be opened right now.');
+      toast.error('This Collection could not be practised. A Vocabulary Lesson could not be opened right now.');
       return;
     }
     router.push(`/lessons/${lessonId}`);
@@ -326,7 +308,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       <div className="library-toolbar">
         <p className="page-lede">{entries.length === 0 ? 'Nothing filed yet.' : <>{entries.length} {entries.length === 1 ? 'expression' : 'expressions'}{visibleEntries.length === entries.length ? '' : <> · <strong>{visibleEntries.length} shown</strong></>}</>}</p>
         <div className="library-toolbar-actions">
-          <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setCapturedNotice(''); setCapturedClipError(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
+          <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
           <VocabularyProgressStatesInfo />
         </div>
       </div>
@@ -338,19 +320,18 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         selectedCollectionId={selectedCollectionId}
         allCollectionsRef={allCollectionsRef}
         onSelect={selectCollectionScope}
-        onOpenAll={() => { setCollectionNotice(''); setShowAllCollections(true); }}
+        onOpenAll={() => setShowAllCollections(true)}
       />
       {showAllCollections && <AllCollectionsDialog
         collections={collections}
         unfiledCount={unfiledCount}
         selectedCollectionId={selectedCollectionId}
         online={online}
-        notice={collectionNotice}
         searchRef={allCollectionsSearchRef}
         onSelect={(id) => { setShowAllCollections(false); selectCollectionScope(id); }}
-        onCreate={() => { setCollectionNotice(''); setCollectionRequest({ kind: 'create' }); }}
-        onRename={(collection) => { setCollectionNotice(''); setCollectionRequest({ kind: 'rename', collection }); }}
-        onDelete={(collection) => { setCollectionNotice(''); setCollectionRequest({ kind: 'delete', collection }); }}
+        onCreate={() => setCollectionRequest({ kind: 'create' })}
+        onRename={(collection) => setCollectionRequest({ kind: 'rename', collection })}
+        onDelete={(collection) => setCollectionRequest({ kind: 'delete', collection })}
         onClose={() => setShowAllCollections(false)}
       />}
 
@@ -359,7 +340,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         minimumEntries={minimumEntries}
         practiceReason={practiceReason}
         practiceDescribedBy={practiceDescribedBy}
-        practiceError={practiceError}
         practiceStarting={practiceStarting}
         lessonInProgress={lessonInProgress}
         online={online}
@@ -377,20 +357,18 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       {selectedCollection && <div className="library-entry-add">
         <SearchablePicker id="library-entry-to-add" label="Vocabulary Entry to add" value={entryToAddId} options={addableEntryOptions} onChange={(id) => void addEntryToScopedCollection(id)} emptyMessage="No Vocabulary Entries match" disabled={!online || filing} describedBy={offlineReason} />
       </div>}
-      <VocabularyCaptureDialog open={showForm} language={language} onCaptured={async (expression, clipNotice) => { setCapturedNotice(`Saved “${expression}” to your vocabulary.`); setCapturedClipError(clipNotice); await reload(); await onEntriesChanged(); }} onClose={() => setShowForm(false)} />
+      <VocabularyCaptureDialog open={showForm} language={language} onCaptured={async (expression, clipNotice) => { toast.success(`Saved “${expression}” to your vocabulary.`); if (clipNotice) toast.error(clipNotice); await reload(); await onEntriesChanged(); }} onClose={() => setShowForm(false)} />
       {entryToDelete && <VocabularyEntryDeleteDialog entry={entryToDelete} onClose={() => setEntryToDelete(null)} onConfirm={deleteEntry} />}
       <CollectionDialogs
         languageId={language.id}
         request={collectionRequest}
         onClose={() => setCollectionRequest(null)}
-        onSaved={async (name, kind) => {
+        onSaved={async () => {
           setCollectionRequest(null);
-          if (kind === 'create') setCollectionNotice(`Created the Collection “${name}”.`);
           await reload();
         }}
-        onDeleted={async (collectionId, name) => {
+        onDeleted={async (collectionId) => {
           setCollectionRequest(null);
-          setCollectionNotice(`Deleted the Collection “${name}”. Its Vocabulary Entries are still in your Library.`);
           if (collectionId === selectedCollectionId) router.replace('/library');
           await reload();
           (allCollectionsSearchRef.current ?? allCollectionsRef.current)?.focus();
@@ -409,13 +387,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         <h3>{emptyHeading}</h3>
         <p>{noResultsMessage}</p>
       </div>}
-      {capturedNotice && <p className="form-notice" role="status">{capturedNotice}</p>}
-      {capturedClipError && <p className="form-notice error" role="alert">{capturedClipError}</p>}
-      {collectionNotice && !showAllCollections && <p className="form-notice" role="status">{collectionNotice}</p>}
-      {fileNotice && <p className="form-notice" role="status">{fileNotice}</p>}
-      {fileError && <p className="form-notice error" role="alert">{fileError}</p>}
       {filing && <p className="collections-sr-only" role="status">Filing into your Collection…</p>}
-      {notice && !draft && <p className="form-notice error" role="alert">{notice}</p>}
       {snapshot.error && <p className="form-notice error" role="alert">{snapshot.error}</p>}
       <div className="vocabulary-entry-list">
         {visibleEntries.map((entry) => <VocabularyEntryCard

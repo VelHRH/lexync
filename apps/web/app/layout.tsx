@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Atkinson_Hyperlegible_Next } from 'next/font/google';
+import { ToastProvider } from '@lexync/design-system/toast';
 import './globals.css';
 import { themeCookie } from '../lib/themePreference';
 
@@ -46,7 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html lang="en" className={lexyncSans.variable} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: stampTheme }} /></head>
-      <body>{children}</body>
+      <body><ToastProvider>{children}</ToastProvider></body>
     </html>
   );
 }

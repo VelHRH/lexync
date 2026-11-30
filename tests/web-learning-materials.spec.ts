@@ -177,7 +177,7 @@ test.describe('web Learning Materials', () => {
     await expect(materialsRegion(page).getByRole('button', { name: /upload/i })).toHaveCount(0);
   });
 
-  test('rejects a dropped file of the wrong type inline without contacting the server', async ({ page }) => {
+  test('rejects a dropped file of the wrong type with an error toast without contacting the server', async ({ page }) => {
     const account = credentials('web-learning-material-drop-rejected');
     const setup = await register(account, ['es']);
     const spanish = setup.languages.find((language) => language.language_tag === 'es');
@@ -190,7 +190,7 @@ test.describe('web Learning Materials', () => {
       if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/learning-materials') uploadRequests.push(request.url());
     });
     await dropMaterial(page, 'dropped-notes.pdf', 'Text with the wrong extension.');
-    await expect(materialsRegion(page).getByRole('alert')).toContainText(/Learning Material files must use the \.txt extension\./i);
+    await expect(page.getByRole('alert').locator('[data-ui="toast"]')).toContainText(/Learning Material files must use the \.txt extension\./i);
     await expect(materialsRegion(page).getByText('dropped-notes.pdf', { exact: true })).toHaveCount(0);
     expect(uploadRequests).toHaveLength(0);
   });
@@ -264,7 +264,7 @@ test.describe('web Learning Materials', () => {
       await uploadMaterial(page, fixture.name, fixture.buffer);
 
       const region = materialsRegion(page);
-      await expect(region.getByRole('alert')).toContainText(fixture.message);
+      await expect(page.getByRole('alert').locator('[data-ui="toast"]')).toContainText(fixture.message);
       await expect(region.getByText(fixture.name, { exact: true })).toHaveCount(0);
       if (fixture.rejectedInBrowser) expect(uploadRequests).toHaveLength(0);
       await expectNoLearnerFacingTechnicalTerms(page);
@@ -283,7 +283,7 @@ test.describe('web Learning Materials', () => {
     await uploadMaterial(page, filename, Buffer.from('Це український текст про щоденні справи та звички.', 'utf8'));
 
     const region = materialsRegion(page);
-    await expect(region.getByRole('alert')).toContainText('does not look like it is written in Spanish');
+    await expect(page.getByRole('alert').locator('[data-ui="toast"]')).toContainText('does not look like it is written in Spanish');
     const material = await expectMaterialStatus(page, filename, 'failed');
     await expect(material).toContainText('does not look like it is written in Spanish');
     await expectNoLearnerFacingTechnicalTerms(page);

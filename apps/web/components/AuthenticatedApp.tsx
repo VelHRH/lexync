@@ -6,6 +6,7 @@ import { Suspense, type ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useToast } from '@lexync/design-system/toast';
 import { clearLibraryStore } from '../lib/libraryStore';
 import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -164,6 +165,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const [activeLanguageId, setActiveLanguageId] = useState('');
   const [languagesLoading, setLanguagesLoading] = useState(true);
   const [languageError, setLanguageError] = useState('');
+  const toast = useToast();
   const [pairs, setPairs] = useState<CompatibilityPair[]>([]);
   const [eligibleSenseCount, setEligibleSenseCount] = useState(0);
   const [activeLesson, setActiveLesson] = useState<ActiveLesson | null>(null);
@@ -356,7 +358,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     setLanguageError('');
     const { error } = await supabase.rpc('set_active_learning_language', { p_learning_language_id: languageId });
     if (error) {
-      setLanguageError(error.message);
+      toast.error(`The Learning Language could not be switched. ${error.message}`);
       return;
     }
     setActiveLanguageId(languageId);
@@ -388,7 +390,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     const { data, error } = await supabase.rpc('remove_learning_language', { p_learning_language_id: language.id });
     setRemovingLanguageId('');
     if (error) {
-      setLanguageError(error.message);
+      toast.error(`The Learning Language could not be removed. ${error.message}`);
       return;
     }
     const nextLanguages = languages.filter((candidate) => candidate.id !== language.id);

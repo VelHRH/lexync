@@ -830,7 +830,8 @@ test.describe('web Collections', () => {
     await page.getByLabel('Collection name').fill('Kitchen');
     await createDialog.getByRole('button', { name: 'Create Collection' }).click();
     await expect(createDialog).toBeHidden();
-    await expect(allDialog.getByRole('status').filter({ hasText: 'Created the Collection “Kitchen”.' })).toBeVisible();
+    await expect(allDialog.getByRole('button', { name: /^Kitchen/ })).toBeVisible();
+    await expect(page.locator('[data-ui="toast"]')).toHaveCount(0);
 
     await allDialog.getByRole('button', { name: /^Kitchen/ }).click();
     await expect(allDialog).toBeHidden();
@@ -863,7 +864,7 @@ test.describe('web Collections', () => {
     await page.keyboard.type('Keyboard set');
     await page.keyboard.press('Enter');
     await expect(createDialog).toBeHidden();
-    await expect(allDialog.getByRole('status').filter({ hasText: 'Created the Collection “Keyboard set”.' })).toBeVisible();
+    await expect(allDialog.getByRole('button', { name: /^Keyboard set/ })).toBeVisible();
 
     await allDialog.getByRole('button', { name: /^Keyboard set/ }).focus();
     await page.keyboard.press('Enter');
@@ -982,7 +983,8 @@ test.describe('web Collections', () => {
     await allDialog.getByRole('menuitem', { name: 'Delete' }).click();
     await deleteDialog.getByRole('button', { name: 'Delete Collection' }).click();
     await expect(page).toHaveURL('/library');
-    await expect(page.getByRole('status').filter({ hasText: 'Deleted the Collection “Kitchen”. Its Vocabulary Entries are still in your Library.' })).toBeVisible();
+    await expect(allDialog.getByRole('button', { name: /^Kitchen/ })).toHaveCount(0);
+    await expect(page.locator('[data-ui="toast"]')).toHaveCount(0);
     await expect(allDialog.getByLabel('Search Collections')).toBeFocused();
     await allDialog.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByText('Filtered by Kitchen')).toHaveCount(0);
@@ -1029,7 +1031,7 @@ test.describe('web Collections', () => {
     actionsDialog = await openCollectionActions(page, 'Private archive', 'Delete');
     await page.getByRole('dialog', { name: 'Delete Collection' }).getByRole('button', { name: 'Delete Collection' }).click();
     await expect(page).toHaveURL('/library');
-    await expect(page.getByRole('status').filter({ hasText: 'Deleted the Collection “Private archive”. Its Vocabulary Entries are still in your Library.' })).toBeVisible();
+    await expect(collectionCard(page, /^Private archive/)).toHaveCount(0);
 
     const { data: deletedSnapshot, error: deletedError } = await client.rpc('account_learning_snapshot');
     if (deletedError) throw deletedError;
@@ -1118,7 +1120,7 @@ test.describe('web Collections', () => {
     await expect(pickerOptions(page, 'Vocabulary Entry to add')).toHaveCount(1);
     await pickerListbox(page, 'Vocabulary Entry to add').getByRole('option', { name: 'hola' }).click();
 
-    await expect(page.getByText('Added hola to Travel.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Added hola to Travel.', { exact: true })).toHaveCount(0);
     await expect(entrySummary(page, 'hola')).toBeVisible();
     await expect(entrySummary(page, 'adios')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'This Collection is empty.' })).toHaveCount(0);
@@ -1147,7 +1149,7 @@ test.describe('web Collections', () => {
     await picker(page, 'Vocabulary Entry to add').fill('  HELLO   THERE  ');
     await expect(pickerOptions(page, 'Vocabulary Entry to add')).toHaveCount(1);
     await pickerListbox(page, 'Vocabulary Entry to add').getByRole('option', { name: 'hola' }).click();
-    await expect(page.getByText('Added hola to Travel.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Added hola to Travel.', { exact: true })).toHaveCount(0);
     await expect(entrySummary(page, 'hola')).toBeVisible();
     await expect(entrySummary(page, 'adios')).toHaveCount(0);
   });
@@ -1172,7 +1174,7 @@ test.describe('web Collections', () => {
     await expect(pickerOptions(page, 'Vocabulary Entry to add')).toHaveCount(2);
     await expect(pickerListbox(page, 'Vocabulary Entry to add').getByRole('option', { name: 'hola' })).toHaveCount(0);
     await pickerListbox(page, 'Vocabulary Entry to add').getByRole('option', { name: 'adios' }).click();
-    await expect(page.getByText('Added adios to Travel.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Added adios to Travel.', { exact: true })).toHaveCount(0);
 
     await openPicker(page, 'Vocabulary Entry to add');
     await expect(pickerOptions(page, 'Vocabulary Entry to add')).toHaveCount(1);
@@ -1224,7 +1226,7 @@ test.describe('web Collections', () => {
     await page.keyboard.press('Enter');
     await expect(picker(page, 'Vocabulary Entry to add')).toHaveAttribute('aria-expanded', 'false');
     await expect(pickerAnnouncement(page, 'Vocabulary Entry to add: casa')).toHaveText('Vocabulary Entry to add: casa');
-    await expect(page.getByText('Added casa to Trips.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Added casa to Trips.', { exact: true })).toHaveCount(0);
     await expect(entrySummary(page, 'casa')).toBeVisible();
     await expect(entrySummary(page, 'adios')).toHaveCount(0);
 

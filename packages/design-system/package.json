@@ -6,6 +6,8 @@
     ".": "./src/index.ts",
     "./select": "./src/Select.tsx",
     "./select.css": "./src/select.css",
+    "./toast": "./src/Toast.tsx",
+    "./toast.css": "./src/toast.css",
     "./tokens": "./src/tokens.ts",
     "./tokens.css": "./src/tokens.css",
     "./styles.css": "./src/tokens.css",
