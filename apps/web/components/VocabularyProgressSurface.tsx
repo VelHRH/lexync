@@ -13,7 +13,7 @@ function tallies(progress: VocabularyProgressStates) {
   ];
 }
 
-function Breakdown({ progress }: { progress: VocabularyProgressStates }) {
+export function ProgressBreakdown({ progress }: { progress: VocabularyProgressStates }) {
   const states = tallies(progress);
 
   return <div className="progress-breakdown">
@@ -77,7 +77,7 @@ export function VocabularyProgressSurface({ learningLanguageId }: { learningLang
       </div>
       {progress.totalCount === 0
         ? <p className="progress-region-note">Capture a word and this surface starts reporting what you know.</p>
-        : <Breakdown progress={progress} />}
+        : <ProgressBreakdown progress={progress} />}
     </section>
     <section className="panel" data-ui="vocabulary-progress-collections" aria-labelledby="progress-collections-heading">
       <div className="panel-header">
@@ -96,7 +96,7 @@ export function VocabularyProgressSurface({ learningLanguageId }: { learningLang
               <h3>{item.name}</h3>
               <p className="progress-headline" data-ui="progress-headline">{item.totalCount === 0 ? 'No words filed yet' : progressHeadline(item)}</p>
             </div>
-            <Breakdown progress={item} />
+            <ProgressBreakdown progress={item} />
           </li>)}
         </ul>}
     </section>

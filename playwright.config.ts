@@ -132,6 +132,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-profile',
+      testMatch: /web-profile\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-profile-mobile',
+      testMatch: /web-profile\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-collections',
       testMatch: /web-collections\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

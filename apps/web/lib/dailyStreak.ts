@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-export type DailyStreak = { current: number; extendedToday: boolean };
+export type DailyStreak = { current: number; longest: number; extendedToday: boolean };
 
 let timezoneReport: Promise<void> | null = null;
 
@@ -27,8 +27,9 @@ export function parseDailyStreak(value: unknown): DailyStreak | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   const current = Number(record.current);
-  if (!Number.isFinite(current) || typeof record.extended_today !== 'boolean') return null;
-  return { current, extendedToday: record.extended_today };
+  const longest = Number(record.longest ?? current);
+  if (!Number.isFinite(current) || !Number.isFinite(longest) || typeof record.extended_today !== 'boolean') return null;
+  return { current, extendedToday: record.extended_today, longest: Math.max(longest, current) };
 }
 
 export async function readDailyStreak() {

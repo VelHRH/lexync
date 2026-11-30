@@ -1,5 +1,27 @@
 import { spawnSync } from 'node:child_process';
 
+export function recordActiveDays(learnerId: string, localDates: string[]) {
+  const databaseUrl = process.env.LEXYNC_SUPABASE_DB_URL;
+  if (!databaseUrl) throw new Error('LEXYNC_SUPABASE_DB_URL is required.');
+  const result = spawnSync('psql', [
+    databaseUrl,
+    '--no-psqlrc',
+    '--quiet',
+    '--set', 'ON_ERROR_STOP=1',
+    '--set', `learner_id=${learnerId}`,
+    '--set', `local_dates={${localDates.join(',')}}`,
+  ], {
+    encoding: 'utf8',
+    input: `insert into public.active_days (learner_id, local_date, timezone)
+select :'learner_id'::uuid, local_date, 'UTC'
+from unnest(:'local_dates'::date[]) as local_date
+on conflict (learner_id, local_date) do nothing;
+`,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(result.stderr || 'The Active Days could not be recorded.');
+}
+
 export function linkExampleToSense(exampleId: string, senseId: string) {
   const databaseUrl = process.env.LEXYNC_SUPABASE_DB_URL;
   if (!databaseUrl) throw new Error('LEXYNC_SUPABASE_DB_URL is required.');
