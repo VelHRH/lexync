@@ -6,12 +6,11 @@ import type { Collection } from '../lib/libraryStore';
 export const PRACTICE_REASON_ID = 'library-collection-practice-reason';
 const PRACTICE_LOCK_ID = 'library-collection-practice-lock';
 
-export function LibraryScopeBanner({ collection, minimumEntries, practiceReason, practiceDescribedBy, practiceError, practiceStarting, lessonInProgress, online, onPractise, onClear }: {
+export function LibraryScopeBanner({ collection, minimumEntries, practiceReason, practiceDescribedBy, practiceStarting, lessonInProgress, online, onPractise, onClear }: {
   collection: Collection;
   minimumEntries: number;
   practiceReason: string;
   practiceDescribedBy: string | undefined;
-  practiceError: string;
   practiceStarting: boolean;
   lessonInProgress: boolean;
   online: boolean;
@@ -48,7 +47,6 @@ export function LibraryScopeBanner({ collection, minimumEntries, practiceReason,
           <svg aria-hidden="true" focusable="false" height="20" viewBox="0 0 24 24" width="20"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" /></svg>
         </button>
       </div>
-      {practiceError && <p className="form-notice error library-scope-error" role="alert">{practiceError}</p>}
     </div>
   );
 }

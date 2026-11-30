@@ -606,7 +606,7 @@ test.describe('web Collection Lesson', () => {
 
     await practiseButton(page).click();
 
-    const practiceAlert = collectionFilter(page).getByRole('alert').filter({ hasText: 'This Collection could not be practised.' });
+    const practiceAlert = page.locator('[data-ui="toast"]').filter({ hasText: 'This Collection could not be practised.' });
     await expect(practiceAlert).toBeVisible();
     await expect(practiceAlert).toHaveText(/^This Collection could not be practised\.\s.+/);
     await assertWithinViewportUnscrolled(page, practiceAlert);

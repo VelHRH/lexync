@@ -328,7 +328,7 @@ test.describe('web Dynamic Lesson', () => {
     await fillCaptureForm(dialog, capturedTranslation, 'en');
     await submitCaptureForm(dialog);
     await expect(dialog).toHaveCount(0);
-    await expect(captureBar.getByRole('status')).toContainText(`Saved “${capturedWord}” to your vocabulary.`);
+    await expect(page.getByRole('status').locator('[data-ui="toast"]').filter({ hasText: `Saved “${capturedWord}” to your vocabulary.` })).toBeVisible();
     await expect(promptHeading).toHaveText(promptText);
     await expect(lessonQuestion(page).getByRole('status').filter({ hasText: /Correct|Not quite/ })).toHaveText(feedbackTextBefore);
     await expect(answerChoices(page).first()).toBeChecked();
@@ -666,7 +666,7 @@ test.describe('web Dynamic Lesson', () => {
     await fillCaptureForm(dialog, capturedTranslation, 'en');
     await submitCaptureForm(dialog);
     await expect(dialog).toHaveCount(0);
-    await expect(captureBar.getByRole('status')).toContainText(`Saved “${capturedWord}” to your vocabulary.`);
+    await expect(page.getByRole('status').locator('[data-ui="toast"]').filter({ hasText: `Saved “${capturedWord}” to your vocabulary.` })).toBeVisible();
     await expect.poll(async () => (await lessonQuestion(page).getByRole('status').filter({ hasText: /Correct|Not quite/ }).innerText()).trim()).toBe(feedbackTextBefore);
     await expect(answerChoices(page).nth(1)).toBeChecked();
     await expect(answerChoices(page).nth(1)).toBeDisabled();
@@ -722,7 +722,7 @@ test.describe('web Dynamic Lesson', () => {
     await expect(dialog.getByRole('button', { name: 'Create a new Sense' })).toBeVisible();
     await dialog.getByRole('button', { name: /^Choose existing Sense 1: / }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(captureBar.getByRole('status')).toContainText('Saved “banco” to your vocabulary.');
+    await expect(page.getByRole('status').locator('[data-ui="toast"]').filter({ hasText: 'Saved “banco” to your vocabulary.' })).toBeVisible();
 
     await page.goto('/library');
     const bancoSummary = libraryEntrySummary(page, 'banco');
@@ -756,7 +756,7 @@ test.describe('web Dynamic Lesson', () => {
     await fillCaptureForm(dialog, 'a short burst of rain', 'en');
     await submitCaptureForm(dialog);
     await expect(dialog).toHaveCount(0);
-    await expect(captureBar.getByRole('status')).toContainText(`Saved “${capturedWord}” to your vocabulary.`);
+    await expect(page.getByRole('status').locator('[data-ui="toast"]').filter({ hasText: `Saved “${capturedWord}” to your vocabulary.` })).toBeVisible();
 
     await page.goto('/library');
     await selectLearningLanguage(page, otherLearningLanguageId);

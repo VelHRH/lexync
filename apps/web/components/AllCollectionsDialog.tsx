@@ -10,12 +10,11 @@ import { byEntryCount, entryCountDetail, NO_COLLECTION_SCOPE } from './LibraryCo
 
 const OFFLINE_NOTICE_ID = 'all-collections-offline-notice';
 
-export function AllCollectionsDialog({ collections, unfiledCount, selectedCollectionId, online, notice, searchRef, onSelect, onCreate, onRename, onDelete, onClose }: {
+export function AllCollectionsDialog({ collections, unfiledCount, selectedCollectionId, online, searchRef, onSelect, onCreate, onRename, onDelete, onClose }: {
   collections: Collection[];
   unfiledCount: number;
   selectedCollectionId: string;
   online: boolean;
-  notice: string;
   searchRef: RefObject<HTMLInputElement | null>;
   onSelect: (id: string) => void;
   onCreate: () => void;
@@ -68,7 +67,6 @@ export function AllCollectionsDialog({ collections, unfiledCount, selectedCollec
       </button>
     </div>
     {!online && <p className="form-notice" role="status" id={OFFLINE_NOTICE_ID}>You are offline. Collection changes require a connection.</p>}
-    {notice && <p className="form-notice" role="status">{notice}</p>}
     <ul className="all-collections-list" aria-label="Collections">
       <li className="all-collections-row quiet">
         <button className="all-collections-choice" type="button" aria-pressed={selectedCollectionId === NO_COLLECTION_SCOPE} onClick={() => onSelect(NO_COLLECTION_SCOPE)}>
