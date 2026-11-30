@@ -151,14 +151,12 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   }
 
 
-  async function deleteEntry(entry: LibraryEntry): Promise<string> {
+  async function deleteEntry(entry: LibraryEntry) {
     setNotice('');
     setDraft(null);
-    void mutateLibrary(language.id, removeEntry(entry.id), () => removeEntryRemotely(entry)).then(({ error }) => {
-      if (error) toast.error(`Vocabulary Entry could not be deleted. ${error.message}`);
-      else void onEntriesChanged();
-    });
-    return '';
+    const { error } = await mutateLibrary(language.id, removeEntry(entry.id), () => removeEntryRemotely(entry));
+    if (error) toast.error(`Vocabulary Entry could not be deleted. ${error.message}`);
+    else await onEntriesChanged();
   }
 
   async function changeMembership(entry: LibraryEntry, collection: Collection, member: boolean) {
@@ -356,7 +354,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         <SearchablePicker id="library-entry-to-add" label="Vocabulary Entry to add" value={entryToAddId} options={addableEntryOptions} onChange={(id) => void addEntryToScopedCollection(id)} emptyMessage="No Vocabulary Entries match" disabled={!online} describedBy={offlineReason} />
       </div>}
       <VocabularyCaptureDialog open={showForm} language={language} onCaptured={async (expression, clipNotice) => { toast.success(`Saved “${expression}” to your vocabulary.`); if (clipNotice) toast.error(clipNotice); await onEntriesChanged(); }} onClose={() => setShowForm(false)} onReopen={() => { setDraft(null); setShowForm(true); }} />
-      {entryToDelete && <VocabularyEntryDeleteDialog entry={entryToDelete} onClose={() => setEntryToDelete(null)} onConfirm={deleteEntry} />}
+      {entryToDelete && <VocabularyEntryDeleteDialog entry={entryToDelete} onClose={() => setEntryToDelete(null)} onConfirm={(entry) => void deleteEntry(entry)} />}
       <CollectionDialogs
         languageId={language.id}
         request={collectionRequest}
@@ -391,7 +389,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
             entries={entries}
             draft={draft}
             setDraft={setDraft}
-            saving={false}
             notice={notice}
             online={online}
             offlineReason={offlineReason}

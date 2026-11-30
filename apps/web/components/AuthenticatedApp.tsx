@@ -24,6 +24,7 @@ import { LessonInProgressActions } from './LessonInProgressActions';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { DailyStreakBadge } from './DailyStreak';
+import { isOptimisticId, optimisticId } from '../lib/libraryChanges';
 
 const destinations = [
   ['Lessons', '/lessons'],
@@ -58,12 +59,6 @@ type ActiveLesson = { id: string; source: string };
 
 function toLearningLanguage(row: LearningLanguageRow): LearningLanguage {
   return { id: row.id, languageTag: row.language_tag };
-}
-
-const PENDING_LANGUAGE_PREFIX = 'optimistic-';
-
-function isPendingLanguage(language: LearningLanguage) {
-  return language.id.startsWith(PENDING_LANGUAGE_PREFIX);
 }
 
 function railSection(activeSection: string, pathname: string) {
@@ -381,7 +376,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       setLanguageError('This Learning Language already exists.');
       return;
     }
-    const pendingId = `${PENDING_LANGUAGE_PREFIX}${crypto.randomUUID()}`;
+    const pendingId = optimisticId();
     setLanguages((current) => [...current, { id: pendingId, languageTag }]);
     setLanguageDraft('');
     const { data, error } = await supabase.rpc('create_learning_language', { p_language_tag: languageTag });
@@ -399,7 +394,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     setLanguageError('');
     const previousLanguages = languages;
     const previousActiveId = activeLanguage.id;
-    const fallbackId = languages.find((candidate) => candidate.id !== language.id && !isPendingLanguage(candidate))?.id ?? '';
+    const fallbackId = languages.find((candidate) => candidate.id !== language.id && !isOptimisticId(candidate.id))?.id ?? '';
     setLanguages((current) => current.filter((candidate) => candidate.id !== language.id));
     if (previousActiveId === language.id) setActiveLanguageId(fallbackId);
     const { data, error } = await supabase.rpc('remove_learning_language', { p_learning_language_id: language.id });
@@ -434,7 +429,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     <main className="app-shell" data-design="app-shell" data-ui="product-shell">
       <AppSidebar activeSection={activeSection} collapsed={navigationCollapsed} onToggle={toggleNavigation}>
         <DailyStreakBadge key={session.user.id} />
-        <LanguageSwitcher languages={languages.filter((language) => !isPendingLanguage(language))} value={displayedLanguage.id} onChange={(languageId) => void setActiveLanguage(languageId)} />
+        <LanguageSwitcher languages={languages.filter((language) => !isOptimisticId(language.id))} value={displayedLanguage.id} onChange={(languageId) => void setActiveLanguage(languageId)} />
         <div className="profile-region" data-ui="profile-account" aria-label="Profile and account controls">
           <Link aria-current={activeSection === 'Profile' ? 'page' : undefined} aria-label="Profile" className="profile-button" href="/profile">
             <span aria-hidden="true" className="profile-initial">{(session.user.email ?? '?').trim().charAt(0).toUpperCase()}</span>
@@ -520,7 +515,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               <ul>
                 {languages.map((language) => <li className="language-row" key={language.id}>
                   <span>{languageName(language.languageTag)} · <span>{language.languageTag}</span>{language.id === activeLanguage.id && <strong> Active</strong>}</span>
-                  <button className="text-button danger" type="button" disabled={!online || languages.length === 1 || isPendingLanguage(language)} onClick={() => void removeLanguage(language)}>{`Remove ${language.languageTag}`}</button>
+                  <button className="text-button danger" type="button" disabled={!online || languages.length === 1 || isOptimisticId(language.id)} onClick={() => void removeLanguage(language)}>{`Remove ${language.languageTag}`}</button>
                 </li>)}
               </ul>
             </div>

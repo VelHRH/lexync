@@ -49,12 +49,11 @@ export function draftEntry(entry: LibraryEntry, draft: EntryDraft): LibraryEntry
   };
 }
 
-export function VocabularyEntryEditor({ entry, entries, draft, setDraft, saving, notice, online, offlineReason, onSubmit, onCancel, onClipChange }: {
+export function VocabularyEntryEditor({ entry, entries, draft, setDraft, notice, online, offlineReason, onSubmit, onCancel, onClipChange }: {
   entry: LibraryEntry;
   entries: LibraryEntry[];
   draft: EntryDraft;
   setDraft: Dispatch<SetStateAction<EntryDraft | null>>;
-  saving: boolean;
   notice: string;
   online: boolean;
   offlineReason: string | undefined;
@@ -180,8 +179,8 @@ export function VocabularyEntryEditor({ entry, entries, draft, setDraft, saving,
       <VocabularyAudioClipRecorder entry={entry} online={online} onChange={onClipChange} />
       {notice && <p className="form-notice error" role="alert">{notice}</p>}
       <div className="vocabulary-editor-actions">
-        <button className="primary-button" type="submit" disabled={saving || !online} aria-describedby={offlineReason}>{saving ? 'Saving…' : 'Save changes'}</button>
-        <button className="secondary-button" type="button" disabled={saving} onClick={onCancel}>Cancel</button>
+        <button className="primary-button" type="submit" disabled={!online} aria-describedby={offlineReason}>Save changes</button>
+        <button className="secondary-button" type="button" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );

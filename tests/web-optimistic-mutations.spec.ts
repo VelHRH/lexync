@@ -130,7 +130,16 @@ test.describe('Optimistic web mutations', () => {
     await retried.succeed();
     await page.reload();
     await openEntry(page, 'hola');
-    await expect(removeFromCollectionButton(entryCard(page, 'hola'), 'hola', 'Travel')).toBeVisible();
+    const filed = entryCard(page, 'hola');
+    await expect(removeFromCollectionButton(filed, 'hola', 'Travel')).toBeVisible();
+
+    const removed = holdRpc(page, 'remove_collection_membership');
+    await removeFromCollectionButton(filed, 'hola', 'Travel').click();
+    await removed.requested;
+    await expect(removeFromCollectionButton(filed, 'hola', 'Travel')).toHaveCount(0);
+    removed.fail();
+    await expect(removeFromCollectionButton(filed, 'hola', 'Travel')).toBeVisible();
+    await expect(toasts(page).filter({ hasText: 'Collection membership could not be removed.' })).toBeVisible();
   });
 
   test('creates, renames and deletes Collections before their RPCs resolve and rolls each back on failure', async ({ page }) => {
