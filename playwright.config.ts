@@ -222,6 +222,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'web-optimistic-mutations',
+      testMatch: /web-optimistic-mutations\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], launchOptions: { args: fakeMediaDeviceArgs } },
+    },
+    {
       name: 'web-design-system',
       testMatch: /web-design-system\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

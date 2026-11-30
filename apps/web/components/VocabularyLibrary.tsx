@@ -2,12 +2,13 @@
 
 import type { StudyPair } from '@lexync/domain';
 import type { FormEvent } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
-import { EMPTY_LIBRARY_SNAPSHOT, invalidateLibrary, loadLibrary, librarySnapshot, revalidateLibrary, subscribeLibrary, type Collection, type LibraryEntry } from '../lib/libraryStore';
+import { EMPTY_LIBRARY_SNAPSHOT, changeLibrary, confirmOptimisticId, confirmedId, loadLibrary, librarySnapshot, mutateLibrary, revalidateLibrary, subscribeLibrary, type Collection, type LibraryChange, type LibraryEntry } from '../lib/libraryStore';
+import { addCollection, addMembership, combineChanges, optimisticId, removeEntry, removeMembership, replaceEntry } from '../lib/libraryChanges';
 import { normalizeSearchText } from '../lib/searchText';
 import { AllCollectionsDialog } from './AllCollectionsDialog';
 import { CollectionDialogs, type CollectionDialogRequest } from './CollectionDialogs';
@@ -19,10 +20,22 @@ import { ALL_VOCABULARY_SCOPE, LibraryCollectionShelf, NO_COLLECTION_SCOPE } fro
 import { LibraryFilterBar, type ProgressFilter } from './LibraryFilterBar';
 import { LibraryScopeBanner, PRACTICE_REASON_ID } from './LibraryScopeBanner';
 import { VocabularyProgressStatesInfo } from './VocabularyProgressStatesInfo';
-import { VocabularyEntryCard, membershipChangeKey, newCollectionChangeKey } from './VocabularyEntryCard';
-import { VocabularyEntryEditor, toDraft, type EntryDraft } from './VocabularyEntryEditor';
+import { VocabularyEntryCard } from './VocabularyEntryCard';
+import { VocabularyEntryEditor, draftEntry, toDraft, type EntryDraft } from './VocabularyEntryEditor';
 
 type LearningLanguage = { id: string; languageTag: string };
+
+async function removeEntryRemotely(entry: LibraryEntry): Promise<{ error: { message: string } | null }> {
+  if (entry.audioClipPath) {
+    const { count, error: countError } = await supabase.from('vocabulary_entries').select('id', { count: 'exact', head: true }).eq('learning_vocabulary_entry_id', entry.learningVocabularyEntryId);
+    if (countError) return { error: countError };
+    if ((count ?? 0) <= 1) {
+      const { error: clipError } = await supabase.storage.from('vocabulary-audio-clips').remove([entry.audioClipPath]);
+      if (clipError) return { error: clipError };
+    }
+  }
+  return supabase.rpc('delete_vocabulary_entry', { p_vocabulary_entry_id: entry.id });
+}
 
 export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language, pairs }: { lessonInProgress: boolean; onEntriesChanged: () => Promise<void>; language: LearningLanguage; pairs: Array<StudyPair & { learningLanguageId: string }> }) {
   const searchParams = useSearchParams();
@@ -31,15 +44,12 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const { entries, collections, memberships, minimumEntries } = snapshot;
   const [showForm, setShowForm] = useState(false);
   const [notice, setNotice] = useState('');
-  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<EntryDraft | null>(null);
   const [query, setQuery] = useState('');
   const [progress, setProgress] = useState<ProgressFilter>('all');
-  const [changingMembership, setChangingMembership] = useState('');
   const [collectionRequest, setCollectionRequest] = useState<CollectionDialogRequest | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<LibraryEntry | null>(null);
   const [entryToAddId, setEntryToAddId] = useState('');
-  const [filing, setFiling] = useState(false);
   const [practiceStarting, setPracticeStarting] = useState(false);
   const [showAllCollections, setShowAllCollections] = useState(false);
   const online = useOnlineStatus();
@@ -52,11 +62,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     [pairs, language.id],
   );
   const pairIds = useMemo(() => (pairIdsKey ? pairIdsKey.split(',') : []), [pairIdsKey]);
-
-  const reload = useCallback(() => {
-    invalidateLibrary(language.id);
-    return loadLibrary(language.id, pairIds, { force: true });
-  }, [language.id, pairIds]);
 
   useEffect(() => {
     void loadLibrary(language.id, pairIds);
@@ -122,8 +127,11 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       setNotice('Example text is required.');
       return;
     }
-    setSaving(true);
-    const { error } = await supabase.rpc('update_vocabulary_entry', {
+    const original = entries.find((item) => item.id === draft.id);
+    if (!original) return;
+    const submitted = draft;
+    setDraft(null);
+    const { error } = await mutateLibrary(language.id, replaceEntry(draftEntry(original, submitted)), () => supabase.rpc('update_vocabulary_entry', {
       p_expression: draft.expression,
       p_senses: draft.senses.map((sense) => ({
         id: sense.id,
@@ -135,51 +143,34 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         })),
       })),
       p_vocabulary_entry_id: draft.id,
-    });
-    setSaving(false);
+    }));
     if (error) {
-      setNotice(`Changes could not be saved. ${error.message}`);
-      return;
+      toast.error(`Changes could not be saved. ${error.message}`);
+      setDraft((current) => current ?? submitted);
     }
-    setDraft(null);
-    await reload();
   }
 
-  async function deleteEntry(entry: LibraryEntry): Promise<string> {
+
+  async function deleteEntry(entry: LibraryEntry) {
     setNotice('');
-    if (entry.audioClipPath) {
-      const { count, error: countError } = await supabase.from('vocabulary_entries').select('id', { count: 'exact', head: true }).eq('learning_vocabulary_entry_id', entry.learningVocabularyEntryId);
-      if (countError) return `Vocabulary Entry could not be deleted. ${countError.message}`;
-      if ((count ?? 0) <= 1) {
-        const { error: clipError } = await supabase.storage.from('vocabulary-audio-clips').remove([entry.audioClipPath]);
-        if (clipError) return `Vocabulary Entry could not be deleted. ${clipError.message}`;
-      }
-    }
-    const { error } = await supabase.rpc('delete_vocabulary_entry', { p_vocabulary_entry_id: entry.id });
-    if (error) return `Vocabulary Entry could not be deleted. ${error.message}`;
     setDraft(null);
-    await reload();
-    await onEntriesChanged();
-    return '';
+    const { error } = await mutateLibrary(language.id, removeEntry(entry.id), () => removeEntryRemotely(entry));
+    if (error) toast.error(`Vocabulary Entry could not be deleted. ${error.message}`);
+    else await onEntriesChanged();
   }
 
   async function changeMembership(entry: LibraryEntry, collection: Collection, member: boolean) {
-    setChangingMembership(membershipChangeKey(member, collection, entry));
-    const { error } = member
-      ? await supabase.rpc('remove_collection_membership', {
+    const change = member ? removeMembership(collection.id, entry.learningVocabularyEntryId) : addMembership(collection.id, entry.learningVocabularyEntryId);
+    const { error } = await mutateLibrary(language.id, change, () => member
+      ? supabase.rpc('remove_collection_membership', {
         p_collection_id: collection.id,
         p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
       })
-      : await supabase.rpc('add_collection_membership', {
+      : supabase.rpc('add_collection_membership', {
         p_collection_id: collection.id,
         p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
-      });
-    setChangingMembership('');
-    if (error) {
-      toast.error(`Collection membership could not be ${member ? 'removed' : 'added'}. ${error.message}`);
-      return;
-    }
-    await reload();
+      }));
+    if (error) toast.error(`Collection membership could not be ${member ? 'removed' : 'added'}. ${error.message}`);
   }
 
   async function fileEntryIntoNewCollection(entry: LibraryEntry, name: string) {
@@ -188,21 +179,30 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       if (!isMember(entry, existing)) await changeMembership(entry, existing, false);
       return;
     }
-    setChangingMembership(newCollectionChangeKey(entry));
+    const pendingId = optimisticId();
+    const pending = changeLibrary(language.id, combineChanges(addCollection(pendingId, name), addMembership(pendingId, entry.learningVocabularyEntryId)));
     const created = await supabase.rpc('create_collection', { p_learning_language_id: language.id, p_name: name });
     const collectionId = (created.data as { id: string } | null)?.id;
     if (created.error || !collectionId) {
-      setChangingMembership('');
+      pending.rollback();
       toast.error(`The Collection could not be created. ${created.error?.message ?? ''}`.trim());
       return;
     }
+    confirmOptimisticId(pendingId, collectionId);
+    pending.replace(combineChanges(addCollection(collectionId, name), addMembership(collectionId, entry.learningVocabularyEntryId)));
     const { error } = await supabase.rpc('add_collection_membership', {
       p_collection_id: collectionId,
       p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
     });
-    setChangingMembership('');
-    if (error) toast.error(`Collection membership could not be added. ${error.message}`);
-    await reload();
+    if (error) {
+      pending.replace(addCollection(collectionId, name));
+      toast.error(`Collection membership could not be added. ${error.message}`);
+    }
+    pending.settle();
+  }
+
+  function changeClip(change: LibraryChange) {
+    return changeLibrary(language.id, change);
   }
 
   function isMember(entry: LibraryEntry, collection: Collection) {
@@ -218,7 +218,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   }
 
   const normalizedQuery = normalizeSearchText(query);
-  const scopeParam = searchParams.get('collection') ?? '';
+  const requestedScope = searchParams.get('collection') ?? '';
+  const scopeParam = confirmedId(requestedScope);
   const scopeIsKnown = scopeParam === ALL_VOCABULARY_SCOPE || scopeParam === NO_COLLECTION_SCOPE || collections.some((collection) => collection.id === scopeParam);
   const staleScope = !scopeIsKnown && snapshot.loadedAt !== null && !snapshot.loading && !snapshot.error;
   const selectedCollectionId = scopeIsKnown ? scopeParam : ALL_VOCABULARY_SCOPE;
@@ -227,7 +228,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
 
   useEffect(() => {
     if (staleScope) router.replace('/library');
-  }, [router, staleScope]);
+    else if (scopeParam !== requestedScope) router.replace(`/library?collection=${encodeURIComponent(scopeParam)}`);
+  }, [requestedScope, router, scopeParam, staleScope]);
 
   function selectCollectionScope(id: string) {
     setEntryToAddId('');
@@ -253,18 +255,12 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     setEntryToAddId(learningVocabularyEntryId);
     const entry = entries.find((item) => item.learningVocabularyEntryId === learningVocabularyEntryId);
     if (!entry || !selectedCollection) return;
-    setFiling(true);
-    const { error } = await supabase.rpc('add_collection_membership', {
+    setEntryToAddId('');
+    const { error } = await mutateLibrary(language.id, addMembership(selectedCollection.id, entry.learningVocabularyEntryId), () => supabase.rpc('add_collection_membership', {
       p_collection_id: selectedCollection.id,
       p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
-    });
-    setFiling(false);
-    if (error) {
-      toast.error(`${entry.expression} could not be filed into ${selectedCollection.name}. ${error.message}`);
-      return;
-    }
-    setEntryToAddId('');
-    await reload();
+    }));
+    if (error) toast.error(`${entry.expression} could not be filed into ${selectedCollection.name}. ${error.message}`);
   }
 
   async function practiseCollection(collectionId: string) {
@@ -355,23 +351,19 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       />
 
       {selectedCollection && <div className="library-entry-add">
-        <SearchablePicker id="library-entry-to-add" label="Vocabulary Entry to add" value={entryToAddId} options={addableEntryOptions} onChange={(id) => void addEntryToScopedCollection(id)} emptyMessage="No Vocabulary Entries match" disabled={!online || filing} describedBy={offlineReason} />
+        <SearchablePicker id="library-entry-to-add" label="Vocabulary Entry to add" value={entryToAddId} options={addableEntryOptions} onChange={(id) => void addEntryToScopedCollection(id)} emptyMessage="No Vocabulary Entries match" disabled={!online} describedBy={offlineReason} />
       </div>}
-      <VocabularyCaptureDialog open={showForm} language={language} onCaptured={async (expression, clipNotice) => { toast.success(`Saved “${expression}” to your vocabulary.`); if (clipNotice) toast.error(clipNotice); await reload(); await onEntriesChanged(); }} onClose={() => setShowForm(false)} />
-      {entryToDelete && <VocabularyEntryDeleteDialog entry={entryToDelete} onClose={() => setEntryToDelete(null)} onConfirm={deleteEntry} />}
+      <VocabularyCaptureDialog open={showForm} language={language} onCaptured={async (expression, clipNotice) => { toast.success(`Saved “${expression}” to your vocabulary.`); if (clipNotice) toast.error(clipNotice); await onEntriesChanged(); }} onClose={() => setShowForm(false)} onReopen={() => { setDraft(null); setShowForm(true); }} />
+      {entryToDelete && <VocabularyEntryDeleteDialog entry={entryToDelete} onClose={() => setEntryToDelete(null)} onConfirm={(entry) => void deleteEntry(entry)} />}
       <CollectionDialogs
         languageId={language.id}
         request={collectionRequest}
         onClose={() => setCollectionRequest(null)}
-        onSaved={async () => {
-          setCollectionRequest(null);
-          await reload();
-        }}
-        onDeleted={async (collectionId) => {
+        onSaved={() => setCollectionRequest(null)}
+        onDeleted={(collectionId) => {
           setCollectionRequest(null);
           if (collectionId === selectedCollectionId) router.replace('/library');
-          await reload();
-          (allCollectionsSearchRef.current ?? allCollectionsRef.current)?.focus();
+          window.setTimeout(() => (allCollectionsSearchRef.current ?? allCollectionsRef.current)?.focus());
         }}
       />
       {snapshot.loading && <p className="collections-sr-only" role="status">Loading your vocabulary…</p>}
@@ -387,35 +379,32 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         <h3>{emptyHeading}</h3>
         <p>{noResultsMessage}</p>
       </div>}
-      {filing && <p className="collections-sr-only" role="status">Filing into your Collection…</p>}
       {snapshot.error && <p className="form-notice error" role="alert">{snapshot.error}</p>}
       <div className="vocabulary-entry-list">
         {visibleEntries.map((entry) => <VocabularyEntryCard
-          key={entry.id}
+          key={normalizeSearchText(entry.expression)}
           entry={entry}
           editor={draft?.id === entry.id ? <VocabularyEntryEditor
             entry={entry}
             entries={entries}
             draft={draft}
             setDraft={setDraft}
-            saving={saving}
             notice={notice}
             online={online}
             offlineReason={offlineReason}
             onSubmit={saveDraft}
             onCancel={() => { setDraft(null); setNotice(''); }}
-            onClipChanged={() => void reload()}
+            onClipChange={changeClip}
           /> : null}
           memberCollections={filedIn(entry)}
           otherCollections={notFiledIn(entry)}
-          changingMembership={changingMembership}
           online={online}
           offlineReason={offlineReason}
           onChangeMembership={(collection, member) => void changeMembership(entry, collection, member)}
           onCreateCollection={(name) => void fileEntryIntoNewCollection(entry, name)}
           onEdit={() => { setShowForm(false); setNotice(''); setDraft(toDraft(entry)); }}
           onDelete={() => { setNotice(''); setEntryToDelete(entry); }}
-          onClipChanged={() => void reload()}
+          onClipChange={changeClip}
         />)}
       </div>
     </section>

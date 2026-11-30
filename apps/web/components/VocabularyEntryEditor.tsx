@@ -1,7 +1,8 @@
 'use client';
 
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
-import type { LibraryEntry } from '../lib/libraryStore';
+import type { LibraryChange, LibraryChangeHandle, LibraryEntry } from '../lib/libraryStore';
+import { optimisticId } from '../lib/libraryChanges';
 import { Select } from '@lexync/design-system/select';
 import { VocabularyAudioClipRecorder } from './VocabularyAudioClip';
 
@@ -28,18 +29,37 @@ export function toDraft(entry: LibraryEntry): EntryDraft {
   };
 }
 
-export function VocabularyEntryEditor({ entry, entries, draft, setDraft, saving, notice, online, offlineReason, onSubmit, onCancel, onClipChanged }: {
+export function draftEntry(entry: LibraryEntry, draft: EntryDraft): LibraryEntry {
+  const translations = new Map(entry.senses.flatMap((sense) => sense.translations).map((item) => [item.id, item]));
+  return {
+    ...entry,
+    expression: draft.expression.trim(),
+    senses: draft.senses.map((sense) => {
+      const answerLanguageTag = sense.translations.map((item) => item.id && translations.get(item.id)?.answer_language_tag).find(Boolean) ?? entry.senses[0]?.translations[0]?.answer_language_tag ?? '';
+      return {
+        id: sense.id ?? optimisticId(),
+        translations: sense.translations.map((item) => ({ id: item.id ?? optimisticId(), text: item.text.trim(), answer_language_tag: (item.id && translations.get(item.id)?.answer_language_tag) || answerLanguageTag })),
+        examples: sense.examples.map((example) => ({
+          id: example.id ?? optimisticId(),
+          text: example.text.trim(),
+          translations: example.translations.filter((item) => item.text.trim()).map((item) => ({ id: item.id ?? optimisticId(), text: item.text.trim(), answer_language_tag: item.answerLanguageTag ?? answerLanguageTag })),
+        })),
+      };
+    }),
+  };
+}
+
+export function VocabularyEntryEditor({ entry, entries, draft, setDraft, notice, online, offlineReason, onSubmit, onCancel, onClipChange }: {
   entry: LibraryEntry;
   entries: LibraryEntry[];
   draft: EntryDraft;
   setDraft: Dispatch<SetStateAction<EntryDraft | null>>;
-  saving: boolean;
   notice: string;
   online: boolean;
   offlineReason: string | undefined;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
-  onClipChanged: () => void;
+  onClipChange: (change: LibraryChange) => LibraryChangeHandle;
 }) {
   const draftExamples = draft.senses.flatMap((sense) => sense.examples);
 
@@ -156,11 +176,11 @@ export function VocabularyEntryEditor({ entry, entries, draft, setDraft, saving,
         <button className="inline-button" type="button" disabled={!online} aria-describedby={offlineReason} aria-label={`Add Example to Sense ${senseIndex + 1}`} onClick={() => addExample(senseIndex)}>Add Example</button>
       </section>)}
       <button className="secondary-button vocabulary-add-sense" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => setDraft({ ...draft, senses: [...draft.senses, { id: null, key: draftKey(), translations: [{ id: null, key: draftKey(), text: '' }], examples: [] }] })}>Add Sense</button>
-      <VocabularyAudioClipRecorder entry={entry} online={online} onChanged={onClipChanged} />
+      <VocabularyAudioClipRecorder entry={entry} online={online} onChange={onClipChange} />
       {notice && <p className="form-notice error" role="alert">{notice}</p>}
       <div className="vocabulary-editor-actions">
-        <button className="primary-button" type="submit" disabled={saving || !online} aria-describedby={offlineReason}>{saving ? 'Saving…' : 'Save changes'}</button>
-        <button className="secondary-button" type="button" disabled={saving} onClick={onCancel}>Cancel</button>
+        <button className="primary-button" type="submit" disabled={!online} aria-describedby={offlineReason}>Save changes</button>
+        <button className="secondary-button" type="button" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );

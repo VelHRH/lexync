@@ -812,6 +812,7 @@ test.describe('web Vocabulary Entry library', () => {
     await page.getByRole('button', { name: 'Save Vocabulary Entry' }).click();
     await expect(page.getByLabel('Expression')).toHaveCount(0);
     await expect(page.locator('summary').filter({ hasText: 'descubrir' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved “descubrir” to your vocabulary.' })).toBeVisible();
 
     await page.reload();
     await expect(playControl(page, 'descubrir')).toBeVisible();
@@ -879,13 +880,15 @@ test.describe('web Vocabulary Entry library', () => {
     await registerWithPair(account);
 
     await signIn(page, account);
-    await page.goto('/library');
     const held: Array<() => void> = [];
-    let holding = true;
+    let holding = false;
     await page.route('**/rest/v1/rpc/vocabulary_progress_states', async (route) => {
       if (holding) await new Promise<void>((resolve) => { held.push(resolve); });
       await route.continue();
     });
+    await page.goto('/library');
+    await expect(page.getByText('No vocabulary entries yet. Add your first one.')).toBeVisible();
+    holding = true;
 
     await captureWithClip(page, 'descubrir', 'to discover');
     await expect(page.getByRole('status').filter({ hasText: 'Saved “descubrir” to your vocabulary.' })).toBeVisible();
@@ -896,7 +899,7 @@ test.describe('web Vocabulary Entry library', () => {
     await expect(playControl(page, 'descubrir')).toBeVisible();
   });
 
-  test('reports a pending state the Learner can see while the capture dialog writes', async ({ page }) => {
+  test('shows the saved word and closes the capture dialog while the capture is still being written', async ({ page }) => {
     const account = credentials('web-capture-pending');
     await registerWithPair(account);
 
@@ -914,11 +917,12 @@ test.describe('web Vocabulary Entry library', () => {
     await page.getByLabel('Translation', { exact: true }).fill('to discover');
     await page.getByRole('button', { name: 'Save Vocabulary Entry' }).click();
 
-    await expect(page.getByRole('status').filter({ hasText: 'Saving “descubrir”' })).toBeVisible();
-    await expect(page.getByLabel('Expression')).toBeDisabled();
+    await expect(page.getByLabel('Expression')).toHaveCount(0);
+    await expect(page.locator('summary').filter({ hasText: 'descubrir' })).toBeVisible();
+    await expect.poll(() => held.length).toBe(1);
 
     for (const release of held) release();
-    await expect(page.getByLabel('Expression')).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: 'Saved “descubrir” to your vocabulary.' })).toBeVisible();
     await expect(page.locator('summary').filter({ hasText: 'descubrir' })).toBeVisible();
   });
 

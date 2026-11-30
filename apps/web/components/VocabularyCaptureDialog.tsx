@@ -3,7 +3,11 @@
 import { canonicalLanguageTag } from '@lexync/domain';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { captureEntry } from '../lib/libraryChanges';
+import { changeLibrary, librarySnapshot, refreshLibrary } from '../lib/libraryStore';
+import { normalizeSearchText } from '../lib/searchText';
 import { supabase } from '../lib/supabase';
 import { VocabularyCaptureAudioRecorder, currentAudioClip, storeAudioClip, useAudioClipRecorder, type AudioClipRecording } from './VocabularyAudioClip';
 
@@ -12,8 +16,18 @@ type PendingSense = { id: string; translations: Translation[] };
 
 export type VocabularyCaptureDraft = { answerLanguage: string; example: string; expression: string };
 
-export function VocabularyCaptureDialog({ draft, language, onCaptured, onClose, open }: { draft?: VocabularyCaptureDraft; language: { id: string; languageTag: string }; onCaptured: (expression: string, clipNotice: string) => void | Promise<void>; onClose: () => void; open: boolean }) {
+type RestoredCapture = { answerLanguage: string; example: string; exampleTranslation: string; expression: string; senses: PendingSense[]; translation: string };
+
+function mayAskForSense(languageId: string, expression: string) {
+  const snapshot = librarySnapshot(languageId);
+  if (snapshot.loadedAt === null) return true;
+  const key = normalizeSearchText(expression);
+  return snapshot.entries.some((entry) => normalizeSearchText(entry.expression) === key && entry.senses.length > 1);
+}
+
+export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onCaptured, onClose, onReopen, open }: { draft?: VocabularyCaptureDraft; language: { id: string; languageTag: string }; onCaptureStarted?: () => void; onCaptured: (expression: string, clipNotice: string) => void | Promise<void>; onClose: () => void; onReopen: () => void; open: boolean }) {
   const online = useOnlineStatus();
+  const toast = useToast();
   const recorder = useAudioClipRecorder({ continueHint: 'You can still save this word without a pronunciation.' });
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [expression, setExpression] = useState('');
@@ -25,16 +39,18 @@ export function VocabularyCaptureDialog({ draft, language, onCaptured, onClose, 
   const [saving, setSaving] = useState(false);
   const [pendingSenses, setPendingSenses] = useState<PendingSense[]>([]);
   const [wasOpen, setWasOpen] = useState(false);
+  const [restored, setRestored] = useState<RestoredCapture | null>(null);
 
   if (open && !wasOpen) {
     setWasOpen(true);
-    setExpression(draft?.expression ?? '');
-    setAnswerLanguage(draft?.answerLanguage ?? '');
-    setExample(draft?.example ?? '');
-    setExampleTranslation('');
-    setTranslation('');
+    setExpression(restored?.expression ?? draft?.expression ?? '');
+    setAnswerLanguage(restored?.answerLanguage ?? draft?.answerLanguage ?? '');
+    setExample(restored?.example ?? draft?.example ?? '');
+    setExampleTranslation(restored?.exampleTranslation ?? '');
+    setTranslation(restored?.translation ?? '');
     setNotice('');
-    setPendingSenses([]);
+    setPendingSenses(restored?.senses ?? []);
+    setRestored(null);
     recorder.discard();
   } else if (!open && wasOpen) {
     setWasOpen(false);
@@ -80,6 +96,17 @@ export function VocabularyCaptureDialog({ draft, language, onCaptured, onClose, 
     setSaving(true);
     try {
       const recording = await recorder.finish();
+      const capturedExpression = expression;
+      const captured = { answerLanguage, example, exampleTranslation, expression, translation };
+      const optimistic = Boolean(senseId) || createNewSense || !mayAskForSense(language.id, expression);
+      const pending = optimistic
+        ? changeLibrary(language.id, captureEntry({ expression, translation, answerLanguageTag: answerTag ?? '', example, exampleTranslation, senseId, createNewSense }))
+        : null;
+      if (pending) {
+        onCaptureStarted?.();
+        resetCaptureDraft();
+        onClose();
+      }
       const { data, error } = await supabase.rpc('capture_learning_language_entry', {
         p_example: example,
         p_example_translation: exampleTranslation,
@@ -91,18 +118,35 @@ export function VocabularyCaptureDialog({ draft, language, onCaptured, onClose, 
         p_create_new_sense: createNewSense,
       });
       if (error) {
-        setNotice(error.message);
+        if (!pending) {
+          setNotice(error.message);
+          return;
+        }
+        pending.rollback();
+        setRestored({ ...captured, senses: [] });
+        onReopen();
+        toast.error(`“${capturedExpression}” could not be saved. ${error.message}`);
         return;
       }
       if (data?.kind === 'needs_sense') {
-        setPendingSenses(data.senses ?? []);
+        if (!pending) {
+          setPendingSenses(data.senses ?? []);
+          return;
+        }
+        pending.rollback();
+        setRestored({ ...captured, senses: data.senses ?? [] });
+        onReopen();
         return;
       }
-      const capturedExpression = expression;
+      if (!pending) {
+        onCaptureStarted?.();
+        resetCaptureDraft();
+        onClose();
+      }
       const clipNotice = await keepCapturedClip(typeof data?.vocabularyEntryId === 'string' ? data.vocabularyEntryId : '', capturedExpression, recording);
-      resetCaptureDraft();
-      onClose();
       await onCaptured(capturedExpression, clipNotice);
+      if (pending) pending.settle();
+      else void refreshLibrary(language.id);
     } finally {
       setSaving(false);
     }

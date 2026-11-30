@@ -1,37 +1,29 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Collection, LibraryEntry } from '../lib/libraryStore';
+import type { Collection, LibraryChange, LibraryChangeHandle, LibraryEntry } from '../lib/libraryStore';
+import { isOptimisticId } from '../lib/libraryChanges';
 import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
 import { SearchablePicker } from './SearchablePicker';
 import { VocabularyAudioClipPlayer, VocabularyAudioClipRecorder } from './VocabularyAudioClip';
 
-export function membershipChangeKey(member: boolean, collection: Collection, entry: LibraryEntry) {
-  return `${member ? 'remove' : 'add'}:${collection.id}:${entry.learningVocabularyEntryId}`;
-}
-
-export function newCollectionChangeKey(entry: LibraryEntry) {
-  return `add:new:${entry.learningVocabularyEntryId}`;
-}
-
-export function VocabularyEntryCard({ entry, editor, memberCollections, otherCollections, changingMembership, online, offlineReason, onChangeMembership, onCreateCollection, onEdit, onDelete, onClipChanged }: {
+export function VocabularyEntryCard({ entry, editor, memberCollections, otherCollections, online, offlineReason, onChangeMembership, onCreateCollection, onEdit, onDelete, onClipChange }: {
   entry: LibraryEntry;
   editor: ReactNode;
   memberCollections: Collection[];
   otherCollections: Collection[];
-  changingMembership: string;
   online: boolean;
   offlineReason: string | undefined;
   onChangeMembership: (collection: Collection, member: boolean) => void;
   onCreateCollection: (name: string) => void;
   onEdit: () => void;
   onDelete: () => void;
-  onClipChanged: () => void;
+  onClipChange: (change: LibraryChange) => LibraryChangeHandle;
 }) {
+  const actionable = online && !isOptimisticId(entry.id) && !entry.senses.some((sense) => isOptimisticId(sense.id));
   const [picking, setPicking] = useState(false);
   const [restoreFocus, setRestoreFocus] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
-  const adding = changingMembership.startsWith('add:') && changingMembership.endsWith(`:${entry.learningVocabularyEntryId}`);
 
   useEffect(() => {
     if (picking || !restoreFocus) return;
@@ -45,10 +37,9 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
   }
 
   function renderMemberChip(collection: Collection) {
-    const changing = changingMembership === membershipChangeKey(true, collection, entry);
     return <span className="collection-chip member" key={collection.id} data-ui="entry-collection">
-      <span className="collection-chip-name">{changing ? 'Removing…' : collection.name}</span>
-      <button className="collection-chip-remove" type="button" aria-label={`Remove ${entry.expression} from ${collection.name}`} disabled={!online || changing} aria-describedby={offlineReason} onClick={() => onChangeMembership(collection, true)}><span aria-hidden="true">×</span></button>
+      <span className="collection-chip-name">{collection.name}</span>
+      <button className="collection-chip-remove" type="button" aria-label={`Remove ${entry.expression} from ${collection.name}`} disabled={!actionable} aria-describedby={offlineReason} onClick={() => onChangeMembership(collection, true)}><span aria-hidden="true">×</span></button>
     </span>;
   }
 
@@ -76,12 +67,12 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
               {item.translations.map((translation) => <p className="vocabulary-example-translation" key={translation.id}>{translation.text} <span>{translation.answer_language_tag}</span></p>)}
             </div>)}
           </section>)}
-          <VocabularyAudioClipRecorder entry={entry} online={online} onChanged={onClipChanged} />
+          <VocabularyAudioClipRecorder entry={entry} online={actionable} onChange={onClipChange} />
           <div className="entry-collections" role="group" aria-labelledby={`entry-collections-${entry.id}`}>
             <h4 id={`entry-collections-${entry.id}`}>Collections</h4>
             <div className="entry-collections-member">
               {memberCollections.map(renderMemberChip)}
-              {!picking && <button className="collection-chip add" type="button" ref={addButton} disabled={!online} aria-describedby={offlineReason} onClick={() => setPicking(true)}>{adding ? 'Adding…' : <><span aria-hidden="true">+</span> Add to collection</>}</button>}
+              {!picking && <button className="collection-chip add" type="button" ref={addButton} disabled={!actionable} aria-describedby={offlineReason} onClick={() => setPicking(true)}><span aria-hidden="true">+</span> Add to collection</button>}
             </div>
             {picking && <div className="entry-collections-picker">
               <SearchablePicker
@@ -90,7 +81,7 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
                 value=""
                 options={otherCollections.map((collection) => ({ id: collection.id, label: collection.name }))}
                 emptyMessage={otherCollections.length ? 'No Collections match. Type a name to create one.' : 'Type a name to create a Collection.'}
-                disabled={!online}
+                disabled={!actionable}
                 describedBy={offlineReason}
                 autoFocus
                 onChange={(id) => {
@@ -105,9 +96,9 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
           </div>
           <div className="vocabulary-entry-actions">
             <div className="vocabulary-entry-actions-main">
-              <button className="secondary-button" type="button" aria-label={`Edit ${entry.expression}`} disabled={!online} aria-describedby={offlineReason} onClick={onEdit}>Edit</button>
+              <button className="secondary-button" type="button" aria-label={`Edit ${entry.expression}`} disabled={!actionable} aria-describedby={offlineReason} onClick={onEdit}>Edit</button>
             </div>
-            <button className="inline-button danger" type="button" aria-label={`Delete ${entry.expression}`} disabled={!online} aria-describedby={offlineReason} onClick={onDelete}>Delete</button>
+            <button className="inline-button danger" type="button" aria-label={`Delete ${entry.expression}`} disabled={!actionable} aria-describedby={offlineReason} onClick={onDelete}>Delete</button>
           </div>
         </div>}
         </div>

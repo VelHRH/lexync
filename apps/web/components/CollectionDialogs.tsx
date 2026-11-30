@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useToast } from '@lexync/design-system/toast';
 import { useModalDialog } from '../hooks/useModalDialog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import type { Collection } from '../lib/libraryStore';
+import { addCollection, optimisticId, removeCollection, renameCollection } from '../lib/libraryChanges';
+import { changeLibrary, confirmOptimisticId, mutateLibrary, type Collection } from '../lib/libraryStore';
 import { supabase } from '../lib/supabase';
 
 export type CollectionDialogRequest =
@@ -11,14 +13,14 @@ export type CollectionDialogRequest =
   | { kind: 'rename'; collection: Collection }
   | { kind: 'delete'; collection: Collection };
 
-type CollectionDialogProps = { languageId: string; request: CollectionDialogRequest | null; onClose: () => void; onSaved: (name: string, kind: 'create' | 'rename') => Promise<void> | void; onDeleted: (collectionId: string, name: string) => Promise<void> | void };
+type CollectionDialogProps = { languageId: string; request: CollectionDialogRequest | null; onClose: () => void; onSaved: (name: string, kind: 'create' | 'rename') => void; onDeleted: (collectionId: string, name: string) => void };
 
 function CollectionFormDialog({ languageId, collection, onClose, onSaved }: { languageId: string; collection: Collection | null; onClose: () => void; onSaved: CollectionDialogProps['onSaved'] }) {
   const online = useOnlineStatus();
   const [collectionName, setCollectionName] = useState(collection?.name ?? '');
   const [notice, setNotice] = useState('');
-  const [saving, setSaving] = useState(false);
   const dialogRef = useModalDialog();
+  const toast = useToast();
 
   async function saveCollection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,17 +29,25 @@ function CollectionFormDialog({ languageId, collection, onClose, onSaved }: { la
       setNotice('Collection name is required.');
       return;
     }
-    setSaving(true);
     setNotice('');
-    const result = collection
-      ? await supabase.rpc('rename_collection', { p_collection_id: collection.id, p_name: name })
-      : await supabase.rpc('create_collection', { p_learning_language_id: languageId, p_name: name });
-    setSaving(false);
-    if (result.error) {
-      setNotice(result.error.message);
+    onSaved(name, collection ? 'rename' : 'create');
+    if (collection) {
+      const { error } = await mutateLibrary(languageId, renameCollection(collection.id, name), () => supabase.rpc('rename_collection', { p_collection_id: collection.id, p_name: name }));
+      if (error) toast.error(`The Collection could not be renamed. ${error.message}`);
       return;
     }
-    await onSaved(name, collection ? 'rename' : 'create');
+    const pendingId = optimisticId();
+    const pending = changeLibrary(languageId, addCollection(pendingId, name));
+    const { data, error } = await supabase.rpc('create_collection', { p_learning_language_id: languageId, p_name: name });
+    const collectionId = (data as { id: string } | null)?.id;
+    if (error || !collectionId) {
+      pending.rollback();
+      toast.error(`The Collection could not be created. ${error?.message ?? ''}`.trim());
+      return;
+    }
+    confirmOptimisticId(pendingId, collectionId);
+    pending.replace(addCollection(collectionId, name));
+    pending.settle();
   }
 
   const nameDescribedBy = [notice ? 'collection-name-error' : '', online ? '' : 'collection-dialog-offline-notice'].filter(Boolean).join(' ');
@@ -46,45 +56,37 @@ function CollectionFormDialog({ languageId, collection, onClose, onSaved }: { la
     <form onSubmit={saveCollection}>
       <h2 id="collection-dialog-heading">{collection ? 'Rename Collection' : 'Create Collection'}</h2>
       <label htmlFor="collection-name">Collection name</label>
-      <input id="collection-name" value={collectionName} autoFocus aria-invalid={Boolean(notice)} aria-describedby={nameDescribedBy || undefined} onChange={(event) => setCollectionName(event.target.value)} disabled={saving || !online} />
+      <input id="collection-name" value={collectionName} autoFocus aria-invalid={Boolean(notice)} aria-describedby={nameDescribedBy || undefined} onChange={(event) => setCollectionName(event.target.value)} disabled={!online} />
       <div className="collection-dialog-notice">
         {notice && <p className="form-notice error" role="alert" id="collection-name-error">{notice}</p>}
         {!online && <p className="form-notice" role="status" id="collection-dialog-offline-notice">You are offline. Collection changes require a connection.</p>}
       </div>
       <div className="collection-dialog-actions">
-        <button className="primary-button" type="submit" disabled={saving || !online} aria-describedby={online ? undefined : 'collection-dialog-offline-notice'}>{saving ? 'Saving…' : collection ? 'Save Collection' : 'Create Collection'}</button>
-        <button className="secondary-button" type="button" disabled={saving} onClick={onClose}>Cancel</button>
+        <button className="primary-button" type="submit" disabled={!online} aria-describedby={online ? undefined : 'collection-dialog-offline-notice'}>{collection ? 'Save Collection' : 'Create Collection'}</button>
+        <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
       </div>
     </form>
   </dialog>;
 }
 
-function DeleteCollectionDialog({ collection, onClose, onDeleted }: { collection: Collection; onClose: () => void; onDeleted: CollectionDialogProps['onDeleted'] }) {
+function DeleteCollectionDialog({ languageId, collection, onClose, onDeleted }: { languageId: string; collection: Collection; onClose: () => void; onDeleted: CollectionDialogProps['onDeleted'] }) {
   const online = useOnlineStatus();
-  const [notice, setNotice] = useState('');
-  const [deleting, setDeleting] = useState(false);
   const dialogRef = useModalDialog();
+  const toast = useToast();
 
   async function deleteCollection() {
-    setDeleting(true);
-    setNotice('');
-    const { error } = await supabase.rpc('delete_collection', { p_collection_id: collection.id });
-    setDeleting(false);
-    if (error) {
-      setNotice(error.message);
-      return;
-    }
-    await onDeleted(collection.id, collection.name);
+    onDeleted(collection.id, collection.name);
+    const { error } = await mutateLibrary(languageId, removeCollection(collection.id), () => supabase.rpc('delete_collection', { p_collection_id: collection.id }));
+    if (error) toast.error(`The Collection could not be deleted. ${error.message}`);
   }
 
   return <dialog className="pair-delete-dialog collection-dialog" ref={dialogRef} aria-labelledby="delete-collection-heading" aria-describedby="delete-collection-description" onCancel={(event) => { event.preventDefault(); onClose(); }} onClose={onClose}>
     <h2 id="delete-collection-heading">Delete Collection</h2>
     <p id="delete-collection-description">Delete “{collection.name}”? Vocabulary Entries will stay in your Library.</p>
     {!online && <p className="form-notice" role="status" id="collection-dialog-offline-notice">You are offline. Collection changes require a connection.</p>}
-    {notice && <p className="form-notice error" role="alert">{notice}</p>}
     <div>
-      <button className="secondary-button danger" type="button" disabled={!online || deleting} aria-describedby={online ? undefined : 'collection-dialog-offline-notice'} onClick={() => void deleteCollection()}>{deleting ? 'Deleting…' : 'Delete Collection'}</button>
-      <button className="secondary-button" type="button" disabled={deleting} onClick={onClose}>Cancel</button>
+      <button className="secondary-button danger" type="button" disabled={!online} aria-describedby={online ? undefined : 'collection-dialog-offline-notice'} onClick={() => void deleteCollection()}>Delete Collection</button>
+      <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
     </div>
   </dialog>;
 }
@@ -92,6 +94,6 @@ function DeleteCollectionDialog({ collection, onClose, onDeleted }: { collection
 export function CollectionDialogs({ languageId, request, onClose, onSaved, onDeleted }: CollectionDialogProps) {
   if (!request) return null;
   const dialogKey = `${request.kind}:${request.kind === 'create' ? '' : request.collection.id}`;
-  if (request.kind === 'delete') return <DeleteCollectionDialog key={dialogKey} collection={request.collection} onClose={onClose} onDeleted={onDeleted} />;
+  if (request.kind === 'delete') return <DeleteCollectionDialog key={dialogKey} languageId={languageId} collection={request.collection} onClose={onClose} onDeleted={onDeleted} />;
   return <CollectionFormDialog key={dialogKey} languageId={languageId} collection={request.kind === 'rename' ? request.collection : null} onClose={onClose} onSaved={onSaved} />;
 }
