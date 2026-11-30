@@ -254,7 +254,7 @@ async function fetchEntries(pairIds: string[]): Promise<{ entries: LibraryEntry[
       });
     }
   }
-  return { entries: [...merged.values()] };
+  return { entries: [...merged.values()].reverse() };
 }
 
 async function fetchCollections(languageId: string): Promise<{ collections: Collection[]; memberships: Membership[]; minimumEntries: number } | { error: string }> {

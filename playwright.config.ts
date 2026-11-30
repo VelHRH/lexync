@@ -237,6 +237,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], launchOptions: { args: fakeMediaDeviceArgs } },
     },
     {
+      name: 'web-library-order',
+      testMatch: /web-library-order\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       name: 'web-design-system',
       testMatch: /web-design-system\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
