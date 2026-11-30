@@ -24,6 +24,7 @@ import { LessonInProgressActions } from './LessonInProgressActions';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { DailyStreakBadge } from './DailyStreak';
+import { LearnerProfile } from './LearnerProfile';
 import { isOptimisticId, optimisticId } from '../lib/libraryChanges';
 
 const destinations = [
@@ -442,8 +443,9 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           {activeSection === 'Dynamic Lesson' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
             <div className="page-heading-text">
               <h1 id="app-heading">{activeSection}</h1>
-              <p className="eyebrow">{languageLabel}</p>
+              <p className="eyebrow">{activeSection === 'Profile' ? 'Your learning across every Learning Language' : languageLabel}</p>
             </div>
+            {activeSection === 'Profile' && <Link className="secondary-button" href="/settings">Settings</Link>}
           </div>}
           {activeSection === 'Dynamic Lesson' && <>
             <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
@@ -479,26 +481,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             <p className="page-lede">Learning Materials are the private reading texts your Dynamic Lessons are built from. Add one here, then ask for practice on <Link className="text-link" href="/lessons/dynamic">Dynamic Lesson</Link>.</p>
             <LearningMaterials key={`learning-materials-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} onMaterialsChanged={setReadyMaterialCount} />
           </div>}
-          {activeSection === 'Profile' && <section className="panel" aria-labelledby="profile-heading">
-            <div className="panel-header"><h2 id="profile-heading">Account</h2></div>
-            <div className="panel-body">
-              <dl className="detail-list">
-                <div><dt>Signed in as</dt><dd className="profile-email">{session.user.email}</dd></div>
-                <div><dt>Active Learning Language</dt><dd>{languageLabel}</dd></div>
-              </dl>
-              <div className="panel-actions">
-                <Link className="secondary-button" href="/settings">Settings</Link>
-                <button className="secondary-button danger" type="button" onClick={signOut}>Sign out</button>
-              </div>
-            </div>
-          </section>}
-          {activeSection === 'Profile' && <section className="panel" aria-labelledby="appearance-heading">
-            <div className="panel-header"><h2 id="appearance-heading">Appearance</h2></div>
-            <div className="panel-body">
-              <p className="panel-lede">Lexync follows your device by default. Choose a theme to keep it the same everywhere you sign in on this browser.</p>
-              <ThemeSwitcher />
-            </div>
-          </section>}
+          {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} />}
           {lessonError && activeSection === 'Lessons' && <p className="form-notice error" role="alert">Unable to load Lesson: {lessonError}</p>}
           {activeSection === 'Library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} lessonInProgress={lessonInProgress} onEntriesChanged={async () => { await loadPairs(); await refreshLessonState(activeLanguage.id); }} language={activeLanguage} pairs={activePairs} /></Suspense>}
           {activeSection === 'Vocabulary Progress' && <VocabularyProgressSurface key={`vocabulary-progress-surface-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} />}
@@ -518,6 +501,24 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
                   <button className="text-button danger" type="button" disabled={!online || languages.length === 1 || isOptimisticId(language.id)} onClick={() => void removeLanguage(language)}>{`Remove ${language.languageTag}`}</button>
                 </li>)}
               </ul>
+            </div>
+          </section>}
+          {activeSection === 'Settings' && <section className="panel" aria-labelledby="appearance-heading">
+            <div className="panel-header"><h2 id="appearance-heading">Appearance</h2></div>
+            <div className="panel-body">
+              <p className="panel-lede">Lexync follows your device by default. Choose a theme to keep it the same everywhere you sign in on this browser.</p>
+              <ThemeSwitcher />
+            </div>
+          </section>}
+          {activeSection === 'Settings' && <section className="panel" aria-labelledby="account-heading">
+            <div className="panel-header"><h2 id="account-heading">Account</h2></div>
+            <div className="panel-body">
+              <dl className="detail-list">
+                <div><dt>Signed in as</dt><dd className="profile-email">{session.user.email}</dd></div>
+              </dl>
+              <div className="panel-actions">
+                <button className="secondary-button danger" type="button" onClick={signOut}>Sign out</button>
+              </div>
             </div>
           </section>}
           {!['Dynamic Lesson', 'Lesson history', 'Lessons', 'Learning Materials', 'Library', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}

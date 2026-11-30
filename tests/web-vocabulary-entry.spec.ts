@@ -484,7 +484,7 @@ test.describe('web Vocabulary Entry library', () => {
     const { client: otherClient } = await registerWithPair(other);
     const { error: ownershipError } = await otherClient.rpc('capture_manual_entry', { p_expression: 'intruso', p_study_pair_id: pair.id, p_translation: 'intruder' });
     expect(ownershipError).toBeTruthy();
-    await page.goto('/profile');
+    await page.goto('/settings');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await signIn(page, other);
     await page.goto('/library');

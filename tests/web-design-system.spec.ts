@@ -252,6 +252,8 @@ test.describe('web design system surfaces', () => {
     await expect(shell.locator('[data-ui="task-navigation"]')).toBeVisible();
     await shell.locator('[data-ui="profile-account"]').getByRole('link', { name: /profile/i }).click();
     await expect(page).toHaveURL('/profile');
+    await expect(page.locator('[data-ui="profile-streak"]')).toBeVisible();
+    await page.goto('/settings');
     await expect(page.locator('.app-content')).toContainText(account.email);
     await page.goto('/lessons');
     await expect(page.locator('[data-ui="visual-primitive"]')).not.toHaveCount(0);

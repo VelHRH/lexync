@@ -87,7 +87,7 @@ test.describe('authenticated web learning client', () => {
     await page.getByRole('link', { name: 'Library' }).click();
     await expect(page).toHaveURL('/library');
 
-    await page.goto('/profile');
+    await page.goto('/settings');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL('/');
     const secondPage = await page.context().newPage();
@@ -108,10 +108,10 @@ test.describe('authenticated web learning client', () => {
     await expect(page.getByRole('heading', { name: 'Dynamic Lesson' })).toBeVisible();
     await page.getByRole('link', { name: 'Profile' }).click();
     await expect(page).toHaveURL('/profile');
-    await expect(page.getByText(account.email)).toBeVisible();
     await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page).toHaveURL('/settings');
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByText(account.email)).toBeVisible();
   });
 
   test('validates password recovery and keeps focusable form controls', async ({ page }) => {

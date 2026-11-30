@@ -408,7 +408,7 @@ test.describe('web Library data lifetime', () => {
     await page.goto('/library');
     await expect(page.locator('summary').filter({ hasText: 'casa' })).toBeVisible();
 
-    await page.goto('/profile');
+    await page.goto('/settings');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await signIn(page, learnerB);
     await page.goto('/library');
