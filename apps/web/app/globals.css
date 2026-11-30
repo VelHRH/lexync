@@ -1064,7 +1064,7 @@ h1, h2, h3, h4,
 }
 
 .learner-profile { display: grid; gap: 2.75rem; }
-.profile-streak { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem 2rem; padding: 1.5rem; border: var(--lexync-border-hairline) solid var(--web-glass-border); border-radius: var(--lexync-radius-xl); background: var(--web-glass-strong); box-shadow: var(--web-lift-low), var(--web-glass-highlight); }
+.profile-streak { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem 2rem; padding: 1.5rem; border: var(--lexync-border-hairline) solid var(--web-line); border-radius: var(--lexync-radius-xl); background: var(--web-surface); box-shadow: var(--web-lift-low); }
 .profile-streak > h2 { grid-column: 1 / -1; margin: 0; font-size: var(--lexync-type-size-xl); }
 .profile-streak-current, .profile-streak-longest { display: grid; align-content: start; gap: .35rem; min-width: 0; }
 .profile-streak-longest { padding-left: 2rem; border-left: var(--lexync-border-hairline) solid var(--web-quiet); }
