@@ -1185,8 +1185,8 @@ test.describe('web Collections', () => {
     const account = credentials('web-library-filing-keyboard');
     const { client, pairIds } = await register(account);
     const hola = await createEntry(client, pairIds[0], 'hola', 'hello');
-    await createEntry(client, pairIds[0], 'adios', 'goodbye');
     await createEntry(client, pairIds[0], 'casa', 'house');
+    await createEntry(client, pairIds[0], 'adios', 'goodbye');
     const spanish = await languageIdFor(client, 'es');
     const trips = await seedCollection(client, spanish, 'Trips');
     await fileEntry(client, trips, hola.learningVocabularyEntryId);

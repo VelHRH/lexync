@@ -195,7 +195,7 @@ function parseReadiness(value: unknown): { minimumEntries: number; byCollectionI
 
 async function fetchEntries(pairIds: string[]): Promise<{ entries: LibraryEntry[] } | { error: string }> {
   if (!pairIds.length) return { entries: [] };
-  const { data, error } = await supabase.from('vocabulary_entries').select('id,learning_vocabulary_entry_id,expression,study_pair_id').in('study_pair_id', pairIds).order('created_at');
+  const { data, error } = await supabase.from('vocabulary_entries').select('id,learning_vocabulary_entry_id,expression,study_pair_id').in('study_pair_id', pairIds).order('created_at').order('id');
   if (error) return { error: error.message };
   const entryIds = (data ?? []).map((entry) => entry.id);
   const learningEntryIds = [...new Set((data ?? []).map((entry) => entry.learning_vocabulary_entry_id))];
