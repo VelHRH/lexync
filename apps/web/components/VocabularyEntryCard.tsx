@@ -49,11 +49,11 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
       <details className="vocabulary-entry" open={editor ? true : undefined}>
         <summary>
           <span className="vocabulary-entry-identity">
-            <h3 className="vocabulary-entry-expression"><span className="marked">{entry.expression}</span></h3>
+            <h3 className="vocabulary-entry-expression">{entry.expression}</h3>
             <span className="vocabulary-entry-gloss">{entry.senses.flatMap((sense) => sense.translations.map((item) => item.text)).join(' · ') || 'No translation yet'}</span>
           </span>
           <span className="vocabulary-entry-marks">
-            {entry.progressState && <span className="vocabulary-progress-badge" data-ui="entry-progress-state" data-state={entry.progressState}>{PROGRESS_STATE_LABELS[entry.progressState]}</span>}
+            {entry.progressState && <span className="vocabulary-progress-badge" data-ui="entry-progress-state" data-state={entry.progressState}><span className="vocabulary-progress-meter" aria-hidden="true"><i /><i /><i /></span><span className="vocabulary-progress-label">{PROGRESS_STATE_LABELS[entry.progressState]}</span></span>}
             {entry.senses.length > 1 && <span className="surface-tally">{entry.senses.length}</span>}
           </span>
         </summary>

@@ -76,8 +76,8 @@ test.describe('Web mutation toasts', () => {
 
     await signIn(page, account);
     await page.goto('/library');
-    await page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: /^All collections/ }).click();
-    const allDialog = page.getByRole('dialog', { name: 'All collections' });
+    await page.locator('[data-ui="collection-picker"]').click();
+    const allDialog = page.getByRole('dialog', { name: 'Collections' });
     await allDialog.getByRole('button', { name: 'New Collection' }).click();
     await page.getByLabel('Collection name').fill('Kitchen');
     await page.getByRole('dialog', { name: 'Create Collection' }).getByRole('button', { name: 'Create Collection' }).click();

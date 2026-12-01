@@ -81,10 +81,9 @@ export function LibrarySwitcher({ libraries, value, onChange }: { libraries: Lib
       ref={trigger}
       type="button"
     >
-      <span className="library-switcher-label" id={labelId}>Library</span>
+      <span className="visually-hidden" id={labelId}>Library</span>
       <span className="library-switcher-name" id={nameId}>{selected.name}</span>
-      <span className="library-switcher-detail">{libraryCountsDetail(selected)}</span>
-      <span aria-hidden="true" className="language-switcher-chevron" data-ui="select-indicator" />
+      <span aria-hidden="true" className="library-switcher-chevron" data-ui="select-indicator" />
     </button>
     {expanded && <ul aria-label="Libraries" className="library-switcher-menu" id={listboxId} role="listbox">
       {libraries.map((library, index) => <li

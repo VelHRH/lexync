@@ -55,8 +55,8 @@ async function learningLanguages(client: Awaited<ReturnType<typeof register>>['c
 }
 
 async function createCollection(page: Page, name: string) {
-  await page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: /^All collections/ }).click();
-  const allCollections = page.getByRole('dialog', { name: 'All collections' });
+  await page.locator('[data-ui="collection-picker"]').click();
+  const allCollections = page.getByRole('dialog', { name: 'Collections' });
   await allCollections.getByRole('button', { name: 'New Collection' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create Collection' });
   await page.getByLabel('Collection name').fill(name);
@@ -67,20 +67,14 @@ async function createCollection(page: Page, name: string) {
 }
 
 async function selectCollectionScope(page: Page, name: string | RegExp) {
-  const shelf = page.locator('[data-ui="collection-shelf"]');
-  const card = shelf.getByRole('button', { name });
-  if (await card.count() === 0) {
-    await shelf.getByRole('button', { name: /^All collections/ }).click();
-    await page.getByRole('dialog', { name: 'All collections' }).getByRole('button', { name }).first().click();
-  } else {
-    await card.click();
-  }
-  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-ui="collection-picker"]').click();
+  await page.getByRole('dialog', { name: 'Collections' }).getByRole('button', { name }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Collections' })).toBeHidden();
 }
 
 async function chooseCollectionAction(page: Page, name: string, action: 'Rename' | 'Delete') {
-  await page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: /^All collections/ }).click();
-  const allCollections = page.getByRole('dialog', { name: 'All collections' });
+  await page.locator('[data-ui="collection-picker"]').click();
+  const allCollections = page.getByRole('dialog', { name: 'Collections' });
   await allCollections.getByRole('button', { name: `More actions for ${name}` }).click();
   await allCollections.getByRole('menuitem', { name: action }).click();
   return allCollections;
@@ -492,7 +486,8 @@ test.describe('web Library data lifetime', () => {
     const libraryRequests = trackLibraryRequests(page);
     libraryRequests.reset();
 
-    await page.locator('[data-ui="collection-shelf"]').getByRole('button', { pressed: true }).click();
+    await page.locator('[data-ui="collection-picker"]').click();
+    await page.getByRole('dialog', { name: 'Collections' }).getByRole('button', { name: /^All vocabulary/ }).click();
     await expect(page).toHaveURL('/library');
     await expect(page.locator('summary').filter({ hasText: 'casa' })).toBeVisible();
     await expect(page.locator('summary').filter({ hasText: 'perro' })).toBeVisible();

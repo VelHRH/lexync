@@ -93,72 +93,60 @@ async function snapshotCollections(client: Awaited<ReturnType<typeof register>>[
   return language.collections;
 }
 
-function collectionShelf(page: Page) {
-  return page.locator('[data-ui="collection-shelf"]');
+function collectionPicker(page: Page) {
+  return page.locator('[data-ui="collection-picker"]');
 }
 
-function collectionCard(page: Page, name: string | RegExp) {
-  return collectionShelf(page).getByRole('button', { name });
+function collectionsDialog(page: Page) {
+  return page.getByRole('dialog', { name: 'Collections' });
 }
 
-function collectionCards(page: Page) {
-  return collectionShelf(page).getByRole('button').filter({ hasNotText: /^All collections/ });
+function collectionChoices(page: Page) {
+  return collectionsDialog(page).locator('.all-collections-choice');
 }
 
-function allCollectionsChip(page: Page) {
-  return collectionShelf(page).getByRole('button', { name: /^All collections \(\d+\)$/ });
+async function openCollections(page: Page) {
+  await collectionPicker(page).click();
+  await expect(collectionsDialog(page)).toBeVisible();
+  return collectionsDialog(page);
 }
 
-function allCollectionsDialog(page: Page) {
-  return page.getByRole('dialog', { name: 'All collections' });
-}
-
-async function openAllCollections(page: Page) {
-  await allCollectionsChip(page).click();
-  await expect(allCollectionsDialog(page)).toBeVisible();
-  return allCollectionsDialog(page);
+async function closeCollections(page: Page) {
+  await collectionsDialog(page).getByRole('button', { name: 'Close' }).click();
+  await expect(collectionsDialog(page)).toBeHidden();
 }
 
 async function chooseCollection(page: Page, name: string | RegExp) {
-  await expect(allCollectionsChip(page)).toBeVisible();
-  if (await collectionCard(page, name).count() === 0) {
-    await chooseFromAllCollections(page, name);
-    return;
-  }
-  await collectionCard(page, name).click();
-  await expect(collectionCard(page, name)).toHaveAttribute('aria-pressed', 'true');
-}
-
-async function chooseFromAllCollections(page: Page, name: string | RegExp) {
-  const dialog = await openAllCollections(page);
+  const dialog = await openCollections(page);
   await dialog.getByRole('button', { name }).first().click();
   await expect(dialog).toBeHidden();
-  await expect(collectionCard(page, name)).toHaveAttribute('aria-pressed', 'true');
+}
+
+async function expectCollectionChoices(page: Page, name: string | RegExp, count: number) {
+  await openCollections(page);
+  await expect(collectionChoices(page).filter({ hasText: name })).toHaveCount(count);
+  await closeCollections(page);
 }
 
 async function openCollectionActions(page: Page, name: string, action: 'Rename' | 'Delete') {
-  const dialog = await openAllCollections(page);
+  const dialog = await openCollections(page);
   await dialog.getByRole('button', { name: `More actions for ${name}` }).click();
   await dialog.getByRole('menuitem', { name: action }).click();
   return dialog;
 }
 
 async function clearCollectionScope(page: Page) {
-  await collectionShelf(page).getByRole('button', { pressed: true }).click();
+  await chooseCollection(page, /^All vocabulary/);
   await expectWholeLibrary(page);
 }
 
 async function expectCollectionScope(page: Page, name: string) {
-  await expect(collectionCard(page, name)).toHaveAttribute('aria-pressed', 'true');
+  await expect(collectionPicker(page)).toHaveAccessibleName(`Collection: ${name}`);
 }
 
 async function expectWholeLibrary(page: Page) {
   await expect(page).toHaveURL('/library');
-  await expect(collectionShelf(page).getByRole('button', { pressed: true })).toHaveCount(0);
-}
-
-async function shelfRowCount(page: Page) {
-  return collectionShelf(page).getByRole('button').evaluateAll((buttons) => new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size);
+  await expectCollectionScope(page, 'All');
 }
 
 function entrySummary(page: Page, expression: string) {
@@ -266,7 +254,6 @@ test.describe('web Collections', () => {
     await expect(entrySummary(page, 'casa')).toBeVisible();
     await expect(entrySummary(page, 'sol')).toBeVisible();
     await expect(entrySummary(page, 'luna')).toHaveCount(0);
-    await expect(collectionCard(page, /Places/)).toHaveAttribute('aria-pressed', 'true');
 
     await entrySummary(page, 'casa').click();
     const casaEntry = entrySummary(page, 'casa').locator('..');
@@ -276,7 +263,7 @@ test.describe('web Collections', () => {
     await expect(casaEntry.getByText('La casa es grande.', { exact: true })).toBeVisible();
     await expect(casaEntry.getByRole('button', { name: 'Edit casa' })).toBeVisible();
 
-    await chooseFromAllCollections(page, 'Not in a Collection');
+    await chooseCollection(page, 'Not in a Collection');
     await expect(page).toHaveURL('/library?collection=none');
     await expect(entrySummary(page, 'luna')).toBeVisible();
     await expect(entrySummary(page, 'casa')).toHaveCount(0);
@@ -290,7 +277,7 @@ test.describe('web Collections', () => {
     if (test.info().project.name === 'web-collections-mobile') await assertNoHorizontalOverflow(page);
   });
 
-  test("shows each Collection's Vocabulary Entry count on the shelf", async ({ page }) => {
+  test("shows each Collection's Vocabulary Entry count in the Collection picker", async ({ page }) => {
     const account = credentials('web-collection-scope-counts');
     const { client, pairIds } = await register(account);
     const casa = await createEntry(client, pairIds[0], 'casa', 'house');
@@ -307,23 +294,15 @@ test.describe('web Collections', () => {
     await signIn(page, account);
     await page.goto('/library');
     await expect(entrySummary(page, 'casa')).toBeVisible();
-    await expect(allCollectionsChip(page)).toHaveText('All collections (3)');
-    const cards = collectionCards(page);
-    const shown = await cards.count();
-    expect(shown).toBeGreaterThanOrEqual(1);
-    const expected = [['Places', '2 entries'], ['Sky', '1 entry'], ['Empty shelf', '0 entries']];
-    for (let index = 0; index < shown; index += 1) {
-      await expect(cards.nth(index)).toHaveText(`${expected[index][0]}${expected[index][1]}`);
-    }
-    await expect(collectionShelf(page).getByRole('button').last()).toHaveText('All collections (3)');
-    await expect(collectionShelf(page).getByText('All vocabulary')).toHaveCount(0);
-    await expect(collectionShelf(page).getByText(/needs \d+ more/)).toHaveCount(0);
-    await expect(collectionShelf(page).getByText('Not in a Collection')).toHaveCount(0);
-    expect(await shelfRowCount(page)).toBe(1);
+    await expectWholeLibrary(page);
+    await expect(page.locator('[data-ui="library-meta"]')).toContainText('3 collections');
+    await openCollections(page);
+    await expect(collectionChoices(page)).toHaveText(['All vocabulary3 entries', 'Not in a Collection0 entries', 'Places2 entries', 'Sky1 entry', 'Empty shelf0 entries']);
+    await expect(collectionsDialog(page).getByText(/needs \d+ more/)).toHaveCount(0);
   });
 
   test('breaks a tie in Vocabulary Entry count by Collection name', async ({ page }) => {
-    const account = credentials('web-collection-shelf-ties');
+    const account = credentials('web-collection-picker-ties');
     const { client, pairIds } = await register(account);
     const casa = await createEntry(client, pairIds[0], 'casa', 'house');
     const sol = await createEntry(client, pairIds[0], 'sol', 'sun');
@@ -335,13 +314,12 @@ test.describe('web Collections', () => {
 
     await signIn(page, account);
     await page.goto('/library');
-    await expect(collectionCards(page).first()).toHaveText('Attic1 entry');
-    const dialog = await openAllCollections(page);
-    await expect(dialog.getByRole('listitem')).toHaveText([/^Not in a Collection/, /^Attic/, /^Zoo/]);
+    const dialog = await openCollections(page);
+    await expect(dialog.getByRole('listitem')).toHaveText([/^All vocabulary/, /^Not in a Collection/, /^Attic/, /^Zoo/]);
   });
 
-  test('keeps the shelf to one row as Collections grow and reaches the rest through All collections', async ({ page }) => {
-    const account = credentials('web-collection-shelf-growth');
+  test('reaches every Collection through the Collection picker as Collections grow', async ({ page }) => {
+    const account = credentials('web-collection-picker-growth');
     const { client, pairIds } = await register(account);
     await createEntry(client, pairIds[0], 'casa', 'house');
     const spanish = await languageIdFor(client, 'es');
@@ -351,28 +329,24 @@ test.describe('web Collections', () => {
     await signIn(page, account);
     await page.goto('/library');
     await expect(entrySummary(page, 'casa')).toBeVisible();
-    await expect(allCollectionsChip(page)).toHaveText(`All collections (${names.length})`);
-
-    const shown = await collectionCards(page).count();
-    expect(shown).toBeGreaterThanOrEqual(1);
-    expect(shown).toBeLessThan(names.length);
-    expect(await shelfRowCount(page)).toBe(1);
+    await expect(page.locator('[data-ui="library-meta"]')).toContainText(`${names.length} collections`);
     await assertNoHorizontalOverflow(page);
+
+    await openCollections(page);
+    await expect(collectionChoices(page)).toHaveCount(names.length + 2);
+    await closeCollections(page);
 
     await page.setViewportSize({ width: (page.viewportSize()?.width ?? 1280) - 200, height: page.viewportSize()?.height ?? 800 });
-    await expect.poll(() => shelfRowCount(page)).toBe(1);
     await assertNoHorizontalOverflow(page);
 
-    await expect(collectionCard(page, 'Verbs')).toHaveCount(0);
-    await chooseFromAllCollections(page, 'Verbs');
-    await expect(collectionCards(page).first()).toHaveAccessibleName('Verbs');
+    await chooseCollection(page, /^Verbs/);
+    await expectCollectionScope(page, 'Verbs');
     await expect(page.getByText('Filtered by Verbs')).toBeVisible();
     await expect(entrySummary(page, 'casa')).toHaveCount(0);
-    expect(await shelfRowCount(page)).toBe(1);
     await assertNoHorizontalOverflow(page);
   });
 
-  test('searches, creates, scopes, renames, and deletes Collections from the All collections modal', async ({ page }) => {
+  test('searches, creates, scopes, renames, and deletes Collections from the Collections modal', async ({ page }) => {
     const account = credentials('web-collection-all-modal');
     const { client, pairIds } = await register(account);
     const casa = await createEntry(client, pairIds[0], 'casa', 'house');
@@ -386,10 +360,11 @@ test.describe('web Collections', () => {
     await page.goto('/library');
     await expect(entrySummary(page, 'luna')).toBeVisible();
 
-    const dialog = await openAllCollections(page);
+    const dialog = await openCollections(page);
     await expect(dialog.getByLabel('Search Collections')).toBeFocused();
-    await expect(dialog.getByRole('listitem').first()).toContainText('Not in a Collection');
-    await expect(dialog.getByRole('listitem').first()).toContainText('1 entry');
+    await expect(dialog.getByRole('listitem').first()).toContainText('All vocabulary');
+    await expect(dialog.getByRole('listitem').nth(1)).toContainText('Not in a Collection');
+    await expect(dialog.getByRole('listitem').nth(1)).toContainText('1 entry');
     await dialog.getByLabel('Search Collections').fill('weath');
     await expect(dialog.getByRole('button', { name: /^Weather/ })).toBeVisible();
     await expect(dialog.getByRole('button', { name: /^Kitchen/ })).toHaveCount(0);
@@ -405,7 +380,7 @@ test.describe('web Collections', () => {
     await expect(createDialog).toBeHidden();
     await expect(dialog.getByRole('button', { name: /^Travel/ })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'New Collection' })).toBeFocused();
-    await expect(allCollectionsChip(page)).toHaveText('All collections (3)');
+    await expect(page.locator('[data-ui="library-meta"]')).toContainText('3 collections');
 
     await dialog.getByRole('button', { name: 'More actions for Weather' }).click();
     await dialog.getByRole('menuitem', { name: 'Rename' }).click();
@@ -425,26 +400,24 @@ test.describe('web Collections', () => {
     await expect(deleteDialog).toBeHidden();
     await expect(dialog.getByRole('button', { name: /^Kitchen/ })).toHaveCount(0);
     await expect(dialog.getByLabel('Search Collections')).toBeFocused();
-    await expect(dialog.getByRole('listitem').first()).toContainText('2 entries');
+    await expect(dialog.getByRole('listitem').nth(1)).toContainText('2 entries');
 
     await dialog.getByRole('button', { name: /^Not in a Collection/ }).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL('/library?collection=none');
-    await expect(collectionCards(page).first()).toHaveAccessibleName('Not in a Collection');
     await expectCollectionScope(page, 'Not in a Collection');
     await expect(entrySummary(page, 'casa')).toBeVisible();
     await expect(entrySummary(page, 'luna')).toBeVisible();
 
     await clearCollectionScope(page);
-    await expect(collectionCard(page, 'Not in a Collection')).toHaveCount(0);
 
     if (test.info().project.name === 'web-collections-mobile') {
-      await openAllCollections(page);
+      await openCollections(page);
       await assertNoHorizontalOverflow(page);
     }
   });
 
-  test('operates the All collections modal and its menu with the keyboard, trapping and restoring focus', async ({ page }) => {
+  test('operates the Collections modal and its menu with the keyboard, trapping and restoring focus', async ({ page }) => {
     const account = credentials('web-collection-all-keyboard');
     const { client, pairIds } = await register(account);
     await createEntry(client, pairIds[0], 'casa', 'house');
@@ -455,9 +428,9 @@ test.describe('web Collections', () => {
     await page.goto('/library');
     await expect(entrySummary(page, 'casa')).toBeVisible();
 
-    await allCollectionsChip(page).focus();
+    await collectionPicker(page).focus();
     await page.keyboard.press('Enter');
-    const dialog = allCollectionsDialog(page);
+    const dialog = collectionsDialog(page);
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Search Collections')).toBeFocused();
 
@@ -479,17 +452,17 @@ test.describe('web Collections', () => {
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(allCollectionsChip(page)).toBeFocused();
+    await expect(collectionPicker(page)).toBeFocused();
 
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
-    await expect(allCollectionsChip(page)).toBeFocused();
+    await expect(collectionPicker(page)).toBeFocused();
   });
 
-  test('operates the Collection shelf with the keyboard alone to a completed choice', async ({ page }) => {
-    const account = credentials('web-collection-shelf-keyboard');
+  test('operates the Collection picker with the keyboard alone to a completed choice', async ({ page }) => {
+    const account = credentials('web-collection-picker-keyboard');
     const { client, pairIds } = await register(account);
     const casa = await createEntry(client, pairIds[0], 'casa', 'house');
     const sol = await createEntry(client, pairIds[0], 'sol', 'sun');
@@ -505,27 +478,37 @@ test.describe('web Collections', () => {
     await page.goto('/library');
     await expect(entrySummary(page, 'cielo')).toBeVisible();
 
-    await collectionCard(page, 'Places').focus();
+    await collectionPicker(page).focus();
     await page.keyboard.press('Enter');
+    await expect(collectionsDialog(page).getByLabel('Search Collections')).toBeFocused();
+    await page.keyboard.type('places');
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press('Tab');
+    await expect(collectionsDialog(page).getByRole('button', { name: /^Places/ })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(collectionsDialog(page)).toBeHidden();
     await expect(page).toHaveURL(`/library?collection=${places}`);
     await expectCollectionScope(page, 'Places');
+    await expect(collectionPicker(page)).toBeFocused();
     await expect(entrySummary(page, 'casa')).toBeVisible();
     await expect(entrySummary(page, 'cielo')).toHaveCount(0);
 
-    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await expect(collectionsDialog(page).getByLabel('Search Collections')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(collectionsDialog(page).getByRole('button', { name: /^All vocabulary/ })).toBeFocused();
+    await page.keyboard.press('Enter');
     await expectWholeLibrary(page);
     await expect(entrySummary(page, 'cielo')).toBeVisible();
 
-    await allCollectionsChip(page).focus();
+    await collectionPicker(page).focus();
     await page.keyboard.press('Enter');
-    await expect(allCollectionsDialog(page).getByLabel('Search Collections')).toBeFocused();
+    await expect(collectionsDialog(page).getByLabel('Search Collections')).toBeFocused();
     await page.keyboard.type('sky');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await expect(allCollectionsDialog(page).getByRole('button', { name: /^Sky/ })).toBeFocused();
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press('Tab');
+    await expect(collectionsDialog(page).getByRole('button', { name: /^Sky/ })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(allCollectionsDialog(page)).toBeHidden();
+    await expect(collectionsDialog(page)).toBeHidden();
     await expect(page).toHaveURL(`/library?collection=${sky}`);
     await expectCollectionScope(page, 'Sky');
     await expect(entrySummary(page, 'cielo')).toBeVisible();
@@ -576,7 +559,7 @@ test.describe('web Collections', () => {
     await expect(page.getByText('No learned Vocabulary Entries in “Sky”.', { exact: true })).toBeVisible();
     await expect(page.getByText('No vocabulary entries in “Sky”.')).toHaveCount(0);
 
-    await chooseFromAllCollections(page, 'Not in a Collection');
+    await chooseCollection(page, 'Not in a Collection');
     await expect(page).toHaveURL('/library?collection=none');
     await expect(page.getByRole('heading', { name: 'Nothing here right now.' })).toBeVisible();
     await expect(page.getByText('No learned Vocabulary Entries outside a Collection.', { exact: true })).toBeVisible();
@@ -621,7 +604,7 @@ test.describe('web Collections', () => {
     await expect(page.getByRole('heading', { name: 'Nothing here right now.' })).toBeVisible();
     await expect(page.getByText('No learned Vocabulary Entries in “Sky”.', { exact: true })).toBeVisible();
 
-    await chooseFromAllCollections(page, 'Not in a Collection');
+    await chooseCollection(page, 'Not in a Collection');
     await expect(page.getByText('No learned Vocabulary Entries outside a Collection.', { exact: true })).toBeVisible();
     await chooseProgressState(page, 'new');
     for (const row of unfiled) await expect(entrySummary(page, row.expression)).toBeVisible();
@@ -649,7 +632,7 @@ test.describe('web Collections', () => {
     await expect(page.getByRole('status').filter({ hasText: 'This Collection is empty.' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Library' }).getByRole('alert')).toHaveCount(0);
 
-    await chooseFromAllCollections(page, 'Not in a Collection');
+    await chooseCollection(page, 'Not in a Collection');
     await expect(page).toHaveURL('/library?collection=none');
     await expect(page.getByRole('heading', { name: 'Nothing outside your Collections.' })).toBeVisible();
     await expect(page.getByText('No Vocabulary Entries are outside a Collection.', { exact: true })).toBeVisible();
@@ -675,7 +658,7 @@ test.describe('web Collections', () => {
     await expect(entrySummary(page, 'casa')).toBeVisible();
     await expect(entrySummary(page, 'luna')).toHaveCount(0);
 
-    await chooseFromAllCollections(page, 'Not in a Collection');
+    await chooseCollection(page, 'Not in a Collection');
     await expect(page).toHaveURL('/library?collection=none');
 
     await page.reload();
@@ -708,8 +691,9 @@ test.describe('web Collections', () => {
     await expectWholeLibrary(page);
     await expect(entrySummary(page, 'fromage')).toBeVisible();
     await expect(entrySummary(page, 'casa')).toHaveCount(0);
-    await expect(collectionCard(page, /Paris/)).toBeVisible();
-    await expect(collectionCard(page, /Places/)).toHaveCount(0);
+    await openCollections(page);
+    await expect(collectionChoices(page).filter({ hasText: /^Paris/ })).toHaveCount(1);
+    await expect(collectionChoices(page).filter({ hasText: /^Places/ })).toHaveCount(0);
   });
 
   test('asks the server for each Collection scope and reuses the loaded Library when the scope is cleared', async ({ page }) => {
@@ -739,7 +723,7 @@ test.describe('web Collections', () => {
     await expect(entrySummary(page, 'cielo')).toHaveCount(0);
     await expect.poll(() => pageRequests.count()).toBeGreaterThan(0);
 
-    await chooseFromAllCollections(page, 'Not in a Collection');
+    await chooseCollection(page, 'Not in a Collection');
     await expect(page).toHaveURL('/library?collection=none');
     await expect(entrySummary(page, 'luna')).toBeVisible();
     await expect(entrySummary(page, 'casa')).toHaveCount(0);
@@ -795,10 +779,9 @@ test.describe('web Collections', () => {
     await signIn(page, account);
     await page.goto('/library');
     await expect(entrySummary(page, 'casa')).toBeVisible();
-    await expect(collectionCards(page)).toHaveCount(0);
-    await expect(allCollectionsChip(page)).toHaveText('All collections (0)');
+    await expect(page.locator('[data-ui="library-meta"]')).toContainText('0 collections');
 
-    const allDialog = await openAllCollections(page);
+    const allDialog = await openCollections(page);
     await expect(allDialog.getByText('No Collections yet. Create one to group Vocabulary Entries.')).toBeVisible();
     await allDialog.getByRole('button', { name: 'New Collection' }).click();
     const createDialog = page.getByRole('dialog', { name: 'Create Collection' });
@@ -834,7 +817,7 @@ test.describe('web Collections', () => {
     await allDialog.getByRole('button', { name: /^Kitchen/ }).click();
     await expect(allDialog).toBeHidden();
     await expect(page).toHaveURL(/\/library\?collection=/);
-    await expect(collectionCards(page).first()).toHaveAccessibleName('Kitchen');
+    await expectCollectionScope(page, 'Kitchen');
     await expect(page.getByText('Filtered by Kitchen')).toBeVisible();
 
     if (test.info().project.name === 'web-collections-mobile') await assertNoHorizontalOverflow(page);
@@ -849,9 +832,9 @@ test.describe('web Collections', () => {
     await page.goto('/library');
     await expect(entrySummary(page, 'teclado')).toBeVisible();
 
-    await allCollectionsChip(page).focus();
+    await collectionPicker(page).focus();
     await page.keyboard.press('Enter');
-    const allDialog = allCollectionsDialog(page);
+    const allDialog = collectionsDialog(page);
     await expect(allDialog.getByLabel('Search Collections')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(allDialog.getByRole('button', { name: 'New Collection' })).toBeFocused();
@@ -870,7 +853,7 @@ test.describe('web Collections', () => {
     await expect(page).toHaveURL(/\/library\?collection=/);
     await expect(page.getByText('Filtered by Keyboard set')).toBeVisible();
 
-    await allCollectionsChip(page).focus();
+    await collectionPicker(page).focus();
     await page.keyboard.press('Enter');
     await expect(allDialog.getByLabel('Search Collections')).toBeFocused();
     await allDialog.getByRole('button', { name: 'More actions for Keyboard set' }).focus();
@@ -915,8 +898,11 @@ test.describe('web Collections', () => {
     await allDialog.getByRole('button', { name: 'Close' }).click();
 
     await expect(page.getByText('Filtered by Kitchen')).toBeVisible();
-    await expect(collectionCards(page).filter({ hasText: 'Kitchen' })).toHaveCount(1);
-    await expect(collectionCards(page).filter({ hasText: 'Kitchn' })).toHaveCount(0);
+    await expectCollectionScope(page, 'Kitchen');
+    await openCollections(page);
+    await expect(collectionChoices(page).filter({ hasText: /^Kitchen/ })).toHaveCount(1);
+    await expect(collectionChoices(page).filter({ hasText: /^Kitchn/ })).toHaveCount(0);
+    await closeCollections(page);
 
     await entrySummary(page, 'casa').click();
     await expect(page.getByRole('button', { name: 'Remove casa from Kitchen' })).toBeVisible();
@@ -986,7 +972,7 @@ test.describe('web Collections', () => {
     await expect(page.getByText('Filtered by Kitchen')).toHaveCount(0);
     await expect(entrySummary(page, 'casa')).toBeVisible();
     await expect(entrySummary(page, 'luna')).toBeVisible();
-    await expect(collectionCards(page).filter({ hasText: 'Kitchen' })).toHaveCount(0);
+    await expectCollectionChoices(page, /^Kitchen/, 0);
 
     if (test.info().project.name === 'web-collections-mobile') await assertNoHorizontalOverflow(page);
   });
@@ -998,7 +984,7 @@ test.describe('web Collections', () => {
 
     await signIn(page, account);
     await page.goto('/library');
-    const allDialog = await openAllCollections(page);
+    const allDialog = await openCollections(page);
     await allDialog.getByRole('button', { name: 'New Collection' }).click();
     await page.getByLabel('Collection name').fill('Private shelf');
     await page.getByRole('dialog', { name: 'Create Collection' }).getByRole('button', { name: 'Create Collection' }).click();
@@ -1027,7 +1013,7 @@ test.describe('web Collections', () => {
     actionsDialog = await openCollectionActions(page, 'Private archive', 'Delete');
     await page.getByRole('dialog', { name: 'Delete Collection' }).getByRole('button', { name: 'Delete Collection' }).click();
     await expect(page).toHaveURL('/library');
-    await expect(collectionCard(page, /^Private archive/)).toHaveCount(0);
+    await expect(collectionChoices(page).filter({ hasText: /^Private archive/ })).toHaveCount(0);
 
     const { data: deletedSnapshot, error: deletedError } = await client.rpc('account_learning_snapshot');
     if (deletedError) throw deletedError;
@@ -1039,7 +1025,7 @@ test.describe('web Collections', () => {
     await signIn(page, other);
     await page.goto('/library');
     await expect(entrySummary(page, 'otro')).toBeVisible();
-    await expect(collectionCards(page).filter({ hasText: 'Private shelf' })).toHaveCount(0);
+    await expectCollectionChoices(page, /^Private shelf/, 0);
 
     const { data: otherSnapshot, error: otherError } = await otherClient.rpc('account_learning_snapshot');
     if (otherError) throw otherError;
@@ -1070,7 +1056,7 @@ test.describe('web Collections', () => {
     await expect(page.getByRole('button', { name: 'Clear the Kitchen filter', exact: true })).toBeEnabled();
     await assertNoHorizontalOverflow(page);
 
-    const allDialog = await openAllCollections(page);
+    const allDialog = await openCollections(page);
     const modalNotice = allDialog.getByText('You are offline. Collection changes require a connection.', { exact: true });
     await expect(modalNotice).toBeVisible();
     const modalControls = [
@@ -1120,7 +1106,8 @@ test.describe('web Collections', () => {
     await expect(entrySummary(page, 'hola')).toBeVisible();
     await expect(entrySummary(page, 'adios')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'This Collection is empty.' })).toHaveCount(0);
-    await expect(collectionCards(page).filter({ hasText: 'Travel' })).toContainText('1 entry');
+    await openCollections(page);
+    await expect(collectionChoices(page).filter({ hasText: /^Travel/ })).toHaveText('Travel1 entry');
   });
 
   test('matches the Entry picker on translations under the Library normalisation rule', async ({ page }) => {
@@ -1193,7 +1180,10 @@ test.describe('web Collections', () => {
     await page.goto('/library');
     await expect(entrySummary(page, 'hola')).toBeVisible();
 
-    await collectionCard(page, 'Trips').focus();
+    await collectionPicker(page).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('trips');
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(`/library?collection=${trips}`);
     await expect(entrySummary(page, 'hola')).toBeVisible();

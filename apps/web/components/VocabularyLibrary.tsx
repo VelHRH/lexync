@@ -15,7 +15,7 @@ import { SearchablePicker, type SearchablePickerOption } from './SearchablePicke
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 import { VocabularyEntryDeleteDialog } from './VocabularyEntryDeleteDialog';
 import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
-import { ALL_VOCABULARY_SCOPE, LibraryCollectionShelf, NO_COLLECTION_SCOPE } from './LibraryCollectionShelf';
+import { ALL_VOCABULARY_SCOPE, LibraryCollectionPicker, NO_COLLECTION_SCOPE } from './LibraryCollectionPicker';
 import { LibraryFilterBar, type ProgressFilter } from './LibraryFilterBar';
 import { LibraryScopeBanner, PRACTICE_REASON_ID } from './LibraryScopeBanner';
 import { VocabularyProgressStatesInfo } from './VocabularyProgressStatesInfo';
@@ -60,7 +60,7 @@ async function removeEntryRemotely(entry: LibraryEntry): Promise<{ error: { mess
   return supabase.rpc('delete_vocabulary_entry', { p_vocabulary_entry_id: entry.id });
 }
 
-export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language }: { lessonInProgress: boolean; onEntriesChanged: () => Promise<void>; language: LearningLanguage }) {
+export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language, languageLabel }: { lessonInProgress: boolean; onEntriesChanged: () => Promise<void>; language: LearningLanguage; languageLabel: string }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const snapshot = useSyncExternalStore(subscribeLibrary, () => librarySnapshot(language.id), () => EMPTY_LIBRARY_SNAPSHOT);
@@ -141,6 +141,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     queueMicrotask(() => setShowAllCollections(false));
   }, [language.id]);
 
+  const awaitingFirstLoad = snapshot.loading || (snapshot.loadedAt === null && !snapshot.error);
   const canLoadMore = Boolean(snapshot.nextCursor) && !snapshot.loading && !snapshot.loadingMore && !snapshot.refreshing && !snapshot.error && normalizedQuery === searchedQuery;
 
   useEffect(() => {
@@ -392,27 +393,39 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
 
   return (
     <section className="vocabulary-library" aria-labelledby="app-heading">
-      {shownLibrary && <div className="library-switcher-row">
-        <LibrarySwitcher libraries={libraries} value={shownLibrary.id} onChange={selectLibrary} />
-        <ActionsMenu
-          triggerLabel="Library actions"
-          menuLabel="Library actions"
-          actions={[
-            { key: 'create', label: 'New Library', disabled: !online },
-            { key: 'rename', label: 'Rename Library', disabled: !online },
-            ...(shownLibrary.isCopy ? [] : [shownLibrary.published ? { key: 'unpublish', label: 'Unpublish Library', disabled: !online } : { key: 'publish', label: 'Publish Library', disabled: !online }]),
-          ]}
-          open={libraryMenuOpen}
-          disabled={false}
-          describedBy={offlineReason}
-          onOpenChange={setLibraryMenuOpen}
-          onAction={(key) => {
-            if (key === 'publish') setLibraryToPublish(shownLibrary);
-            else if (key === 'unpublish') void unpublishLibrary(shownLibrary);
-            else setLibraryRequest(key === 'create' ? { kind: 'create', answerLanguageTag: shownLibrary.answerLanguageTag } : { kind: 'rename', library: shownLibrary });
-          }}
-        />
-      </div>}
+      <div className="library-toolbar">
+        <div className="library-identity">
+          {shownLibrary ? <LibrarySwitcher libraries={libraries} value={shownLibrary.id} onChange={selectLibrary} /> : <div className="skeleton library-identity-skeleton" aria-hidden="true" />}
+          <p className="library-meta" data-ui="library-meta">
+            <span>{languageLabel}</span>
+            {shownLibrary?.published && <span>Published</span>}
+            <span>{totalCount === 0 ? 'Nothing filed yet' : `${totalCount} ${totalCount === 1 ? 'expression' : 'expressions'}`}</span>
+            {matchingCount !== totalCount && <strong>{matchingCount} shown</strong>}
+            <span>{collections.length} {collections.length === 1 ? 'collection' : 'collections'}</span>
+          </p>
+        </div>
+        <div className="library-toolbar-actions">
+          {shownLibrary && <ActionsMenu
+            triggerLabel="Library actions"
+            menuLabel="Library actions"
+            actions={[
+              { key: 'create', label: 'New Library', disabled: !online },
+              { key: 'rename', label: 'Rename Library', disabled: !online },
+              ...(shownLibrary.isCopy ? [] : [shownLibrary.published ? { key: 'unpublish', label: 'Unpublish Library', disabled: !online } : { key: 'publish', label: 'Publish Library', disabled: !online }]),
+            ]}
+            open={libraryMenuOpen}
+            disabled={false}
+            describedBy={offlineReason}
+            onOpenChange={setLibraryMenuOpen}
+            onAction={(key) => {
+              if (key === 'publish') setLibraryToPublish(shownLibrary);
+              else if (key === 'unpublish') void unpublishLibrary(shownLibrary);
+              else setLibraryRequest(key === 'create' ? { kind: 'create', answerLanguageTag: shownLibrary.answerLanguageTag } : { kind: 'rename', library: shownLibrary });
+            }}
+          />}
+          <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
+        </div>
+      </div>
       {libraryRequest && <LibraryDialog
         key={libraryRequest.kind === 'rename' ? libraryRequest.library.id : 'create'}
         languageId={language.id}
@@ -426,25 +439,24 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         library={libraryToPublish}
         onClose={() => setLibraryToPublish(null)}
       />}
-      <div className="library-toolbar">
-        <p className="page-lede">{totalCount === 0 ? 'Nothing filed yet.' : <>{totalCount} {totalCount === 1 ? 'expression' : 'expressions'}{matchingCount === totalCount ? '' : <> · <strong>{matchingCount} shown</strong></>}</>}</p>
-        <div className="library-toolbar-actions">
-          <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
-          <VocabularyProgressStatesInfo />
-        </div>
-      </div>
       {!online && <p className="form-notice" role="status" id="library-offline-notice">You are offline. Vocabulary and Collection changes require a connection.</p>}
 
-      <LibraryCollectionShelf
-        collections={collections}
-        unfiledCount={unfiledCount}
-        selectedCollectionId={selectedCollectionId}
-        allCollectionsRef={allCollectionsRef}
-        onSelect={selectCollectionScope}
-        onOpenAll={() => setShowAllCollections(true)}
+      <LibraryFilterBar
+        query={query}
+        progress={progress}
+        onQueryChange={setQuery}
+        onProgressChange={setProgress}
+        collectionPicker={<LibraryCollectionPicker
+          collections={collections}
+          selectedCollectionId={selectedCollectionId}
+          triggerRef={allCollectionsRef}
+          onOpen={() => setShowAllCollections(true)}
+        />}
+        info={<VocabularyProgressStatesInfo />}
       />
       {showAllCollections && <AllCollectionsDialog
         collections={collections}
+        totalCount={totalCount}
         unfiledCount={unfiledCount}
         selectedCollectionId={selectedCollectionId}
         online={online}
@@ -468,13 +480,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         onClear={() => { selectCollectionScope(ALL_VOCABULARY_SCOPE); allCollectionsRef.current?.focus(); }}
       />}
 
-      <LibraryFilterBar
-        query={query}
-        progress={progress}
-        onQueryChange={setQuery}
-        onProgressChange={setProgress}
-      />
-
       {selectedCollection && <div className="library-entry-add">
         <SearchablePicker id="library-entry-to-add" label="Vocabulary Entry to add" value={entryToAddId} options={addableEntryOptions} onChange={(id) => void addEntryToScopedCollection(id)} emptyMessage="No Vocabulary Entries match" disabled={!online} describedBy={offlineReason} />
       </div>}
@@ -495,19 +500,19 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       {snapshot.loading && <p className="collections-sr-only" role="status">Loading your vocabulary…</p>}
       {snapshot.refreshing && <p className="collections-sr-only" role="status">Refreshing your vocabulary…</p>}
       {snapshot.loadingMore && <p className="collections-sr-only" role="status">Loading more vocabulary…</p>}
-      {snapshot.loading && <div className="library-skeleton" aria-hidden="true">
+      {awaitingFirstLoad && <div className="library-skeleton" aria-hidden="true">
         <div className="skeleton library-skeleton-row" />
         <div className="skeleton library-skeleton-row" />
         <div className="skeleton library-skeleton-row" />
         <div className="skeleton library-skeleton-row" />
         <div className="skeleton library-skeleton-row" />
       </div>}
-      {!snapshot.loading && visibleEntries.length === 0 && <div className="empty-state" data-ui="empty-state" role="status">
+      {!awaitingFirstLoad && visibleEntries.length === 0 && <div className="empty-state" data-ui="empty-state" role="status">
         <h3>{emptyHeading}</h3>
         <p>{noResultsMessage}</p>
       </div>}
       {snapshot.error && <p className="form-notice error" role="alert">{snapshot.error}</p>}
-      <div className="vocabulary-entry-list">
+      <div className="vocabulary-entry-list" data-has-clips={visibleEntries.some((entry) => entry.audioClipPath) ? 'true' : undefined}>
         {visibleEntries.map((entry) => <VocabularyEntryCard
           key={normalizeSearchText(entry.expression)}
           entry={entry}

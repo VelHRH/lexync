@@ -97,7 +97,7 @@ test('a Learner creates, switches between and renames Libraries', async ({ page 
 
   await expect(entryList(page).getByText('viaje', { exact: true })).toBeVisible();
   await expect(entryList(page).getByText('casa', { exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: 'Beach' })).toBeVisible();
+  await expect(page.locator('[data-ui="library-meta"]')).toContainText('1 collection');
 
   await librarySwitcher(page).click();
   const options = page.getByRole('listbox', { name: 'Libraries' });
@@ -108,7 +108,7 @@ test('a Learner creates, switches between and renames Libraries', async ({ page 
   await expect(librarySwitcher(page)).toContainText('My Library');
   await expect(entryList(page).getByText('casa', { exact: true })).toBeVisible();
   await expect(entryList(page).getByText('viaje', { exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: 'Beach' })).toHaveCount(0);
+  await expect(page.locator('[data-ui="library-meta"]')).toContainText('0 collections');
 
   await chooseLibraryAction(page, 'Rename Library');
   const renameDialog = page.getByRole('dialog', { name: 'Rename Library' });

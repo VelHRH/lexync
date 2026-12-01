@@ -6,12 +6,13 @@ import { useModalDialog } from '../hooks/useModalDialog';
 import type { Collection } from '../lib/libraryStore';
 import { normalizeSearchText } from '../lib/searchText';
 import { ActionsMenu } from './ActionsMenu';
-import { byEntryCount, entryCountDetail, NO_COLLECTION_SCOPE } from './LibraryCollectionShelf';
+import { ALL_VOCABULARY_SCOPE, byEntryCount, entryCountDetail, NO_COLLECTION_NAME, NO_COLLECTION_SCOPE } from './LibraryCollectionPicker';
 
 const OFFLINE_NOTICE_ID = 'all-collections-offline-notice';
 
-export function AllCollectionsDialog({ collections, unfiledCount, selectedCollectionId, online, searchRef, onSelect, onCreate, onRename, onDelete, onClose }: {
+export function AllCollectionsDialog({ collections, totalCount, unfiledCount, selectedCollectionId, online, searchRef, onSelect, onCreate, onRename, onDelete, onClose }: {
   collections: Collection[];
+  totalCount: number;
   unfiledCount: number;
   selectedCollectionId: string;
   online: boolean;
@@ -52,7 +53,7 @@ export function AllCollectionsDialog({ collections, unfiledCount, selectedCollec
 
   return <dialog className="collection-dialog all-collections-dialog" ref={dialogRef} aria-labelledby={headingId} onCancel={(event) => { event.preventDefault(); onClose(); }} onClose={onClose} onKeyDown={trapFocus}>
     <div className="all-collections-header">
-      <h2 id={headingId}>All collections</h2>
+      <h2 id={headingId}>Collections</h2>
       <button className="all-collections-close" type="button" aria-label="Close" onClick={onClose}>
         <svg aria-hidden="true" focusable="false" height="20" viewBox="0 0 24 24" width="20"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" /></svg>
       </button>
@@ -69,8 +70,14 @@ export function AllCollectionsDialog({ collections, unfiledCount, selectedCollec
     {!online && <p className="form-notice" role="status" id={OFFLINE_NOTICE_ID}>You are offline. Collection changes require a connection.</p>}
     <ul className="all-collections-list" aria-label="Collections">
       <li className="all-collections-row quiet">
+        <button className="all-collections-choice" type="button" aria-pressed={selectedCollectionId === ALL_VOCABULARY_SCOPE} onClick={() => onSelect(ALL_VOCABULARY_SCOPE)}>
+          <span className="all-collections-name">All vocabulary</span>
+          <span className="all-collections-count">{entryCountDetail(totalCount)}</span>
+        </button>
+      </li>
+      <li className="all-collections-row quiet">
         <button className="all-collections-choice" type="button" aria-pressed={selectedCollectionId === NO_COLLECTION_SCOPE} onClick={() => onSelect(NO_COLLECTION_SCOPE)}>
-          <span className="all-collections-name">Not in a Collection</span>
+          <span className="all-collections-name">{NO_COLLECTION_NAME}</span>
           <span className="all-collections-count">{entryCountDetail(unfiledCount)}</span>
         </button>
       </li>
