@@ -231,7 +231,7 @@ test.describe('Vocabulary Progress States info', () => {
     await expect(trigger).toBeFocused();
     await trigger.click();
     await expect(popover).toBeVisible();
-    await page.getByRole('heading', { level: 1 }).click();
+    await page.locator('[data-ui="library-meta"]').click();
     await expect(popover).toBeHidden();
   });
 });

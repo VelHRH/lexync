@@ -76,17 +76,10 @@ function expressions(page: Page) {
 }
 
 async function chooseScope(page: Page, name: string | RegExp) {
-  const shelf = page.locator('[data-ui="collection-shelf"]');
-  const card = shelf.getByRole('button', { name });
-  if (await card.count() === 0) {
-    await shelf.getByRole('button', { name: /^All collections \(\d+\)$/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'All collections' });
-    await dialog.getByRole('button', { name }).first().click();
-    await expect(dialog).toBeHidden();
-  } else {
-    await card.click();
-  }
-  await expect(shelf.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-ui="collection-picker"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Collections' });
+  await dialog.getByRole('button', { name }).first().click();
+  await expect(dialog).toBeHidden();
 }
 
 test.describe('Library order', () => {

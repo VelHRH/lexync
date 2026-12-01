@@ -232,7 +232,7 @@ test.describe('web design system surfaces', () => {
     await expect(content.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
     const readEdges = () => content.evaluate((element) => {
       const own = element.getBoundingClientRect();
-      const blocks = Array.from(element.children).map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 0);
+      const blocks = Array.from(element.children).map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1);
       return { left: own.left, right: own.right, blocks: blocks.map((rect) => ({ left: rect.left, right: rect.right })) };
     });
     await expect.poll(async () => (await readEdges()).blocks.length).toBeGreaterThan(0);

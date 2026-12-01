@@ -149,8 +149,8 @@ test.describe('Optimistic web mutations', () => {
 
     await signIn(page, account);
     await page.goto('/library');
-    await page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: /^All collections/ }).click();
-    const allDialog = page.getByRole('dialog', { name: 'All collections' });
+    await page.locator('[data-ui="collection-picker"]').click();
+    const allDialog = page.getByRole('dialog', { name: 'Collections' });
 
     const created = holdRpc(page, 'create_collection');
     await allDialog.getByRole('button', { name: 'New Collection' }).click();
@@ -196,9 +196,9 @@ test.describe('Optimistic web mutations', () => {
     await revalidated;
     await allDialog.getByRole('button', { name: /^Kitchen/ }).click();
     await expect(page).toHaveURL(/\/library\?collection=[0-9a-f-]{36}$/);
-    await expect(page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: /^Kitchen/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-ui="collection-picker"]')).toHaveAccessibleName('Collection: Kitchen');
     await page.reload();
-    await page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: /^All collections/ }).click();
+    await page.locator('[data-ui="collection-picker"]').click();
     await expect(allDialog.getByRole('button', { name: /^Kitchen/ })).toBeVisible();
   });
 

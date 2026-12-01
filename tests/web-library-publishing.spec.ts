@@ -43,6 +43,10 @@ async function signIn(page: Page, account: Account) {
   await expect(page).toHaveURL('/');
 }
 
+function libraryMeta(page: Page) {
+  return page.locator('[data-ui="library-meta"]');
+}
+
 function librarySwitcher(page: Page) {
   return page.locator('[data-ui="library-switcher"]').getByRole('button', { name: /^Library / });
 }
@@ -79,7 +83,7 @@ test('a Learner publishes a Library under a Public Handle and unpublishes it', a
 
   await capture(client, learningLanguageId, 'palabra10', 'word 10');
   await page.reload();
-  await expect(librarySwitcher(page)).toContainText('10 entries');
+  await expect(libraryMeta(page)).toContainText('10 expressions');
 
   await chooseLibraryAction(page, 'Publish Library');
   await expect(dialog).not.toContainText('needs at least 10 Vocabulary Entries');
@@ -96,21 +100,21 @@ test('a Learner publishes a Library under a Public Handle and unpublishes it', a
   await dialog.getByRole('button', { name: 'Publish Library' }).click();
 
   await expect(dialog).toBeHidden();
-  await expect(librarySwitcher(page)).toContainText('Published');
+  await expect(libraryMeta(page)).toContainText('Published');
   await page.reload();
-  await expect(librarySwitcher(page)).toContainText('Published');
+  await expect(libraryMeta(page)).toContainText('Published');
 
   await chooseLibraryAction(page, 'Unpublish Library');
-  await expect(librarySwitcher(page)).not.toContainText('Published');
+  await expect(libraryMeta(page)).not.toContainText('Published');
   await page.reload();
-  await expect(librarySwitcher(page)).not.toContainText('Published');
+  await expect(libraryMeta(page)).not.toContainText('Published');
 
   await chooseLibraryAction(page, 'Publish Library');
   await expect(dialog).toContainText(`@${ownHandle}`);
   await expect(dialog.getByLabel('Public Handle')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Publish Library' }).click();
   await expect(dialog).toBeHidden();
-  await expect(librarySwitcher(page)).toContainText('Published');
+  await expect(libraryMeta(page)).toContainText('Published');
 });
 
 test('the publish dialog fits a phone-sized screen', async ({ page }) => {

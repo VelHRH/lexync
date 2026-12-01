@@ -432,7 +432,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       </AppSidebar>
       <div className="app-main">
         <section className={`app-content app-content-canvas${activeSection === 'Dynamic Lesson' ? ' app-content-focused' : ''}`} aria-labelledby="app-heading">
-          {activeSection === 'Dynamic Lesson' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
+          {activeSection === 'Dynamic Lesson' || activeSection === 'Library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
             <div className="page-heading-text">
               <h1 id="app-heading">{activeSection}</h1>
               <p className="eyebrow">{activeSection === 'Profile' ? 'Your learning across every Learning Language' : languageLabel}</p>
@@ -475,7 +475,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           </div>}
           {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} />}
           {lessonError && activeSection === 'Lessons' && <p className="form-notice error" role="alert">Unable to load Lesson: {lessonError}</p>}
-          {activeSection === 'Library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} lessonInProgress={lessonInProgress} onEntriesChanged={() => refreshLessonState(activeLanguage.id)} language={activeLanguage} /></Suspense>}
+          {activeSection === 'Library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} languageLabel={languageName(activeLanguage.languageTag)} lessonInProgress={lessonInProgress} onEntriesChanged={() => refreshLessonState(activeLanguage.id)} language={activeLanguage} /></Suspense>}
           {activeSection === 'Vocabulary Progress' && <VocabularyProgressSurface key={`vocabulary-progress-surface-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} />}
           {activeSection === 'Lesson history' && <LessonHistory key={activeLanguage.id} learningLanguageId={activeLanguage.id} learningLanguageTag={activeLanguage.languageTag} />}
           {activeSection === 'Settings' && <section className="panel pair-management" aria-labelledby="learning-languages-heading">

@@ -191,20 +191,19 @@ function pickerListbox(page: Page, label: string) {
   return page.getByRole('listbox', { name: label });
 }
 
-function collectionCard(page: Page, name: string | RegExp) {
-  return page.locator('[data-ui="collection-shelf"]').getByRole('button', { name });
+function collectionChoices(page: Page) {
+  return page.getByRole('dialog', { name: 'Collections' }).locator('.all-collections-row:not(.quiet) .all-collections-choice');
+}
+
+async function openCollections(page: Page) {
+  await page.locator('[data-ui="collection-picker"]').click();
+  await expect(page.getByRole('dialog', { name: 'Collections' })).toBeVisible();
 }
 
 async function chooseCollection(page: Page, name: string | RegExp) {
-  const shelf = page.locator('[data-ui="collection-shelf"]');
-  await expect(shelf.getByRole('button', { name: /^All collections/ })).toBeVisible();
-  if (await collectionCard(page, name).count() === 0) {
-    await shelf.getByRole('button', { name: /^All collections/ }).click();
-    await page.getByRole('dialog', { name: 'All collections' }).getByRole('button', { name }).first().click();
-  } else {
-    await collectionCard(page, name).click();
-  }
-  await expect(collectionCard(page, name)).toHaveAttribute('aria-pressed', 'true');
+  await openCollections(page);
+  await page.getByRole('dialog', { name: 'Collections' }).getByRole('button', { name }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Collections' })).toBeHidden();
 }
 
 async function choosePickerOption(page: Page, label: string, option: string | RegExp) {
@@ -448,7 +447,7 @@ test.describe('web Collection Lesson', () => {
     await collectionFilter(page).getByRole('button', { name: 'Clear the Travel filter', exact: true }).click();
     await expect(page).toHaveURL('/library');
     await expect(collectionFilter(page)).toHaveCount(0);
-    await expect(page.locator('[data-ui="collection-shelf"]').getByRole('button', { pressed: true })).toHaveCount(0);
+    await expect(page.locator('[data-ui="collection-picker"]')).toHaveAccessibleName('Collection: All');
     await expect(entrySummary(page, 'maleta')).toBeVisible();
     await expect(entrySummary(page, 'cuchara')).toBeVisible();
   });
@@ -458,13 +457,12 @@ test.describe('web Collection Lesson', () => {
     await signIn(page, fixture.account);
     await page.goto('/library');
     await expect(entrySummary(page, 'maleta')).toBeVisible();
-    await expect(page.locator('[data-ui="collection-shelf"]').getByRole('button', { pressed: true })).toHaveCount(0);
+    await expect(page.locator('[data-ui="collection-picker"]')).toHaveAccessibleName('Collection: All');
     await expect(collectionFilter(page)).toHaveCount(0);
     await expect(page.locator('[data-ui="practise-collection"]')).toHaveCount(0);
     await expect(practiceReason(page)).toHaveCount(0);
 
-    await page.locator('[data-ui="collection-shelf"]').getByRole('button', { name: /^All collections/ }).click();
-    await page.getByRole('dialog', { name: 'All collections' }).getByRole('button', { name: /^Not in a Collection/ }).click();
+    await chooseCollection(page, /^Not in a Collection/);
     await expect(page).toHaveURL('/library?collection=none');
     await expect(collectionFilter(page)).toHaveCount(0);
     await expect(page.locator('[data-ui="practise-collection"]')).toHaveCount(0);
@@ -643,7 +641,9 @@ test.describe('web Collection Lesson', () => {
     await signIn(page, fixture.account);
     await page.goto('/library');
     await expect(entrySummary(page, 'maleta')).toBeVisible();
-    await expect(collectionCard(page, 'Travel')).toHaveText('Travel8 entries');
+    await openCollections(page);
+    await expect(collectionChoices(page)).toHaveText(['Travel8 entries']);
+    await page.keyboard.press('Escape');
     await openCollectionByUrl(page, fixture.collectionId);
     await expectPracticeLocked(page);
   });
@@ -675,9 +675,10 @@ test.describe('web Collection Lesson', () => {
     await signIn(page, fixture.account);
     await page.goto('/library');
     await expect(entrySummary(page, 'maleta')).toBeVisible();
-    const shelf = page.locator('[data-ui="collection-shelf"]');
-    await expect(shelf.getByText(/practis|needs \d+ more/)).toHaveCount(0);
-    for (const card of await shelf.getByRole('button').filter({ hasNotText: /^All collections/ }).all()) await expect(card).toHaveText(/^(Travel8 entries|Office8 entries|Kitchen3 entries)$/);
+    await openCollections(page);
+    await expect(page.getByRole('dialog', { name: 'Collections' }).getByText(/practis|needs \d+ more/)).toHaveCount(0);
+    await expect(collectionChoices(page)).toHaveText(['Office8 entries', 'Travel8 entries', 'Kitchen3 entries']);
+    await page.keyboard.press('Escape');
 
     await openCollectionByUrl(page, readyCollectionId);
     await expect(practiseButton(page)).toBeEnabled();
