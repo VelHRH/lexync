@@ -42,7 +42,19 @@ A word or phrase in a Learning Language. Capitalization, Unicode representation,
 
 ## Library
 
-A named, Learner-owned partition of vocabulary within one Learning Language. It declares one Answer Language and may carry a description. Every Vocabulary Entry and every Collection belongs to exactly one Library. A Learner may keep several Libraries for the same Language Pair. A Library is private, visible only to its owner, unless it is explicitly published in a later sharing workflow.
+A named, Learner-owned partition of vocabulary within one Learning Language. It declares one Answer Language and may carry a description. Every Vocabulary Entry and every Collection belongs to exactly one Library. A Learner may keep several Libraries for the same Language Pair. A Library is private, visible only to its owner, until its owner publishes it.
+
+## Published Library
+
+A Library its owner has made available to other Learners. Publishing needs a Public Handle and at least 10 Vocabulary Entries, and the owner can unpublish at any time. It shares Expressions, Senses with Translations in the Library's Answer Language, Examples with Example Translations in that language, and Collections. Audio Clips, learning progress, Learning Materials, Translations in other Answer Languages, and the owner's email never leave the account.
+
+## Library Copy
+
+A Library a Learner added from another Learner's Published Library. It remembers its source and can never be published itself.
+
+## Public Handle
+
+The unique name, compared without regard to letter case, under which a Learner's Published Libraries appear to other Learners. It replaces the email, which is never shown to other Learners.
 
 ## Default Library
 
@@ -62,7 +74,7 @@ A Learner's expression of one Sense's meaning in exactly one Answer Language.
 
 ## Example
 
-A sentence showing an Expression in context. One Example can be linked to Senses of several Vocabulary Entries of the same Learner and Learning Language, so editing its text or Example Translations changes it for every linked Sense. Entering a sentence that matches an existing Example (after trimming and collapsing whitespace, case-sensitive) links that Example instead of creating a copy, keeping its Example Translations; editing an Example to match another merges the two. Removing an Example from a Sense only unlinks it there; an Example linked to no Sense no longer exists. An Example is private unless it is explicitly published in a later sharing workflow.
+A sentence showing an Expression in context. One Example can be linked to Senses of several Vocabulary Entries of the same Learner and Learning Language, so editing its text or Example Translations changes it for every linked Sense. Entering a sentence that matches an existing Example (after trimming and collapsing whitespace, case-sensitive) links that Example instead of creating a copy, keeping its Example Translations; editing an Example to match another merges the two. Removing an Example from a Sense only unlinks it there; an Example linked to no Sense no longer exists. An Example is private unless it belongs to a Published Library.
 
 ## Example Translation
 

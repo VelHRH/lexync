@@ -791,6 +791,12 @@ html:has(.lesson-footer) { scroll-padding-bottom: 7rem; }
 .collection-dialog input { width: 100%; min-height: 3rem; box-sizing: border-box; padding: .7rem .8rem; border: var(--web-outline); border-radius: var(--lexync-radius-md); background: var(--web-surface); color: var(--web-ink); font-family: var(--lexync-type-family-body); }
 .collection-dialog form .collection-dialog-notice { min-height: 2.75rem; }
 .collection-dialog-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
+.library-publish-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.library-publish-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--lexync-space-4); margin: var(--lexync-space-2) 0; padding: var(--lexync-space-4) 0; border-block: var(--lexync-border-regular) solid var(--web-quiet); }
+.library-publish-scope h3 { margin: 0 0 var(--lexync-space-2); color: var(--web-ink); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); }
+.library-publish-scope ul { display: grid; gap: var(--lexync-space-1); margin: 0; padding-left: 1.1rem; color: var(--web-ink); font-size: var(--lexync-type-size-sm); line-height: var(--lexync-type-line-normal); }
+.collection-dialog p.library-publish-hint { font-size: var(--lexync-type-size-sm); }
+.collection-dialog p.library-publish-author { color: var(--web-ink); }
 .entry-collections { display: grid; gap: var(--lexync-space-2); min-width: 0; margin: 0; padding: var(--lexync-space-4) 0 0; border-top: var(--lexync-border-regular) solid var(--web-quiet); }
 .entry-collections h4 { margin: 0; }
 .entry-collections-member { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lexync-space-2); min-width: 0; }

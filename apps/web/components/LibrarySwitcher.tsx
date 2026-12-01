@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { LibrarySummary } from '../lib/libraryStore';
 
 export function libraryCountsDetail(library: LibrarySummary) {
-  return `${library.entryCount} ${library.entryCount === 1 ? 'entry' : 'entries'} · ${library.collectionCount} ${library.collectionCount === 1 ? 'collection' : 'collections'}`;
+  return `${library.published ? 'Published · ' : ''}${library.entryCount} ${library.entryCount === 1 ? 'entry' : 'entries'} · ${library.collectionCount} ${library.collectionCount === 1 ? 'collection' : 'collections'}`;
 }
 
 export function LibrarySwitcher({ libraries, value, onChange }: { libraries: LibrarySummary[]; value: string; onChange: (libraryId: string) => void }) {
