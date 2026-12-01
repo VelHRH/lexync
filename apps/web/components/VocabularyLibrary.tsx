@@ -6,8 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
-import { EMPTY_LIBRARY_SNAPSHOT, changeLibrary, confirmOptimisticId, confirmedId, loadLibrary, loadMoreLibrary, librarySnapshot, mutateLibrary, revalidateLibrary, subscribeLibrary, type Collection, type LibraryChange, type LibraryEntry, type LibraryFilter } from '../lib/libraryStore';
-import { addCollection, addMembership, combineChanges, isOptimisticId, optimisticId, removeEntry, removeMembership, replaceEntry } from '../lib/libraryChanges';
+import { EMPTY_LIBRARY_SNAPSHOT, changeLibrary, confirmOptimisticId, confirmedId, loadLibrary, loadMoreLibrary, librarySnapshot, mutateLibrary, revalidateLibrary, subscribeLibrary, type Collection, type LibraryChange, type LibraryEntry, type LibraryFilter, type LibrarySummary } from '../lib/libraryStore';
+import { addCollection, addMembership, changeLibraries, combineChanges, isOptimisticId, optimisticId, removeEntry, removeMembership, replaceEntry } from '../lib/libraryChanges';
 import { normalizeSearchText } from '../lib/searchText';
 import { AllCollectionsDialog } from './AllCollectionsDialog';
 import { CollectionDialogs, type CollectionDialogRequest } from './CollectionDialogs';
@@ -23,6 +23,7 @@ import { VocabularyEntryCard } from './VocabularyEntryCard';
 import { VocabularyEntryEditor, draftEntry, toDraft, type EntryDraft } from './VocabularyEntryEditor';
 import { ActionsMenu } from './ActionsMenu';
 import { LibraryDialog, type LibraryDialogRequest } from './LibraryDialogs';
+import { LibraryPublishDialog } from './LibraryPublishDialog';
 import { LibrarySwitcher } from './LibrarySwitcher';
 
 type LearningLanguage = { id: string; languageTag: string };
@@ -78,6 +79,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const [showAllCollections, setShowAllCollections] = useState(false);
   const [libraryRequest, setLibraryRequest] = useState<LibraryDialogRequest | null>(null);
   const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
+  const [libraryToPublish, setLibraryToPublish] = useState<LibrarySummary | null>(null);
   const online = useOnlineStatus();
   const toast = useToast();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
@@ -286,6 +288,16 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     router.replace(libraryHref(requestedLibraryId, id));
   }
 
+  async function unpublishLibrary(library: LibrarySummary) {
+    const { error } = await mutateLibrary(
+      language.id,
+      changeLibraries((items) => items.map((item) => item.id === library.id ? { ...item, published: false } : item)),
+      () => supabase.rpc('unpublish_library', { p_library_id: library.id }),
+    );
+    if (error) toast.error(`The Library could not be unpublished. ${error.message}`);
+    else toast.success(`“${library.name}” is private again.`);
+  }
+
   function selectLibrary(id: string) {
     setEntryToAddId('');
     setShowAllCollections(false);
@@ -369,12 +381,20 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         <ActionsMenu
           triggerLabel="Library actions"
           menuLabel="Library actions"
-          actions={[{ key: 'create', label: 'New Library', disabled: !online }, { key: 'rename', label: 'Rename Library', disabled: !online }]}
+          actions={[
+            { key: 'create', label: 'New Library', disabled: !online },
+            { key: 'rename', label: 'Rename Library', disabled: !online },
+            ...(shownLibrary.isCopy ? [] : [shownLibrary.published ? { key: 'unpublish', label: 'Unpublish Library', disabled: !online } : { key: 'publish', label: 'Publish Library', disabled: !online }]),
+          ]}
           open={libraryMenuOpen}
           disabled={false}
           describedBy={offlineReason}
           onOpenChange={setLibraryMenuOpen}
-          onAction={(key) => setLibraryRequest(key === 'create' ? { kind: 'create', answerLanguageTag: shownLibrary.answerLanguageTag } : { kind: 'rename', library: shownLibrary })}
+          onAction={(key) => {
+            if (key === 'publish') setLibraryToPublish(shownLibrary);
+            else if (key === 'unpublish') void unpublishLibrary(shownLibrary);
+            else setLibraryRequest(key === 'create' ? { kind: 'create', answerLanguageTag: shownLibrary.answerLanguageTag } : { kind: 'rename', library: shownLibrary });
+          }}
         />
       </div>}
       {libraryRequest && <LibraryDialog
@@ -383,6 +403,12 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         request={libraryRequest}
         onClose={() => setLibraryRequest(null)}
         onCreated={(libraryId) => { setLibraryRequest(null); selectLibrary(libraryId); }}
+      />}
+      {libraryToPublish && <LibraryPublishDialog
+        key={libraryToPublish.id}
+        languageId={language.id}
+        library={libraryToPublish}
+        onClose={() => setLibraryToPublish(null)}
       />}
       <div className="library-toolbar">
         <p className="page-lede">{totalCount === 0 ? 'Nothing filed yet.' : <>{totalCount} {totalCount === 1 ? 'expression' : 'expressions'}{matchingCount === totalCount ? '' : <> · <strong>{matchingCount} shown</strong></>}</>}</p>
