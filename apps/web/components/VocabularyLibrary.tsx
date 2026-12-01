@@ -446,7 +446,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         />)}
       </div>
       {snapshot.nextCursor && <div className="library-show-more">
-        <button className="secondary-button" type="button" aria-disabled={snapshot.loadingMore || snapshot.refreshing} aria-busy={snapshot.loadingMore} onClick={() => void showMore()}>{snapshot.loadingMore ? 'Loading more…' : 'Show more'}</button>
+        <button className="secondary-button" type="button" aria-disabled={snapshot.loadingMore || snapshot.refreshing || undefined} aria-busy={snapshot.loadingMore} onClick={() => void showMore()}>{snapshot.loadingMore ? 'Loading more…' : 'Show more'}</button>
       </div>}
     </section>
   );

@@ -1,4 +1,4 @@
-import type { Collection, LibraryChange, LibraryData, LibraryEntry, Sense } from './libraryStore';
+import type { Collection, LibraryChange, LibraryData, LibraryEntry, LibraryFilter, Sense } from './libraryStore';
 import { normalizeSearchText } from './searchText';
 
 const OPTIMISTIC_PREFIX = 'optimistic-';
@@ -12,7 +12,7 @@ export function isOptimisticId(id: string) {
 }
 
 export function combineChanges(...changes: LibraryChange[]): LibraryChange {
-  return (data) => changes.reduce((current, change) => change(current), data);
+  return (data, filter) => changes.reduce((current, change) => change(current, filter), data);
 }
 
 function hasMembership(data: LibraryData, collectionId: string, learningVocabularyEntryId: string) {
@@ -102,6 +102,12 @@ export function setEntryAudioClip(learningVocabularyEntryId: string, audioClipPa
   });
 }
 
+function capturedEntryMatches(filter: LibraryFilter, texts: string[]) {
+  if (filter.collectionId || filter.progress) return false;
+  const query = normalizeSearchText(filter.query);
+  return !query || texts.some((text) => normalizeSearchText(text).includes(query));
+}
+
 export function captureEntry({ expression, translation, answerLanguageTag, example, exampleTranslation, senseId, createNewSense }: { expression: string; translation: string; answerLanguageTag: string; example: string; exampleTranslation: string; senseId: string | null; createNewSense: boolean }): LibraryChange {
   const cleanExpression = expression.trim();
   const translationItem = { id: optimisticId(), text: translation.trim(), answer_language_tag: answerLanguageTag };
@@ -110,9 +116,12 @@ export function captureEntry({ expression, translation, answerLanguageTag, examp
     : [];
   const newSense: Sense = { id: optimisticId(), translations: [translationItem], examples: exampleItems };
   const entryId = optimisticId();
-  return (data) => {
+  return (data, filter) => {
     const key = normalizeSearchText(cleanExpression);
     const existing = data.entries.find((item) => normalizeSearchText(item.expression) === key);
+    if (!existing && !capturedEntryMatches(filter, [cleanExpression, translationItem.text])) {
+      return { ...data, totalCount: data.totalCount + 1, unfiledCount: data.unfiledCount + 1 };
+    }
     if (!existing) {
       return {
         ...data,

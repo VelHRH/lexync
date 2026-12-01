@@ -51,7 +51,7 @@ export const EMPTY_LIBRARY_SNAPSHOT: LibrarySnapshot = Object.freeze({
 });
 
 export type LibraryData = Pick<LibrarySnapshot, 'entries' | 'collections' | 'memberships' | 'totalCount' | 'matchingCount' | 'unfiledCount'>;
-export type LibraryChange = (data: LibraryData) => LibraryData;
+export type LibraryChange = (data: LibraryData, filter: LibraryFilter) => LibraryData;
 
 type Layer = { change: LibraryChange; settledAt: number | null };
 type View = { languageId: string; filter: LibraryFilter };
@@ -64,7 +64,7 @@ const layers = new Map<string, Layer[]>();
 const listeners = new Set<() => void>();
 const inflight = new Map<string, Promise<void>>();
 const versions = new Map<string, number>();
-const viewVersions = new Map<string, number>();
+const fetchVersions = new Map<string, number>();
 const pendingSettles = new Map<string, Layer[]>();
 const confirmedIds = new Map<string, string>();
 
@@ -99,9 +99,10 @@ function notifyLibrary() {
 function publishView(languageId: string, key: string) {
   const base = library.get(key);
   const active = layers.get(languageId) ?? [];
+  const filter = viewFilters.get(key)?.filter ?? ALL_LIBRARY_ENTRIES;
   if (!base) views.delete(key);
   else if (!active.length) views.set(key, base);
-  else views.set(key, { ...base, ...active.reduce<LibraryData>((current, layer) => layer.change(current), base) });
+  else views.set(key, { ...base, ...active.reduce<LibraryData>((current, layer) => layer.change(current, filter), base) });
 }
 
 function publish(languageId: string) {
@@ -206,7 +207,7 @@ export function clearLibraryStore() {
   layers.clear();
   inflight.clear();
   versions.clear();
-  viewVersions.clear();
+  fetchVersions.clear();
   pendingSettles.clear();
   confirmedIds.clear();
   notifyLibrary();
@@ -220,32 +221,32 @@ function records(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-function text(value: unknown) {
+function asText(value: unknown) {
   return typeof value === 'string' ? value : '';
 }
 
-function count(value: unknown) {
+function asCount(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 function parseTranslations(value: unknown): ExampleTranslation[] {
-  return records(value).map((item) => ({ id: text(item.id), text: text(item.text), answer_language_tag: text(item.answer_language_tag) }));
+  return records(value).map((item) => ({ id: asText(item.id), text: asText(item.text), answer_language_tag: asText(item.answer_language_tag) }));
 }
 
 function parseEntry(value: Record<string, unknown>): { entry: LibraryEntry; memberships: Membership[] } {
-  const learningVocabularyEntryId = text(value.learning_vocabulary_entry_id);
+  const learningVocabularyEntryId = asText(value.learning_vocabulary_entry_id);
   return {
     entry: {
-      id: text(value.id),
+      id: asText(value.id),
       learningVocabularyEntryId,
-      expression: text(value.expression),
+      expression: asText(value.expression),
       progressState: progressStateFromContract(value.progress_state),
       audioClipPath: typeof value.audio_clip_path === 'string' ? value.audio_clip_path : null,
       audioClipDurationMs: typeof value.audio_clip_duration_ms === 'number' ? value.audio_clip_duration_ms : null,
       senses: records(value.senses).map((sense) => ({
-        id: text(sense.id),
+        id: asText(sense.id),
         translations: parseTranslations(sense.translations),
-        examples: records(sense.examples).map((example) => ({ id: text(example.id), text: text(example.text), translations: parseTranslations(example.translations) })),
+        examples: records(sense.examples).map((example) => ({ id: asText(example.id), text: asText(example.text), translations: parseTranslations(example.translations) })),
       })),
     },
     memberships: (Array.isArray(value.collection_ids) ? value.collection_ids : [])
@@ -272,9 +273,9 @@ async function fetchPage(languageId: string, filter: LibraryFilter, cursor: stri
   return {
     entries: parsed.map((item) => item.entry),
     memberships: parsed.flatMap((item) => item.memberships),
-    totalCount: count(page.total_count),
-    matchingCount: count(page.matching_count),
-    unfiledCount: count(page.unfiled_count),
+    totalCount: asCount(page.total_count),
+    matchingCount: asCount(page.matching_count),
+    unfiledCount: asCount(page.unfiled_count),
     nextCursor: typeof page.next_cursor === 'string' ? page.next_cursor : null,
   };
 }
@@ -286,8 +287,8 @@ function parseReadiness(value: unknown): { minimumEntries: number; byCollectionI
   for (const row of records(record.collections)) {
     if (typeof row.collection_id !== 'string') continue;
     byCollectionId.set(row.collection_id, {
-      entryCount: count(row.entry_count),
-      eligibleSenseCount: count(row.eligible_sense_count),
+      entryCount: asCount(row.entry_count),
+      eligibleSenseCount: asCount(row.eligible_sense_count),
       canPractise: row.can_practise === true,
     });
   }
@@ -328,7 +329,7 @@ function placeholderSnapshot(languageId: string): LibrarySnapshot {
 async function fetchLibrary(languageId: string, filter: LibraryFilter, version: number, limit: number) {
   const key = viewKey(languageId, filter);
   const [page, collections] = await Promise.all([fetchPage(languageId, filter, null, limit), fetchCollections(languageId)]);
-  if (viewVersions.get(key) !== version) return;
+  if (fetchVersions.get(key) !== version) return;
   const current = storedSnapshot(languageId, filter) ?? EMPTY_LIBRARY_SNAPSHOT;
   const failure = 'error' in page ? page.error : 'error' in collections ? collections.error : '';
   if (failure || 'error' in page || 'error' in collections) {
@@ -353,11 +354,12 @@ export async function loadLibrary(languageId: string, filter: LibraryFilter = AL
   if (!force && existingLoad) return existingLoad;
   const version = (versions.get(languageId) ?? 0) + 1;
   versions.set(languageId, version);
-  viewVersions.set(key, version);
+  fetchVersions.set(key, version);
   const base = current ?? placeholder ?? EMPTY_LIBRARY_SNAPSHOT;
   const showsData = base.loadedAt !== null || (base === placeholder && placeholder !== EMPTY_LIBRARY_SNAPSHOT);
   setSnapshot(languageId, filter, { ...base, loading: !showsData, refreshing: showsData, loadingMore: false, error: '' });
-  const limit = Math.min(Math.max(current?.loadedAt != null ? current.entries.length : 0, LIBRARY_PAGE_SIZE), 500);
+  const pendingPage = current?.loadingMore ? LIBRARY_PAGE_SIZE : 0;
+  const limit = Math.min(Math.max(current?.loadedAt != null ? current.entries.length + pendingPage : 0, LIBRARY_PAGE_SIZE), 500);
   const promise = fetchLibrary(languageId, filter, version, limit);
   inflight.set(key, promise);
   try {
@@ -379,11 +381,11 @@ export async function loadMoreLibrary(languageId: string): Promise<void> {
   const key = viewKey(languageId, filter);
   const current = library.get(key);
   if (!current?.nextCursor || current.loadingMore || current.loading || current.refreshing) return;
-  const version = viewVersions.get(key);
+  const version = fetchVersions.get(key);
   setSnapshot(languageId, filter, { ...current, loadingMore: true, error: '' });
   const page = await fetchPage(languageId, filter, current.nextCursor, LIBRARY_PAGE_SIZE);
   const latest = library.get(key);
-  if (!latest || viewVersions.get(key) !== version) return;
+  if (!latest || fetchVersions.get(key) !== version) return;
   if ('error' in page) {
     setSnapshot(languageId, filter, { ...latest, loadingMore: false, error: page.error });
     return;
