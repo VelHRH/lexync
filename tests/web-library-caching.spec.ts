@@ -105,7 +105,7 @@ function trackRequests(page: Page, pattern: RegExp) {
 }
 
 function trackLibraryRequests(page: Page) {
-  return trackRequests(page, /\/rest\/v1\/(vocabulary_entries|senses|translations|examples|sense_examples|collections|collection_memberships)(?:[?/]|$)/);
+  return trackRequests(page, /\/rest\/v1\/(rpc\/library_page|collections)(?:[?/]|$)/);
 }
 
 async function clickNavLink(page: Page, name: string | RegExp) {
@@ -166,7 +166,7 @@ test.describe('web Library data lifetime', () => {
     const { client, pairIds } = await register(account);
     await createEntry(client, pairIds[0], 'casa', 'house');
     await signIn(page, account);
-    await page.route('**/rest/v1/vocabulary_entries*', async (route) => {
+    await page.route('**/rest/v1/rpc/library_page*', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       await route.continue();
     });
@@ -331,11 +331,11 @@ test.describe('web Library data lifetime', () => {
     await page.goto('/library');
     await expect(page.locator('summary').filter({ hasText: 'casa' })).toBeVisible();
 
-    await page.route('**/rest/v1/vocabulary_entries*', async (route) => {
+    await page.route('**/rest/v1/rpc/library_page*', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       await route.continue();
     });
-    const entryRequests = trackRequests(page, /\/rest\/v1\/vocabulary_entries(?:[?/]|$)/);
+    const entryRequests = trackRequests(page, /\/rest\/v1\/rpc\/library_page(?:[?/]|$)/);
     entryRequests.reset();
 
     await regainFocus(page);
@@ -390,7 +390,7 @@ test.describe('web Library data lifetime', () => {
     await page.goto('/library');
     await expect(page.locator('summary').filter({ hasText: 'casa' })).toBeVisible();
 
-    await page.route('**/rest/v1/vocabulary_entries*', (route) => route.abort());
+    await page.route('**/rest/v1/rpc/library_page*', (route) => route.abort());
     await regainFocus(page);
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.locator('summary').filter({ hasText: 'casa' })).toBeVisible();
@@ -416,7 +416,7 @@ test.describe('web Library data lifetime', () => {
     await expect(page.locator('summary').filter({ hasText: 'casa' })).toHaveCount(0);
   });
 
-  test('reads the Vocabulary Progress State of every row in one request and filters by it without another', async ({ page }) => {
+  test('reads the Vocabulary Progress State of every row with the Library page and filters by it on the server', async ({ page }) => {
     const account = credentials('web-library-progress-budget');
     const { client, pairIds } = await register(account);
     const expressions = Array.from({ length: 12 }, (_, index) => `palabra${index}`);
@@ -424,31 +424,31 @@ test.describe('web Library data lifetime', () => {
     await signIn(page, account);
 
     const progressRequests = trackRequests(page, /\/rest\/v1\/rpc\/vocabulary_progress_states(?:[?/]|$)/);
-    const libraryRequests = trackLibraryRequests(page);
+    const pageRequests = trackRequests(page, /\/rest\/v1\/rpc\/library_page(?:[?/]|$)/);
     await page.goto('/library');
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(expressions.length);
 
-    progressRequests.reset();
-    const progressResponse = page.waitForResponse(/\/rest\/v1\/rpc\/vocabulary_progress_states(?:[?/]|$)/);
+    pageRequests.reset();
+    const pageResponse = page.waitForResponse(/\/rest\/v1\/rpc\/library_page(?:[?/]|$)/);
     await regainFocus(page);
-    await progressResponse;
+    await pageResponse;
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(expressions.length);
-    expect(progressRequests.count(), 'one request reads every row state, however many rows there are').toBe(1);
+    expect(pageRequests.count(), 'one request reads every row state with its page').toBe(1);
+    expect(progressRequests.count(), 'the row states ride the Library page rather than a read path of their own').toBe(0);
 
-    progressRequests.reset();
-    libraryRequests.reset();
+    pageRequests.reset();
     await clickNavLink(page, 'Lessons');
     await expect(page).toHaveURL('/lessons');
     await clickNavLink(page, 'Library');
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(expressions.length);
-    expect(progressRequests.count(), 'the row states ride the Library snapshot rather than a read path of their own').toBe(0);
+    expect(pageRequests.count(), 'a fresh Library page is reused when returning to the Library').toBe(0);
 
     await chooseProgressState(page, 'new');
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(expressions.length);
     await chooseProgressState(page, 'learned');
     await expect(page.getByRole('heading', { name: 'Nothing here right now.' })).toBeVisible();
+    expect(pageRequests.count(), 'the progress filter asks the server for matching rows').toBeGreaterThan(0);
     expect(progressRequests.count()).toBe(0);
-    expect(libraryRequests.count()).toBe(0);
 
     if (test.info().project.name === 'web-library-caching-mobile') await assertNoHorizontalOverflow(page);
   });

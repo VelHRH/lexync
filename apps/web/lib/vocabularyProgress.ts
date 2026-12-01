@@ -69,13 +69,10 @@ const PROGRESS_STATE_BY_CONTRACT: Record<string, VocabularyProgressState> = {
   new: 'new',
 };
 
-export function parseVocabularyProgressStates(value: unknown): Map<string, VocabularyProgressState> {
-  const rows = isRecord(value) && Array.isArray(value.entries) ? value.entries : [];
-  const states = new Map<string, VocabularyProgressState>();
-  for (const row of rows) {
-    if (!isRecord(row) || typeof row.learning_vocabulary_entry_id !== 'string' || typeof row.state !== 'string') continue;
-    const state = PROGRESS_STATE_BY_CONTRACT[row.state];
-    if (state) states.set(row.learning_vocabulary_entry_id, state);
-  }
-  return states;
+export function progressStateFromContract(value: unknown): VocabularyProgressState | null {
+  return typeof value === 'string' && Object.hasOwn(PROGRESS_STATE_BY_CONTRACT, value) ? PROGRESS_STATE_BY_CONTRACT[value] : null;
+}
+
+export function progressStateContract(state: VocabularyProgressState): string {
+  return state === 'in-practice' ? 'in_practice' : state;
 }

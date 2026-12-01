@@ -1,8 +1,7 @@
 'use client';
 
 import type { Translation } from '../components/VocabularyCaptureDialog';
-import { normalizeSearchText } from './searchText';
-import { parseVocabularyProgressStates, type VocabularyProgressState } from './vocabularyProgress';
+import { progressStateContract, progressStateFromContract, type VocabularyProgressState } from './vocabularyProgress';
 import { supabase } from './supabase';
 
 export type ExampleTranslation = { id: string; text: string; answer_language_tag: string };
@@ -12,44 +11,60 @@ export type LibraryEntry = { id: string; learningVocabularyEntryId: string; expr
 export type Collection = { id: string; name: string; entryCount: number; eligibleSenseCount: number; canPractise: boolean };
 export type Membership = { collection_id: string; learning_vocabulary_entry_id: string };
 
+export type LibraryFilter = { query: string; collectionId: string | null; unfiled: boolean; progress: VocabularyProgressState | null };
+
+export const ALL_LIBRARY_ENTRIES: LibraryFilter = Object.freeze({ query: '', collectionId: null, unfiled: false, progress: null });
+
 export type LibrarySnapshot = {
   entries: LibraryEntry[];
   collections: Collection[];
   memberships: Membership[];
   minimumEntries: number;
+  totalCount: number;
+  matchingCount: number;
+  unfiledCount: number;
+  nextCursor: string | null;
   loadedAt: number | null;
   loading: boolean;
   refreshing: boolean;
+  loadingMore: boolean;
   error: string;
 };
 
 export const LIBRARY_STALE_AFTER_MS = 60_000;
+export const LIBRARY_PAGE_SIZE = 50;
 
 export const EMPTY_LIBRARY_SNAPSHOT: LibrarySnapshot = Object.freeze({
   entries: [],
   collections: [],
   memberships: [],
   minimumEntries: 8,
+  totalCount: 0,
+  matchingCount: 0,
+  unfiledCount: 0,
+  nextCursor: null,
   loadedAt: null,
   loading: false,
   refreshing: false,
+  loadingMore: false,
   error: '',
 });
 
-type InternalSnapshot = LibrarySnapshot & { pairIdsKey: string };
-
-export type LibraryData = Pick<LibrarySnapshot, 'entries' | 'collections' | 'memberships'>;
+export type LibraryData = Pick<LibrarySnapshot, 'entries' | 'collections' | 'memberships' | 'totalCount' | 'matchingCount' | 'unfiledCount'>;
 export type LibraryChange = (data: LibraryData) => LibraryData;
 
 type Layer = { change: LibraryChange; settledAt: number | null };
+type View = { languageId: string; filter: LibraryFilter };
 
-const library = new Map<string, InternalSnapshot>();
+const library = new Map<string, LibrarySnapshot>();
 const views = new Map<string, LibrarySnapshot>();
+const viewFilters = new Map<string, View>();
+const activeFilters = new Map<string, LibraryFilter>();
 const layers = new Map<string, Layer[]>();
 const listeners = new Set<() => void>();
-const inflight = new Map<string, { key: string; promise: Promise<void> }>();
+const inflight = new Map<string, Promise<void>>();
 const versions = new Map<string, number>();
-const requestedPairIds = new Map<string, string[]>();
+const viewVersions = new Map<string, number>();
 const pendingSettles = new Map<string, Layer[]>();
 const confirmedIds = new Map<string, string>();
 
@@ -61,27 +76,45 @@ export function confirmedId(id: string) {
   return confirmedIds.get(id) ?? id;
 }
 
+function filterKey(filter: LibraryFilter) {
+  return JSON.stringify([filter.query, filter.collectionId, filter.unfiled, filter.progress]);
+}
+
+function viewKey(languageId: string, filter: LibraryFilter) {
+  return `${languageId}\u0000${filterKey(filter)}`;
+}
+
+function activeViewKey(languageId: string) {
+  return viewKey(languageId, activeFilters.get(languageId) ?? ALL_LIBRARY_ENTRIES);
+}
+
+function languageViewKeys(languageId: string) {
+  return [...viewFilters].filter(([, view]) => view.languageId === languageId).map(([key]) => key);
+}
+
 function notifyLibrary() {
   for (const listener of listeners) listener();
 }
 
-function publish(languageId: string) {
-  const base = library.get(languageId);
+function publishView(languageId: string, key: string) {
+  const base = library.get(key);
   const active = layers.get(languageId) ?? [];
-  if (!active.length) {
-    if (base) views.set(languageId, base);
-    else views.delete(languageId);
-  } else {
-    const start = base ?? EMPTY_LIBRARY_SNAPSHOT;
-    const data = active.reduce<LibraryData>((current, layer) => layer.change(current), { entries: start.entries, collections: start.collections, memberships: start.memberships });
-    views.set(languageId, { ...start, ...data });
-  }
+  if (!base) views.delete(key);
+  else if (!active.length) views.set(key, base);
+  else views.set(key, { ...base, ...active.reduce<LibraryData>((current, layer) => layer.change(current), base) });
+}
+
+function publish(languageId: string) {
+  for (const key of languageViewKeys(languageId)) publishView(languageId, key);
   notifyLibrary();
 }
 
-function setSnapshot(languageId: string, snapshot: InternalSnapshot) {
-  library.set(languageId, snapshot);
-  publish(languageId);
+function setSnapshot(languageId: string, filter: LibraryFilter, snapshot: LibrarySnapshot) {
+  const key = viewKey(languageId, filter);
+  viewFilters.set(key, { languageId, filter });
+  library.set(key, snapshot);
+  publishView(languageId, key);
+  notifyLibrary();
 }
 
 function removeLayer(languageId: string, layer: Layer) {
@@ -107,10 +140,18 @@ function scheduleSettle(languageId: string, layer: Layer) {
   });
 }
 
+function markOtherViewsStale(languageId: string) {
+  const activeKey = activeViewKey(languageId);
+  for (const key of languageViewKeys(languageId)) {
+    const snapshot = library.get(key);
+    if (key !== activeKey && snapshot?.loadedAt) library.set(key, { ...snapshot, loadedAt: 0 });
+  }
+}
+
 export function refreshLibrary(languageId: string): Promise<void> {
-  if (!library.has(languageId)) return Promise.resolve();
-  const pairIds = requestedPairIds.get(languageId) ?? library.get(languageId)?.pairIdsKey.split(',').filter(Boolean) ?? [];
-  return loadLibrary(languageId, pairIds, { force: true });
+  if (!library.has(activeViewKey(languageId))) return Promise.resolve();
+  markOtherViewsStale(languageId);
+  return loadLibrary(languageId, activeFilters.get(languageId) ?? ALL_LIBRARY_ENTRIES, { force: true });
 }
 
 export type LibraryChangeHandle = { replace: (change: LibraryChange) => void; rollback: () => void; settle: () => void };
@@ -129,7 +170,7 @@ export function changeLibrary(languageId: string, change: LibraryChange): Librar
       removeLayer(languageId, layer);
     },
     settle() {
-      if (!(layers.get(languageId) ?? []).includes(layer) || !library.has(languageId)) {
+      if (!(layers.get(languageId) ?? []).includes(layer) || !library.has(activeViewKey(languageId))) {
         removeLayer(languageId, layer);
         return;
       }
@@ -154,121 +195,114 @@ export function subscribeLibrary(listener: () => void) {
 }
 
 export function librarySnapshot(languageId: string): LibrarySnapshot {
-  return views.get(languageId) ?? EMPTY_LIBRARY_SNAPSHOT;
+  return views.get(activeViewKey(languageId)) ?? EMPTY_LIBRARY_SNAPSHOT;
 }
 
 export function clearLibraryStore() {
   library.clear();
   views.clear();
+  viewFilters.clear();
+  activeFilters.clear();
   layers.clear();
   inflight.clear();
   versions.clear();
-  requestedPairIds.clear();
+  viewVersions.clear();
   pendingSettles.clear();
   confirmedIds.clear();
   notifyLibrary();
-}
-
-function pairIdsKey(pairIds: string[]) {
-  return [...pairIds].sort().join(',');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function records(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+function text(value: unknown) {
+  return typeof value === 'string' ? value : '';
+}
+
+function count(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function parseTranslations(value: unknown): ExampleTranslation[] {
+  return records(value).map((item) => ({ id: text(item.id), text: text(item.text), answer_language_tag: text(item.answer_language_tag) }));
+}
+
+function parseEntry(value: Record<string, unknown>): { entry: LibraryEntry; memberships: Membership[] } {
+  const learningVocabularyEntryId = text(value.learning_vocabulary_entry_id);
+  return {
+    entry: {
+      id: text(value.id),
+      learningVocabularyEntryId,
+      expression: text(value.expression),
+      progressState: progressStateFromContract(value.progress_state),
+      audioClipPath: typeof value.audio_clip_path === 'string' ? value.audio_clip_path : null,
+      audioClipDurationMs: typeof value.audio_clip_duration_ms === 'number' ? value.audio_clip_duration_ms : null,
+      senses: records(value.senses).map((sense) => ({
+        id: text(sense.id),
+        translations: parseTranslations(sense.translations),
+        examples: records(sense.examples).map((example) => ({ id: text(example.id), text: text(example.text), translations: parseTranslations(example.translations) })),
+      })),
+    },
+    memberships: (Array.isArray(value.collection_ids) ? value.collection_ids : [])
+      .filter((id): id is string => typeof id === 'string')
+      .map((id) => ({ collection_id: id, learning_vocabulary_entry_id: learningVocabularyEntryId })),
+  };
+}
+
+type Page = Pick<LibrarySnapshot, 'entries' | 'memberships' | 'totalCount' | 'matchingCount' | 'unfiledCount' | 'nextCursor'>;
+
+async function fetchPage(languageId: string, filter: LibraryFilter, cursor: string | null, limit: number): Promise<Page | { error: string }> {
+  const { data, error } = await supabase.rpc('library_page', {
+    p_learning_language_id: languageId,
+    p_query: filter.query || null,
+    p_collection_id: filter.collectionId,
+    p_unfiled: filter.unfiled,
+    p_progress_state: filter.progress ? progressStateContract(filter.progress) : null,
+    p_cursor: cursor,
+    p_limit: limit,
+  });
+  if (error) return { error: error.message };
+  const page = isRecord(data) ? data : {};
+  const parsed = records(page.entries).map(parseEntry);
+  return {
+    entries: parsed.map((item) => item.entry),
+    memberships: parsed.flatMap((item) => item.memberships),
+    totalCount: count(page.total_count),
+    matchingCount: count(page.matching_count),
+    unfiledCount: count(page.unfiled_count),
+    nextCursor: typeof page.next_cursor === 'string' ? page.next_cursor : null,
+  };
+}
+
 function parseReadiness(value: unknown): { minimumEntries: number; byCollectionId: Map<string, { entryCount: number; eligibleSenseCount: number; canPractise: boolean }> } {
   const record = isRecord(value) ? value : {};
   const minimumEntries = typeof record.minimum_entries === 'number' ? record.minimum_entries : 8;
-  const rows = Array.isArray(record.collections) ? record.collections : [];
   const byCollectionId = new Map<string, { entryCount: number; eligibleSenseCount: number; canPractise: boolean }>();
-  for (const row of rows) {
-    if (!isRecord(row) || typeof row.collection_id !== 'string') continue;
+  for (const row of records(record.collections)) {
+    if (typeof row.collection_id !== 'string') continue;
     byCollectionId.set(row.collection_id, {
-      entryCount: typeof row.entry_count === 'number' ? row.entry_count : 0,
-      eligibleSenseCount: typeof row.eligible_sense_count === 'number' ? row.eligible_sense_count : 0,
+      entryCount: count(row.entry_count),
+      eligibleSenseCount: count(row.eligible_sense_count),
       canPractise: row.can_practise === true,
     });
   }
   return { minimumEntries, byCollectionId };
 }
 
-async function fetchEntries(pairIds: string[]): Promise<{ entries: LibraryEntry[] } | { error: string }> {
-  if (!pairIds.length) return { entries: [] };
-  const { data, error } = await supabase.from('vocabulary_entries').select('id,learning_vocabulary_entry_id,expression,study_pair_id').in('study_pair_id', pairIds).order('created_at').order('id');
-  if (error) return { error: error.message };
-  const entryIds = (data ?? []).map((entry) => entry.id);
-  const learningEntryIds = [...new Set((data ?? []).map((entry) => entry.learning_vocabulary_entry_id))];
-  const [{ data: senses, error: sensesError }, { data: learningEntries, error: learningEntriesError }] = await Promise.all([
-    entryIds.length
-      ? supabase.from('senses').select('id,vocabulary_entry_id').in('vocabulary_entry_id', entryIds).order('created_at')
-      : Promise.resolve({ data: [], error: null }),
-    learningEntryIds.length
-      ? supabase.from('learning_vocabulary_entries').select('id,audio_clip_path,audio_clip_duration_ms').in('id', learningEntryIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  if (sensesError) return { error: sensesError.message };
-  if (learningEntriesError) return { error: learningEntriesError.message };
-  const senseIds = (senses ?? []).map((sense) => sense.id);
-  const [{ data: translations, error: translationsError }, { data: exampleLinks, error: examplesError }] = senseIds.length
-    ? await Promise.all([
-      supabase.from('translations').select('id,sense_id,text,answer_language_tag').in('sense_id', senseIds).order('created_at'),
-      supabase.from('sense_examples').select('sense_id,example:examples!inner(id,text,created_at)').in('sense_id', senseIds),
-    ])
-    : [{ data: [], error: null }, { data: [], error: null }];
-  if (translationsError || examplesError) return { error: translationsError?.message ?? examplesError?.message ?? 'Vocabulary details could not be loaded.' };
-  const examples = (exampleLinks ?? [])
-    .map((link) => ({ sense_id: link.sense_id as string, ...(link.example as unknown as { id: string; text: string; created_at: string }) }))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-  const exampleIds = [...new Set(examples.map((example) => example.id))];
-  const { data: exampleTranslations, error: exampleTranslationsError } = exampleIds.length
-    ? await supabase.from('example_translations').select('id,example_id,text,answer_language_tag').in('example_id', exampleIds).order('created_at')
-    : { data: [], error: null };
-  if (exampleTranslationsError) return { error: exampleTranslationsError.message };
-  const audioClips = new Map((learningEntries ?? []).map((item) => [item.id as string, item]));
-  const merged = new Map<string, LibraryEntry>();
-  for (const entry of data ?? []) {
-    const key = normalizeSearchText(entry.expression);
-    const nextSenses = (senses ?? []).filter((sense) => sense.vocabulary_entry_id === entry.id).map((sense) => ({
-      id: sense.id,
-      translations: (translations ?? []).filter((item) => item.sense_id === sense.id),
-      examples: examples.filter((item) => item.sense_id === sense.id).map(({ id, text }) => ({
-        id,
-        text,
-        translations: (exampleTranslations ?? []).filter((item) => item.example_id === id),
-      })),
-    }));
-    const existing = merged.get(key);
-    if (existing) {
-      existing.senses = [...existing.senses, ...nextSenses];
-    } else {
-      const clip = audioClips.get(entry.learning_vocabulary_entry_id);
-      merged.set(key, {
-        id: entry.id,
-        learningVocabularyEntryId: entry.learning_vocabulary_entry_id,
-        expression: entry.expression.trim(),
-        progressState: null,
-        senses: nextSenses,
-        audioClipPath: typeof clip?.audio_clip_path === 'string' ? clip.audio_clip_path : null,
-        audioClipDurationMs: typeof clip?.audio_clip_duration_ms === 'number' ? clip.audio_clip_duration_ms : null,
-      });
-    }
-  }
-  return { entries: [...merged.values()].reverse() };
-}
-
-async function fetchCollections(languageId: string): Promise<{ collections: Collection[]; memberships: Membership[]; minimumEntries: number } | { error: string }> {
-  const [{ data: collectionData, error: collectionError }, { data: membershipData, error: membershipError }, { data: readinessData, error: readinessError }] = await Promise.all([
+async function fetchCollections(languageId: string): Promise<{ collections: Collection[]; minimumEntries: number } | { error: string }> {
+  const [{ data: collectionData, error: collectionError }, { data: readinessData, error: readinessError }] = await Promise.all([
     supabase.from('collections').select('id,name').eq('learning_language_id', languageId).order('created_at'),
-    supabase.from('collection_memberships').select('collection_id,learning_vocabulary_entry_id').eq('learning_language_id', languageId),
     supabase.rpc('collection_practice_readiness', { p_learning_language_id: languageId }),
   ]);
   if (collectionError) return { error: collectionError.message };
-  if (membershipError) return { error: membershipError.message };
   if (readinessError) return { error: readinessError.message };
-  const collectionRows = (collectionData ?? []) as { id: string; name: string }[];
   const { minimumEntries, byCollectionId } = parseReadiness(readinessData);
-  const nextCollections: Collection[] = collectionRows.map((collection) => {
+  const collections = ((collectionData ?? []) as { id: string; name: string }[]).map((collection) => {
     const readiness = byCollectionId.get(collection.id);
     return {
       id: collection.id,
@@ -278,72 +312,93 @@ async function fetchCollections(languageId: string): Promise<{ collections: Coll
       canPractise: readiness?.canPractise ?? false,
     };
   });
-  return { collections: nextCollections, memberships: (membershipData ?? []) as Membership[], minimumEntries };
+  return { collections, minimumEntries };
 }
 
-async function fetchProgressStates(languageId: string): Promise<{ states: Map<string, VocabularyProgressState> } | { error: string }> {
-  const { data, error } = await supabase.rpc('vocabulary_progress_states', { p_learning_language_id: languageId });
-  if (error) return { error: error.message };
-  return { states: parseVocabularyProgressStates(data) };
+function storedSnapshot(languageId: string, filter: LibraryFilter) {
+  return library.get(viewKey(languageId, filter));
 }
 
-function commitError(languageId: string, version: number, message: string) {
-  if (versions.get(languageId) !== version) return;
-  const current = library.get(languageId) ?? { ...EMPTY_LIBRARY_SNAPSHOT, pairIdsKey: '' };
-  setSnapshot(languageId, { ...current, loading: false, refreshing: false, error: message });
+function placeholderSnapshot(languageId: string): LibrarySnapshot {
+  const shown = library.get(activeViewKey(languageId));
+  if (!shown || shown.loadedAt === null) return EMPTY_LIBRARY_SNAPSHOT;
+  return { ...shown, loadedAt: null, nextCursor: null, loadingMore: false };
 }
 
-function commitSuccess(languageId: string, version: number, key: string, entries: LibraryEntry[], collections: Collection[], memberships: Membership[], minimumEntries: number) {
-  if (versions.get(languageId) !== version) return;
+async function fetchLibrary(languageId: string, filter: LibraryFilter, version: number, limit: number) {
+  const key = viewKey(languageId, filter);
+  const [page, collections] = await Promise.all([fetchPage(languageId, filter, null, limit), fetchCollections(languageId)]);
+  if (viewVersions.get(key) !== version) return;
+  const current = storedSnapshot(languageId, filter) ?? EMPTY_LIBRARY_SNAPSHOT;
+  const failure = 'error' in page ? page.error : 'error' in collections ? collections.error : '';
+  if (failure || 'error' in page || 'error' in collections) {
+    setSnapshot(languageId, filter, { ...current, loading: false, refreshing: false, error: failure });
+    return;
+  }
   layers.set(languageId, (layers.get(languageId) ?? []).filter((layer) => layer.settledAt === null || layer.settledAt > version));
-  setSnapshot(languageId, { entries, collections, memberships, minimumEntries, loadedAt: Date.now(), loading: false, refreshing: false, error: '', pairIdsKey: key });
+  setSnapshot(languageId, filter, { ...page, ...collections, loadedAt: Date.now(), loading: false, refreshing: false, loadingMore: false, error: '' });
 }
 
-async function fetchLibrary(languageId: string, pairIds: string[], key: string, version: number) {
-  const [entriesResult, collectionsResult, statesResult] = await Promise.all([fetchEntries(pairIds), fetchCollections(languageId), fetchProgressStates(languageId)]);
-  if ('error' in entriesResult) {
-    commitError(languageId, version, entriesResult.error);
-    return;
-  }
-  if ('error' in collectionsResult) {
-    commitError(languageId, version, collectionsResult.error);
-    return;
-  }
-  if ('error' in statesResult) {
-    commitError(languageId, version, statesResult.error);
-    return;
-  }
-  const entries = entriesResult.entries.map((entry) => ({ ...entry, progressState: statesResult.states.get(entry.learningVocabularyEntryId) ?? null }));
-  commitSuccess(languageId, version, key, entries, collectionsResult.collections, collectionsResult.memberships, collectionsResult.minimumEntries);
-}
-
-export async function loadLibrary(languageId: string, pairIds: string[], options: { force?: boolean } = {}): Promise<void> {
+export async function loadLibrary(languageId: string, filter: LibraryFilter = ALL_LIBRARY_ENTRIES, options: { force?: boolean } = {}): Promise<void> {
   const force = options.force ?? false;
-  const key = pairIdsKey(pairIds);
-  requestedPairIds.set(languageId, pairIds);
-  const current = library.get(languageId);
-  const hasCommittedData = Boolean(current) && current!.loadedAt !== null;
-  const matchesCommittedPairIds = !pairIds.length || current?.pairIdsKey === key;
-  const isFresh = hasCommittedData && matchesCommittedPairIds && Date.now() - current!.loadedAt! < LIBRARY_STALE_AFTER_MS;
+  const key = viewKey(languageId, filter);
+  const previousKey = activeViewKey(languageId);
+  const placeholder = key === previousKey ? null : placeholderSnapshot(languageId);
+  activeFilters.set(languageId, filter);
+  const current = library.get(key);
+  if (key !== previousKey) notifyLibrary();
+  const isFresh = current?.loadedAt != null && Date.now() - current.loadedAt < LIBRARY_STALE_AFTER_MS;
   if (!force && isFresh) return;
-  const existingLoad = inflight.get(languageId);
-  if (!force && existingLoad && existingLoad.key === key) return existingLoad.promise;
+  const existingLoad = inflight.get(key);
+  if (!force && existingLoad) return existingLoad;
   const version = (versions.get(languageId) ?? 0) + 1;
   versions.set(languageId, version);
-  const base: InternalSnapshot = current ?? { ...EMPTY_LIBRARY_SNAPSHOT, pairIdsKey: '' };
-  setSnapshot(languageId, { ...base, loading: base.loadedAt === null, refreshing: base.loadedAt !== null, error: '' });
-  const promise = fetchLibrary(languageId, pairIds, key, version);
-  inflight.set(languageId, { key, promise });
+  viewVersions.set(key, version);
+  const base = current ?? placeholder ?? EMPTY_LIBRARY_SNAPSHOT;
+  const showsData = base.loadedAt !== null || (base === placeholder && placeholder !== EMPTY_LIBRARY_SNAPSHOT);
+  setSnapshot(languageId, filter, { ...base, loading: !showsData, refreshing: showsData, loadingMore: false, error: '' });
+  const limit = Math.min(Math.max(current?.loadedAt != null ? current.entries.length : 0, LIBRARY_PAGE_SIZE), 500);
+  const promise = fetchLibrary(languageId, filter, version, limit);
+  inflight.set(key, promise);
   try {
     await promise;
   } finally {
-    const stored = inflight.get(languageId);
-    if (stored && stored.promise === promise) inflight.delete(languageId);
+    if (inflight.get(key) === promise) inflight.delete(key);
   }
 }
 
-export function revalidateLibrary(languageId: string, pairIds: string[]): Promise<void> {
-  const existingLoad = inflight.get(languageId);
-  if (existingLoad && existingLoad.key === pairIdsKey(pairIds)) return existingLoad.promise;
-  return loadLibrary(languageId, pairIds, { force: true });
+export function revalidateLibrary(languageId: string): Promise<void> {
+  const existingLoad = inflight.get(activeViewKey(languageId));
+  if (existingLoad) return existingLoad;
+  markOtherViewsStale(languageId);
+  return loadLibrary(languageId, activeFilters.get(languageId) ?? ALL_LIBRARY_ENTRIES, { force: true });
+}
+
+export async function loadMoreLibrary(languageId: string): Promise<void> {
+  const filter = activeFilters.get(languageId) ?? ALL_LIBRARY_ENTRIES;
+  const key = viewKey(languageId, filter);
+  const current = library.get(key);
+  if (!current?.nextCursor || current.loadingMore || current.loading || current.refreshing) return;
+  const version = viewVersions.get(key);
+  setSnapshot(languageId, filter, { ...current, loadingMore: true, error: '' });
+  const page = await fetchPage(languageId, filter, current.nextCursor, LIBRARY_PAGE_SIZE);
+  const latest = library.get(key);
+  if (!latest || viewVersions.get(key) !== version) return;
+  if ('error' in page) {
+    setSnapshot(languageId, filter, { ...latest, loadingMore: false, error: page.error });
+    return;
+  }
+  const knownIds = new Set(latest.entries.map((entry) => entry.learningVocabularyEntryId));
+  const added = page.entries.filter((entry) => !knownIds.has(entry.learningVocabularyEntryId));
+  const addedIds = new Set(added.map((entry) => entry.learningVocabularyEntryId));
+  setSnapshot(languageId, filter, {
+    ...latest,
+    entries: [...latest.entries, ...added],
+    memberships: [...latest.memberships, ...page.memberships.filter((membership) => addedIds.has(membership.learning_vocabulary_entry_id))],
+    totalCount: page.totalCount,
+    matchingCount: page.matchingCount,
+    unfiledCount: page.unfiledCount,
+    nextCursor: page.nextCursor,
+    loadingMore: false,
+  });
 }

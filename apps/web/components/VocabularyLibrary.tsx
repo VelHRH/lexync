@@ -1,18 +1,17 @@
 'use client';
 
-import type { StudyPair } from '@lexync/domain';
 import type { FormEvent } from 'react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
-import { EMPTY_LIBRARY_SNAPSHOT, changeLibrary, confirmOptimisticId, confirmedId, loadLibrary, librarySnapshot, mutateLibrary, revalidateLibrary, subscribeLibrary, type Collection, type LibraryChange, type LibraryEntry } from '../lib/libraryStore';
-import { addCollection, addMembership, combineChanges, optimisticId, removeEntry, removeMembership, replaceEntry } from '../lib/libraryChanges';
+import { EMPTY_LIBRARY_SNAPSHOT, changeLibrary, confirmOptimisticId, confirmedId, loadLibrary, loadMoreLibrary, librarySnapshot, mutateLibrary, revalidateLibrary, subscribeLibrary, type Collection, type LibraryChange, type LibraryEntry, type LibraryFilter } from '../lib/libraryStore';
+import { addCollection, addMembership, combineChanges, isOptimisticId, optimisticId, removeEntry, removeMembership, replaceEntry } from '../lib/libraryChanges';
 import { normalizeSearchText } from '../lib/searchText';
 import { AllCollectionsDialog } from './AllCollectionsDialog';
 import { CollectionDialogs, type CollectionDialogRequest } from './CollectionDialogs';
-import { SearchablePicker } from './SearchablePicker';
+import { SearchablePicker, type SearchablePickerOption } from './SearchablePicker';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 import { VocabularyEntryDeleteDialog } from './VocabularyEntryDeleteDialog';
 import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
@@ -24,6 +23,18 @@ import { VocabularyEntryCard } from './VocabularyEntryCard';
 import { VocabularyEntryEditor, draftEntry, toDraft, type EntryDraft } from './VocabularyEntryEditor';
 
 type LearningLanguage = { id: string; languageTag: string };
+
+const SEARCH_DELAY_MS = 250;
+
+function parseCandidates(value: unknown): SearchablePickerOption[] {
+  return (Array.isArray(value) ? value : []).flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const candidate = item as { learning_vocabulary_entry_id?: unknown; expression?: unknown; translations?: unknown };
+    if (typeof candidate.learning_vocabulary_entry_id !== 'string' || typeof candidate.expression !== 'string') return [];
+    const keywords = Array.isArray(candidate.translations) ? candidate.translations.filter((text): text is string => typeof text === 'string') : [];
+    return [{ id: candidate.learning_vocabulary_entry_id, label: candidate.expression, keywords }];
+  });
+}
 
 async function removeEntryRemotely(entry: LibraryEntry): Promise<{ error: { message: string } | null }> {
   if (entry.audioClipPath) {
@@ -37,15 +48,17 @@ async function removeEntryRemotely(entry: LibraryEntry): Promise<{ error: { mess
   return supabase.rpc('delete_vocabulary_entry', { p_vocabulary_entry_id: entry.id });
 }
 
-export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language, pairs }: { lessonInProgress: boolean; onEntriesChanged: () => Promise<void>; language: LearningLanguage; pairs: Array<StudyPair & { learningLanguageId: string }> }) {
+export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language }: { lessonInProgress: boolean; onEntriesChanged: () => Promise<void>; language: LearningLanguage }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const snapshot = useSyncExternalStore(subscribeLibrary, () => librarySnapshot(language.id), () => EMPTY_LIBRARY_SNAPSHOT);
-  const { entries, collections, memberships, minimumEntries } = snapshot;
+  const { entries, collections, memberships, minimumEntries, totalCount, matchingCount, unfiledCount } = snapshot;
   const [showForm, setShowForm] = useState(false);
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState<EntryDraft | null>(null);
   const [query, setQuery] = useState('');
+  const [searchedQuery, setSearchedQuery] = useState('');
+  const [candidates, setCandidates] = useState<{ collectionId: string; options: SearchablePickerOption[] }>({ collectionId: '', options: [] });
   const [progress, setProgress] = useState<ProgressFilter>('all');
   const [collectionRequest, setCollectionRequest] = useState<CollectionDialogRequest | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<LibraryEntry | null>(null);
@@ -56,20 +69,45 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const toast = useToast();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
   const allCollectionsSearchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const pairIdsKey = useMemo(
-    () => pairs.filter((pair) => pair.learningLanguageId === language.id).map((pair) => pair.id).sort().join(','),
-    [pairs, language.id],
-  );
-  const pairIds = useMemo(() => (pairIdsKey ? pairIdsKey.split(',') : []), [pairIdsKey]);
+  const normalizedQuery = normalizeSearchText(query);
+  const requestedScope = searchParams.get('collection') ?? '';
+  const scopeParam = confirmedId(requestedScope);
+  const scopeIsKnown = scopeParam === ALL_VOCABULARY_SCOPE || scopeParam === NO_COLLECTION_SCOPE || collections.some((collection) => collection.id === scopeParam);
+  const staleScope = !scopeIsKnown && snapshot.loadedAt !== null && !snapshot.loading && !snapshot.error;
+  const selectedCollectionId = scopeIsKnown ? scopeParam : ALL_VOCABULARY_SCOPE;
+  const filteredCollectionId = selectedCollectionId === ALL_VOCABULARY_SCOPE || selectedCollectionId === NO_COLLECTION_SCOPE || isOptimisticId(selectedCollectionId) ? null : selectedCollectionId;
+  const filter = useMemo<LibraryFilter>(() => ({
+    query: searchedQuery,
+    collectionId: filteredCollectionId,
+    unfiled: selectedCollectionId === NO_COLLECTION_SCOPE,
+    progress: progress === 'all' ? null : progress,
+  }), [filteredCollectionId, progress, searchedQuery, selectedCollectionId]);
 
   useEffect(() => {
-    void loadLibrary(language.id, pairIds);
-  }, [language.id, pairIds]);
+    const timer = window.setTimeout(() => setSearchedQuery(normalizedQuery), normalizedQuery ? SEARCH_DELAY_MS : 0);
+    return () => window.clearTimeout(timer);
+  }, [normalizedQuery]);
+
+  useEffect(() => {
+    void loadLibrary(language.id, filter);
+  }, [language.id, filter]);
+
+  useEffect(() => {
+    if (!filteredCollectionId) return;
+    let current = true;
+    void supabase.rpc('collection_entry_candidates', { p_collection_id: filteredCollectionId }).then(({ data, error }) => {
+      if (current && !error) setCandidates({ collectionId: filteredCollectionId, options: parseCandidates(data) });
+    });
+    return () => {
+      current = false;
+    };
+  }, [filteredCollectionId, snapshot.loadedAt]);
 
   useEffect(() => {
     const revalidate = () => {
-      if (document.visibilityState === 'visible' && online) void revalidateLibrary(language.id, pairIds);
+      if (document.visibilityState === 'visible' && online) void revalidateLibrary(language.id);
     };
     window.addEventListener('focus', revalidate);
     document.addEventListener('visibilitychange', revalidate);
@@ -77,7 +115,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       window.removeEventListener('focus', revalidate);
       document.removeEventListener('visibilitychange', revalidate);
     };
-  }, [language.id, online, pairIds]);
+  }, [language.id, online]);
 
   useEffect(() => {
     queueMicrotask(() => setShowAllCollections(false));
@@ -217,14 +255,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     return collections.filter((collection) => !isMember(entry, collection));
   }
 
-  const normalizedQuery = normalizeSearchText(query);
-  const requestedScope = searchParams.get('collection') ?? '';
-  const scopeParam = confirmedId(requestedScope);
-  const scopeIsKnown = scopeParam === ALL_VOCABULARY_SCOPE || scopeParam === NO_COLLECTION_SCOPE || collections.some((collection) => collection.id === scopeParam);
-  const staleScope = !scopeIsKnown && snapshot.loadedAt !== null && !snapshot.loading && !snapshot.error;
-  const selectedCollectionId = scopeIsKnown ? scopeParam : ALL_VOCABULARY_SCOPE;
   const collectedEntryIds = useMemo(() => new Set(memberships.map((membership) => membership.learning_vocabulary_entry_id)), [memberships]);
-  const unfiledCount = entries.filter((entry) => !collectedEntryIds.has(entry.learningVocabularyEntryId)).length;
 
   useEffect(() => {
     if (staleScope) router.replace('/library');
@@ -244,23 +275,22 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     const haystacks = [entry.expression, ...entry.senses.flatMap((sense) => sense.translations.map((item) => item.text))].map(normalizeSearchText);
     return matchesProgress && matchesCollection && (!normalizedQuery || haystacks.some((text) => text.includes(normalizedQuery)));
   });
-  const addableEntryOptions = entries
-    .filter((entry) => !selectedCollectionEntryIds.has(entry.learningVocabularyEntryId))
-    .map((entry) => ({ id: entry.learningVocabularyEntryId, label: entry.expression, keywords: entry.senses.flatMap((sense) => sense.translations.map((item) => item.text)) }));
+  const addableEntryOptions = (candidates.collectionId === filteredCollectionId ? candidates.options : [])
+    .filter((option) => !selectedCollectionEntryIds.has(option.id));
   const offlineReason = online ? undefined : 'library-offline-notice';
   const practiceReason = lessonInProgress ? 'Finish the Lesson in progress first.' : '';
   const practiceDescribedBy = lessonInProgress && offlineReason ? `${PRACTICE_REASON_ID} ${offlineReason}` : lessonInProgress ? PRACTICE_REASON_ID : offlineReason;
 
   async function addEntryToScopedCollection(learningVocabularyEntryId: string) {
     setEntryToAddId(learningVocabularyEntryId);
-    const entry = entries.find((item) => item.learningVocabularyEntryId === learningVocabularyEntryId);
-    if (!entry || !selectedCollection) return;
+    const option = addableEntryOptions.find((item) => item.id === learningVocabularyEntryId);
+    if (!option || !selectedCollection) return;
     setEntryToAddId('');
-    const { error } = await mutateLibrary(language.id, addMembership(selectedCollection.id, entry.learningVocabularyEntryId), () => supabase.rpc('add_collection_membership', {
+    const { error } = await mutateLibrary(language.id, addMembership(selectedCollection.id, option.id), () => supabase.rpc('add_collection_membership', {
       p_collection_id: selectedCollection.id,
-      p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
+      p_learning_vocabulary_entry_id: option.id,
     }));
-    if (error) toast.error(`${entry.expression} could not be filed into ${selectedCollection.name}. ${error.message}`);
+    if (error) toast.error(`${option.label} could not be filed into ${selectedCollection.name}. ${error.message}`);
   }
 
   async function practiseCollection(collectionId: string) {
@@ -283,6 +313,13 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     router.push(`/lessons/${lessonId}`);
   }
 
+  async function showMore() {
+    const shownBefore = visibleEntries.length;
+    await loadMoreLibrary(language.id);
+    if (librarySnapshot(language.id).nextCursor) return;
+    listRef.current?.querySelectorAll<HTMLElement>('summary')[shownBefore]?.focus();
+  }
+
   function emptyStateCopy() {
     const described = progress === 'all' ? '' : `${PROGRESS_STATE_LABELS[progress].toLowerCase()} `;
     const narrowed = progress !== 'all';
@@ -293,7 +330,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     if (selectedCollectionId === NO_COLLECTION_SCOPE) return narrowed
       ? { heading: 'Nothing here right now.', message: `No ${described}Vocabulary Entries outside a Collection.` }
       : { heading: 'Nothing outside your Collections.', message: 'No Vocabulary Entries are outside a Collection.' };
-    if (!narrowed && entries.length === 0) return { heading: 'Nothing filed under this language yet.', message: 'No vocabulary entries yet. Add your first one.' };
+    if (!narrowed && totalCount === 0) return { heading: 'Nothing filed under this language yet.', message: 'No vocabulary entries yet. Add your first one.' };
     return { heading: 'Nothing here right now.', message: `No ${described}Vocabulary Entries yet.` };
   }
 
@@ -302,7 +339,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   return (
     <section className="vocabulary-library" aria-labelledby="app-heading">
       <div className="library-toolbar">
-        <p className="page-lede">{entries.length === 0 ? 'Nothing filed yet.' : <>{entries.length} {entries.length === 1 ? 'expression' : 'expressions'}{visibleEntries.length === entries.length ? '' : <> · <strong>{visibleEntries.length} shown</strong></>}</>}</p>
+        <p className="page-lede">{totalCount === 0 ? 'Nothing filed yet.' : <>{totalCount} {totalCount === 1 ? 'expression' : 'expressions'}{matchingCount === totalCount ? '' : <> · <strong>{matchingCount} shown</strong></>}</>}</p>
         <div className="library-toolbar-actions">
           <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
           <VocabularyProgressStatesInfo />
@@ -368,6 +405,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       />
       {snapshot.loading && <p className="collections-sr-only" role="status">Loading your vocabulary…</p>}
       {snapshot.refreshing && <p className="collections-sr-only" role="status">Refreshing your vocabulary…</p>}
+      {snapshot.loadingMore && <p className="collections-sr-only" role="status">Loading more vocabulary…</p>}
       {snapshot.loading && <div className="library-skeleton" aria-hidden="true">
         <div className="skeleton library-skeleton-row" />
         <div className="skeleton library-skeleton-row" />
@@ -380,7 +418,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         <p>{noResultsMessage}</p>
       </div>}
       {snapshot.error && <p className="form-notice error" role="alert">{snapshot.error}</p>}
-      <div className="vocabulary-entry-list">
+      <div className="vocabulary-entry-list" ref={listRef}>
         {visibleEntries.map((entry) => <VocabularyEntryCard
           key={normalizeSearchText(entry.expression)}
           entry={entry}
@@ -407,6 +445,9 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           onClipChange={changeClip}
         />)}
       </div>
+      {snapshot.nextCursor && <div className="library-show-more">
+        <button className="secondary-button" type="button" aria-disabled={snapshot.loadingMore || snapshot.refreshing} aria-busy={snapshot.loadingMore} onClick={() => void showMore()}>{snapshot.loadingMore ? 'Loading more…' : 'Show more'}</button>
+      </div>}
     </section>
   );
 }

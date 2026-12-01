@@ -19,23 +19,42 @@ function hasMembership(data: LibraryData, collectionId: string, learningVocabula
   return data.memberships.some((membership) => membership.collection_id === collectionId && membership.learning_vocabulary_entry_id === learningVocabularyEntryId);
 }
 
+function isFiled(memberships: LibraryData['memberships'], learningVocabularyEntryId: string) {
+  return memberships.some((membership) => membership.learning_vocabulary_entry_id === learningVocabularyEntryId);
+}
+
+function unfiledDelta(data: LibraryData, memberships: LibraryData['memberships'], learningVocabularyEntryId: string) {
+  if (!data.entries.some((entry) => entry.learningVocabularyEntryId === learningVocabularyEntryId)) return 0;
+  return Number(!isFiled(memberships, learningVocabularyEntryId)) - Number(!isFiled(data.memberships, learningVocabularyEntryId));
+}
+
 function adjustEntryCount(collections: Collection[], collectionId: string, delta: number) {
   return collections.map((collection) => collection.id === collectionId ? { ...collection, entryCount: Math.max(collection.entryCount + delta, 0) } : collection);
 }
 
 export function addMembership(collectionId: string, learningVocabularyEntryId: string): LibraryChange {
-  return (data) => hasMembership(data, collectionId, learningVocabularyEntryId) ? data : {
-    ...data,
-    memberships: [...data.memberships, { collection_id: collectionId, learning_vocabulary_entry_id: learningVocabularyEntryId }],
-    collections: adjustEntryCount(data.collections, collectionId, 1),
+  return (data) => {
+    if (hasMembership(data, collectionId, learningVocabularyEntryId)) return data;
+    const memberships = [...data.memberships, { collection_id: collectionId, learning_vocabulary_entry_id: learningVocabularyEntryId }];
+    return {
+      ...data,
+      memberships,
+      collections: adjustEntryCount(data.collections, collectionId, 1),
+      unfiledCount: Math.max(data.unfiledCount + unfiledDelta(data, memberships, learningVocabularyEntryId), 0),
+    };
   };
 }
 
 export function removeMembership(collectionId: string, learningVocabularyEntryId: string): LibraryChange {
-  return (data) => !hasMembership(data, collectionId, learningVocabularyEntryId) ? data : {
-    ...data,
-    memberships: data.memberships.filter((membership) => !(membership.collection_id === collectionId && membership.learning_vocabulary_entry_id === learningVocabularyEntryId)),
-    collections: adjustEntryCount(data.collections, collectionId, -1),
+  return (data) => {
+    if (!hasMembership(data, collectionId, learningVocabularyEntryId)) return data;
+    const memberships = data.memberships.filter((membership) => !(membership.collection_id === collectionId && membership.learning_vocabulary_entry_id === learningVocabularyEntryId));
+    return {
+      ...data,
+      memberships,
+      collections: adjustEntryCount(data.collections, collectionId, -1),
+      unfiledCount: data.unfiledCount + unfiledDelta(data, memberships, learningVocabularyEntryId),
+    };
   };
 }
 
@@ -63,7 +82,17 @@ export function replaceEntry(entry: LibraryEntry): LibraryChange {
 }
 
 export function removeEntry(entryId: string): LibraryChange {
-  return (data) => ({ ...data, entries: data.entries.filter((item) => item.id !== entryId) });
+  return (data) => {
+    const removed = data.entries.find((item) => item.id === entryId);
+    if (!removed) return data;
+    return {
+      ...data,
+      entries: data.entries.filter((item) => item.id !== entryId),
+      totalCount: Math.max(data.totalCount - 1, 0),
+      matchingCount: Math.max(data.matchingCount - 1, 0),
+      unfiledCount: Math.max(data.unfiledCount - Number(!isFiled(data.memberships, removed.learningVocabularyEntryId)), 0),
+    };
+  };
 }
 
 export function setEntryAudioClip(learningVocabularyEntryId: string, audioClipPath: string | null, audioClipDurationMs: number | null): LibraryChange {
@@ -88,6 +117,9 @@ export function captureEntry({ expression, translation, answerLanguageTag, examp
       return {
         ...data,
         entries: [{ id: entryId, learningVocabularyEntryId: optimisticId(), expression: cleanExpression, senses: [newSense], progressState: null, audioClipPath: null, audioClipDurationMs: null }, ...data.entries],
+        totalCount: data.totalCount + 1,
+        matchingCount: data.matchingCount + 1,
+        unfiledCount: data.unfiledCount + 1,
       };
     }
     const targetSenseId = createNewSense ? null : senseId ?? (existing.senses.length === 1 ? existing.senses[0].id : null);

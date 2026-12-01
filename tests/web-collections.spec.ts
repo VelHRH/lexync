@@ -224,10 +224,6 @@ function trackRequests(page: Page, pattern: RegExp) {
   };
 }
 
-function trackLibraryRequests(page: Page) {
-  return trackRequests(page, /\/rest\/v1\/(vocabulary_entries|senses|translations|examples|collections|collection_memberships)(?:[?/]|$)/);
-}
-
 test.describe('web Collections', () => {
   test('retires the Collections destination from the rail and the routes', async ({ page }) => {
     const account = credentials('web-collections-retired');
@@ -716,7 +712,7 @@ test.describe('web Collections', () => {
     await expect(collectionCard(page, /Places/)).toHaveCount(0);
   });
 
-  test('changes the Collection scope without issuing a Library request', async ({ page }) => {
+  test('asks the server for each Collection scope and reuses the loaded Library when the scope is cleared', async ({ page }) => {
     const account = credentials('web-collection-scope-requests');
     const { client, pairIds } = await register(account);
     const casa = await createEntry(client, pairIds[0], 'casa', 'house');
@@ -734,24 +730,26 @@ test.describe('web Collections', () => {
     await expect(entrySummary(page, 'cielo')).toBeVisible();
     await expect(entrySummary(page, 'luna')).toBeVisible();
 
-    const libraryRequests = trackLibraryRequests(page);
-    libraryRequests.reset();
+    const pageRequests = trackRequests(page, /\/rest\/v1\/rpc\/library_page(?:[?/]|$)/);
+    pageRequests.reset();
 
     await chooseCollection(page, /Places/);
     await expect(page).toHaveURL(`/library?collection=${places}`);
     await expect(entrySummary(page, 'casa')).toBeVisible();
     await expect(entrySummary(page, 'cielo')).toHaveCount(0);
+    await expect.poll(() => pageRequests.count()).toBeGreaterThan(0);
 
     await chooseFromAllCollections(page, 'Not in a Collection');
     await expect(page).toHaveURL('/library?collection=none');
     await expect(entrySummary(page, 'luna')).toBeVisible();
     await expect(entrySummary(page, 'casa')).toHaveCount(0);
 
+    pageRequests.reset();
     await clearCollectionScope(page);
     await expect(page).toHaveURL('/library');
     await expect(entrySummary(page, 'cielo')).toBeVisible();
     await expect(entrySummary(page, 'luna')).toBeVisible();
-    expect(libraryRequests.count()).toBe(0);
+    expect(pageRequests.count()).toBe(0);
   });
 
   test('falls back to all vocabulary when the page address names an unknown Collection', async ({ page }) => {
