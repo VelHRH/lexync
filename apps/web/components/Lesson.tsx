@@ -2,7 +2,6 @@
 
 import { languageName } from '@lexync/domain';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
 import { BrandMark } from './BrandArtwork';
@@ -186,7 +185,6 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
   const justCapturedRef = useRef(false);
   const pendingCaptureFocusRef = useRef<'save' | 'region' | null>(null);
   const online = useOnlineStatus();
-  const toast = useToast();
 
   useEffect(() => {
     if (captureDialogOpen) return;
@@ -224,11 +222,6 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
   function handleCaptureStarted() {
     justCapturedRef.current = true;
     setCapturedSelection(null);
-  }
-
-  function handleCaptured(expression: string, clipNotice: string) {
-    toast.success(`Saved “${expression}” to your vocabulary.`);
-    if (clipNotice) toast.error(clipNotice);
   }
 
   function closeCaptureDialog() {
@@ -475,7 +468,7 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
             <button className="secondary-button lesson-capture-save" type="button" aria-describedby="lesson-capture-expression" disabled={!online} onClick={openCaptureDialog} ref={captureSaveButtonRef}>Save to vocabulary</button>
           </> : <p className="lesson-capture-hint">Select a word or phrase to save it to your vocabulary.</p>}
         </section>}
-        {lesson.source === 'dynamic' && <VocabularyCaptureDialog draft={capturedSelection ? { expression: capturedSelection.expression, example: capturedSelection.example, answerLanguage: question.answer_language_tag ?? '' } : undefined} language={{ id: lesson.learning_language_id, languageTag: lessonLanguageTag }} onCaptureStarted={handleCaptureStarted} onCaptured={handleCaptured} onClose={closeCaptureDialog} onReopen={openCaptureDialog} open={captureDialogOpen} />}
+        {lesson.source === 'dynamic' && <VocabularyCaptureDialog draft={capturedSelection ? { expression: capturedSelection.expression, example: capturedSelection.example, answerLanguage: question.answer_language_tag ?? '' } : undefined} language={{ id: lesson.learning_language_id, languageTag: lessonLanguageTag }} onCaptureStarted={handleCaptureStarted} onClose={closeCaptureDialog} onReopen={openCaptureDialog} open={captureDialogOpen} />}
         <div className="lesson-footer"><button className="primary-button lesson-continue" type="button" disabled={!question.selected_answer && !selectedChoice || submitting || advancing} onClick={() => void continueLesson()}>{advancing ? 'Loading…' : 'Continue'}</button></div>
       </>}
       {!loading && !error && lesson && !isComplete && !question && <div className="lesson-state" role="status"><p>This Lesson has no available questions.</p><button className="secondary-button" type="button" onClick={onExit}>Back to Lessons</button></div>}

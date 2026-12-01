@@ -32,19 +32,23 @@ function CollectionFormDialog({ languageId, libraryId, collection, onClose, onSa
     setNotice('');
     onSaved(name, collection ? 'rename' : 'create');
     if (collection) {
+      const saving = toast.pending(`Renaming “${collection.name}”…`);
       const { error } = await mutateLibrary(languageId, renameCollection(collection.id, name), () => supabase.rpc('rename_collection', { p_collection_id: collection.id, p_name: name }));
-      if (error) toast.error(`The Collection could not be renamed. ${error.message}`);
+      if (error) saving.error(`The Collection could not be renamed. ${error.message}`);
+      else saving.dismiss();
       return;
     }
+    const saving = toast.pending(`Creating “${name}”…`);
     const pendingId = optimisticId();
     const pending = changeLibrary(languageId, addCollection(pendingId, name));
     const { data, error } = await supabase.rpc('create_collection', { p_learning_language_id: languageId, p_name: name, p_library_id: libraryId });
     const collectionId = (data as { id: string } | null)?.id;
     if (error || !collectionId) {
       pending.rollback();
-      toast.error(`The Collection could not be created. ${error?.message ?? ''}`.trim());
+      saving.error(`The Collection could not be created. ${error?.message ?? ''}`.trim());
       return;
     }
+    saving.dismiss();
     confirmOptimisticId(pendingId, collectionId);
     pending.replace(addCollection(collectionId, name));
     pending.settle();
@@ -76,8 +80,10 @@ function DeleteCollectionDialog({ languageId, collection, onClose, onDeleted }: 
 
   async function deleteCollection() {
     onDeleted(collection.id, collection.name);
+    const deleting = toast.pending(`Deleting “${collection.name}”…`);
     const { error } = await mutateLibrary(languageId, removeCollection(collection.id), () => supabase.rpc('delete_collection', { p_collection_id: collection.id }));
-    if (error) toast.error(`The Collection could not be deleted. ${error.message}`);
+    if (error) deleting.error(`The Collection could not be deleted. ${error.message}`);
+    else deleting.dismiss();
   }
 
   return <dialog className="pair-delete-dialog collection-dialog" ref={dialogRef} aria-labelledby="delete-collection-heading" aria-describedby="delete-collection-description" onCancel={(event) => { event.preventDefault(); onClose(); }} onClose={onClose}>

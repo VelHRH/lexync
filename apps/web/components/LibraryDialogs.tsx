@@ -32,12 +32,14 @@ export function LibraryDialog({ languageId, request, onClose, onCreated }: { lan
     if (library) {
       setNotice(null);
       onClose();
+      const renaming = toast.pending(`Renaming “${library.name}”…`);
       const { error } = await mutateLibrary(
         languageId,
         changeLibraries((libraries) => libraries.map((item) => item.id === library.id ? { ...item, name: cleanName, description: description.trim() || null } : item)),
         () => supabase.rpc('update_library', { p_library_id: library.id, p_name: cleanName, p_description: description }),
       );
-      if (error) toast.error(`The Library could not be renamed. ${error.message}`);
+      if (error) renaming.error(`The Library could not be renamed. ${error.message}`);
+      else renaming.dismiss();
       return;
     }
     const answerTag = canonicalLanguageTag(answerLanguage);

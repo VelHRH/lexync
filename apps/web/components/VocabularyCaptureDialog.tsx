@@ -3,7 +3,7 @@
 import { canonicalLanguageTag } from '@lexync/domain';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { useToast } from '@lexync/design-system/toast';
+import { useToast, type PendingToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { captureEntry } from '../lib/libraryChanges';
 import { changeLibrary, librarySnapshot, refreshLibrary } from '../lib/libraryStore';
@@ -25,7 +25,7 @@ function mayAskForSense(languageId: string, expression: string) {
   return snapshot.entries.some((entry) => normalizeSearchText(entry.expression) === key && entry.senses.length > 1);
 }
 
-export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onCaptured, onClose, onReopen, open }: { draft?: VocabularyCaptureDraft; language: { id: string; languageTag: string }; onCaptureStarted?: () => void; onCaptured: (expression: string, clipNotice: string) => void | Promise<void>; onClose: () => void; onReopen: () => void; open: boolean }) {
+export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onCaptured, onClose, onReopen, open }: { draft?: VocabularyCaptureDraft; language: { id: string; languageTag: string }; onCaptureStarted?: () => void; onCaptured?: () => void | Promise<void>; onClose: () => void; onReopen: () => void; open: boolean }) {
   const online = useOnlineStatus();
   const toast = useToast();
   const recorder = useAudioClipRecorder({ continueHint: 'You can still save this word without a pronunciation.' });
@@ -94,6 +94,7 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
       return;
     }
     setSaving(true);
+    let pendingToast: PendingToast | null = null;
     try {
       const recording = await recorder.finish();
       const capturedExpression = expression;
@@ -106,6 +107,7 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
         onCaptureStarted?.();
         resetCaptureDraft();
         onClose();
+        pendingToast = toast.pending(`Saving “${capturedExpression}”…`, { immediate: true });
       }
       const { data, error } = await supabase.rpc('capture_learning_language_entry', {
         p_example: example,
@@ -125,7 +127,7 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
         pending.rollback();
         setRestored({ ...captured, senses: [] });
         onReopen();
-        toast.error(`“${capturedExpression}” could not be saved. ${error.message}`);
+        pendingToast?.error(`“${capturedExpression}” could not be saved. ${error.message}`);
         return;
       }
       if (data?.kind === 'needs_sense') {
@@ -142,12 +144,16 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
         onCaptureStarted?.();
         resetCaptureDraft();
         onClose();
+        pendingToast = toast.pending(`Saving “${capturedExpression}”…`, { immediate: true });
       }
       const clipNotice = await keepCapturedClip(typeof data?.vocabularyEntryId === 'string' ? data.vocabularyEntryId : '', capturedExpression, recording);
-      await onCaptured(capturedExpression, clipNotice);
+      pendingToast?.success(`Saved “${capturedExpression}” to your vocabulary.`);
+      if (clipNotice) toast.error(clipNotice);
+      await onCaptured?.();
       if (pending) pending.settle();
       else void refreshLibrary(language.id);
     } finally {
+      pendingToast?.dismiss();
       setSaving(false);
     }
   }
