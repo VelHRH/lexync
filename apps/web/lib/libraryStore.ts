@@ -10,12 +10,15 @@ export type Sense = { id: string; translations: Translation[]; examples: Example
 export type LibraryEntry = { id: string; learningVocabularyEntryId: string; expression: string; senses: Sense[]; progressState: VocabularyProgressState | null; audioClipPath: string | null; audioClipDurationMs: number | null };
 export type Collection = { id: string; name: string; entryCount: number; eligibleSenseCount: number; canPractise: boolean };
 export type Membership = { collection_id: string; learning_vocabulary_entry_id: string };
+export type LibrarySummary = { id: string; name: string; description: string | null; answerLanguageTag: string; isDefault: boolean; isPrimary: boolean; entryCount: number; collectionCount: number };
 
-export type LibraryFilter = { query: string; collectionId: string | null; unfiled: boolean; progress: VocabularyProgressState | null };
+export type LibraryFilter = { libraryId: string | null; query: string; collectionId: string | null; unfiled: boolean; progress: VocabularyProgressState | null };
 
-export const ALL_LIBRARY_ENTRIES: LibraryFilter = Object.freeze({ query: '', collectionId: null, unfiled: false, progress: null });
+export const ALL_LIBRARY_ENTRIES: LibraryFilter = Object.freeze({ libraryId: null, query: '', collectionId: null, unfiled: false, progress: null });
 
 export type LibrarySnapshot = {
+  libraryId: string | null;
+  libraries: LibrarySummary[];
   entries: LibraryEntry[];
   collections: Collection[];
   memberships: Membership[];
@@ -35,6 +38,8 @@ export const LIBRARY_STALE_AFTER_MS = 60_000;
 export const LIBRARY_PAGE_SIZE = 50;
 
 export const EMPTY_LIBRARY_SNAPSHOT: LibrarySnapshot = Object.freeze({
+  libraryId: null,
+  libraries: [],
   entries: [],
   collections: [],
   memberships: [],
@@ -50,7 +55,7 @@ export const EMPTY_LIBRARY_SNAPSHOT: LibrarySnapshot = Object.freeze({
   error: '',
 });
 
-export type LibraryData = Pick<LibrarySnapshot, 'entries' | 'collections' | 'memberships' | 'totalCount' | 'matchingCount' | 'unfiledCount'>;
+export type LibraryData = Pick<LibrarySnapshot, 'libraryId' | 'libraries' | 'entries' | 'collections' | 'memberships' | 'totalCount' | 'matchingCount' | 'unfiledCount'>;
 export type LibraryChange = (data: LibraryData, filter: LibraryFilter) => LibraryData;
 
 type Layer = { change: LibraryChange; settledAt: number | null };
@@ -77,7 +82,7 @@ export function confirmedId(id: string) {
 }
 
 function filterKey(filter: LibraryFilter) {
-  return JSON.stringify([filter.query, filter.collectionId, filter.unfiled, filter.progress]);
+  return JSON.stringify([filter.libraryId, filter.query, filter.collectionId, filter.unfiled, filter.progress]);
 }
 
 function viewKey(languageId: string, filter: LibraryFilter) {
@@ -255,11 +260,12 @@ function parseEntry(value: Record<string, unknown>): { entry: LibraryEntry; memb
   };
 }
 
-type Page = Pick<LibrarySnapshot, 'entries' | 'memberships' | 'totalCount' | 'matchingCount' | 'unfiledCount' | 'nextCursor'>;
+type Page = Pick<LibrarySnapshot, 'libraryId' | 'entries' | 'memberships' | 'totalCount' | 'matchingCount' | 'unfiledCount' | 'nextCursor'>;
 
 async function fetchPage(languageId: string, filter: LibraryFilter, cursor: string | null, limit: number): Promise<Page | { error: string }> {
   const { data, error } = await supabase.rpc('library_page', {
     p_learning_language_id: languageId,
+    p_library_id: filter.libraryId,
     p_query: filter.query || null,
     p_collection_id: filter.collectionId,
     p_unfiled: filter.unfiled,
@@ -271,6 +277,7 @@ async function fetchPage(languageId: string, filter: LibraryFilter, cursor: stri
   const page = isRecord(data) ? data : {};
   const parsed = records(page.entries).map(parseEntry);
   return {
+    libraryId: typeof page.library_id === 'string' ? page.library_id : null,
     entries: parsed.map((item) => item.entry),
     memberships: parsed.flatMap((item) => item.memberships),
     totalCount: asCount(page.total_count),
@@ -295,18 +302,40 @@ function parseReadiness(value: unknown): { minimumEntries: number; byCollectionI
   return { minimumEntries, byCollectionId };
 }
 
-async function fetchCollections(languageId: string): Promise<{ collections: Collection[]; minimumEntries: number } | { error: string }> {
+type LibraryCollection = Collection & { libraryId: string };
+
+function parseLibraries(value: unknown): LibrarySummary[] {
+  return records(value).map((item) => ({
+    id: asText(item.id),
+    name: asText(item.name),
+    description: typeof item.description === 'string' ? item.description : null,
+    answerLanguageTag: asText(item.answer_language_tag),
+    isDefault: item.is_default === true,
+    isPrimary: item.is_primary === true,
+    entryCount: asCount(item.entry_count),
+    collectionCount: asCount(item.collection_count),
+  }));
+}
+
+async function fetchLibraries(languageId: string): Promise<{ libraries: LibrarySummary[] } | { error: string }> {
+  const { data, error } = await supabase.rpc('library_overview', { p_learning_language_id: languageId });
+  if (error) return { error: error.message };
+  return { libraries: parseLibraries(data) };
+}
+
+async function fetchCollections(languageId: string): Promise<{ collections: LibraryCollection[]; minimumEntries: number } | { error: string }> {
   const [{ data: collectionData, error: collectionError }, { data: readinessData, error: readinessError }] = await Promise.all([
-    supabase.from('collections').select('id,name').eq('learning_language_id', languageId).order('created_at'),
+    supabase.from('collections').select('id,name,library_id').eq('learning_language_id', languageId).order('created_at'),
     supabase.rpc('collection_practice_readiness', { p_learning_language_id: languageId }),
   ]);
   if (collectionError) return { error: collectionError.message };
   if (readinessError) return { error: readinessError.message };
   const { minimumEntries, byCollectionId } = parseReadiness(readinessData);
-  const collections = ((collectionData ?? []) as { id: string; name: string }[]).map((collection) => {
+  const collections = ((collectionData ?? []) as { id: string; name: string; library_id: string }[]).map((collection) => {
     const readiness = byCollectionId.get(collection.id);
     return {
       id: collection.id,
+      libraryId: collection.library_id,
       name: collection.name,
       entryCount: readiness?.entryCount ?? 0,
       eligibleSenseCount: readiness?.eligibleSenseCount ?? 0,
@@ -320,31 +349,34 @@ function storedSnapshot(languageId: string, filter: LibraryFilter) {
   return library.get(viewKey(languageId, filter));
 }
 
-function placeholderSnapshot(languageId: string): LibrarySnapshot {
+function placeholderSnapshot(languageId: string, filter: LibraryFilter): { snapshot: LibrarySnapshot; showsData: boolean } {
   const shown = library.get(activeViewKey(languageId));
-  if (!shown || shown.loadedAt === null) return EMPTY_LIBRARY_SNAPSHOT;
-  return { ...shown, loadedAt: null, nextCursor: null, loadingMore: false };
+  if (!shown || shown.loadedAt === null) return { snapshot: EMPTY_LIBRARY_SNAPSHOT, showsData: false };
+  const shownFilter = activeFilters.get(languageId) ?? ALL_LIBRARY_ENTRIES;
+  if (filter.libraryId !== shownFilter.libraryId && filter.libraryId !== shown.libraryId) return { snapshot: { ...EMPTY_LIBRARY_SNAPSHOT, libraryId: filter.libraryId, libraries: shown.libraries }, showsData: false };
+  return { snapshot: { ...shown, loadedAt: null, nextCursor: null, loadingMore: false }, showsData: true };
 }
 
 async function fetchLibrary(languageId: string, filter: LibraryFilter, version: number, limit: number) {
   const key = viewKey(languageId, filter);
-  const [page, collections] = await Promise.all([fetchPage(languageId, filter, null, limit), fetchCollections(languageId)]);
+  const [page, collections, libraries] = await Promise.all([fetchPage(languageId, filter, null, limit), fetchCollections(languageId), fetchLibraries(languageId)]);
   if (fetchVersions.get(key) !== version) return;
   const current = storedSnapshot(languageId, filter) ?? EMPTY_LIBRARY_SNAPSHOT;
-  const failure = 'error' in page ? page.error : 'error' in collections ? collections.error : '';
-  if (failure || 'error' in page || 'error' in collections) {
+  const failure = 'error' in page ? page.error : 'error' in collections ? collections.error : 'error' in libraries ? libraries.error : '';
+  if (failure || 'error' in page || 'error' in collections || 'error' in libraries) {
     setSnapshot(languageId, filter, { ...current, loading: false, refreshing: false, error: failure });
     return;
   }
   layers.set(languageId, (layers.get(languageId) ?? []).filter((layer) => layer.settledAt === null || layer.settledAt > version));
-  setSnapshot(languageId, filter, { ...page, ...collections, loadedAt: Date.now(), loading: false, refreshing: false, loadingMore: false, error: '' });
+  const shownCollections = collections.collections.filter((collection) => collection.libraryId === page.libraryId).map(({ id, name, entryCount, eligibleSenseCount, canPractise }) => ({ id, name, entryCount, eligibleSenseCount, canPractise }));
+  setSnapshot(languageId, filter, { ...page, ...libraries, minimumEntries: collections.minimumEntries, collections: shownCollections, loadedAt: Date.now(), loading: false, refreshing: false, loadingMore: false, error: '' });
 }
 
 export async function loadLibrary(languageId: string, filter: LibraryFilter = ALL_LIBRARY_ENTRIES, options: { force?: boolean } = {}): Promise<void> {
   const force = options.force ?? false;
   const key = viewKey(languageId, filter);
   const previousKey = activeViewKey(languageId);
-  const placeholder = key === previousKey ? null : placeholderSnapshot(languageId);
+  const placeholder = key === previousKey ? null : placeholderSnapshot(languageId, filter);
   activeFilters.set(languageId, filter);
   const current = library.get(key);
   if (key !== previousKey) notifyLibrary();
@@ -355,8 +387,8 @@ export async function loadLibrary(languageId: string, filter: LibraryFilter = AL
   const version = (versions.get(languageId) ?? 0) + 1;
   versions.set(languageId, version);
   fetchVersions.set(key, version);
-  const base = current ?? placeholder ?? EMPTY_LIBRARY_SNAPSHOT;
-  const showsData = base.loadedAt !== null || (base === placeholder && placeholder !== EMPTY_LIBRARY_SNAPSHOT);
+  const base = current ?? placeholder?.snapshot ?? EMPTY_LIBRARY_SNAPSHOT;
+  const showsData = base.loadedAt !== null || (!current && Boolean(placeholder?.showsData));
   setSnapshot(languageId, filter, { ...base, loading: !showsData, refreshing: showsData, loadingMore: false, error: '' });
   const pendingPage = current?.loadingMore ? LIBRARY_PAGE_SIZE : 0;
   const limit = Math.min(Math.max(current?.loadedAt != null ? current.entries.length + pendingPage : 0, LIBRARY_PAGE_SIZE), 500);

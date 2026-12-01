@@ -1,4 +1,4 @@
-import type { Collection, LibraryChange, LibraryData, LibraryEntry, LibraryFilter, Sense } from './libraryStore';
+import type { Collection, LibraryChange, LibraryData, LibraryEntry, LibraryFilter, LibrarySummary, Sense } from './libraryStore';
 import { normalizeSearchText } from './searchText';
 
 const OPTIMISTIC_PREFIX = 'optimistic-';
@@ -77,6 +77,18 @@ export function removeCollection(id: string): LibraryChange {
   });
 }
 
+export function changeLibraries(change: (libraries: LibrarySummary[]) => LibrarySummary[]): LibraryChange {
+  return (data) => ({ ...data, libraries: change(data.libraries) });
+}
+
+export function captureLibraryId(libraries: LibrarySummary[], answerLanguageTag: string) {
+  return (libraries.find((library) => library.isDefault && library.answerLanguageTag === answerLanguageTag) ?? libraries.find((library) => library.isPrimary))?.id ?? null;
+}
+
+function countCapturedEntry(libraries: LibrarySummary[], libraryId: string | null) {
+  return libraries.map((library) => library.id === libraryId ? { ...library, entryCount: library.entryCount + 1 } : library);
+}
+
 export function replaceEntry(entry: LibraryEntry): LibraryChange {
   return (data) => ({ ...data, entries: data.entries.map((item) => item.id === entry.id ? entry : item) });
 }
@@ -118,13 +130,17 @@ export function captureEntry({ expression, translation, answerLanguageTag, examp
   const entryId = optimisticId();
   return (data, filter) => {
     const key = normalizeSearchText(cleanExpression);
+    const targetLibraryId = captureLibraryId(data.libraries, answerLanguageTag);
+    if (targetLibraryId && data.libraryId && targetLibraryId !== data.libraryId) return data;
     const existing = data.entries.find((item) => normalizeSearchText(item.expression) === key);
+    const libraries = existing ? data.libraries : countCapturedEntry(data.libraries, targetLibraryId);
     if (!existing && !capturedEntryMatches(filter, [cleanExpression, translationItem.text])) {
-      return { ...data, totalCount: data.totalCount + 1, unfiledCount: data.unfiledCount + 1 };
+      return { ...data, libraries, totalCount: data.totalCount + 1, unfiledCount: data.unfiledCount + 1 };
     }
     if (!existing) {
       return {
         ...data,
+        libraries,
         entries: [{ id: entryId, learningVocabularyEntryId: optimisticId(), expression: cleanExpression, senses: [newSense], progressState: null, audioClipPath: null, audioClipDurationMs: null }, ...data.entries],
         totalCount: data.totalCount + 1,
         matchingCount: data.matchingCount + 1,

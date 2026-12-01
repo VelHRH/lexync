@@ -152,6 +152,11 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-libraries',
+      testMatch: /web-libraries\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       name: 'web-library-caching',
       testMatch: /web-library-caching\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

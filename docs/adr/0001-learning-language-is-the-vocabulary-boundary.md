@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted on 2026-09-01. The Card scheduling and Scheduled Review decisions in this record are superseded by ADR 0002 and the contract phase of issue #104; the Learning Language boundary remains accepted.
+Accepted on 2026-09-01. The Card scheduling and Scheduled Review decisions in this record are superseded by ADR 0002 and the contract phase of issue #104; the Learning Language boundary remains accepted. ADR 0007 partially supersedes it: vocabulary is partitioned into Libraries and Expression identity belongs to the Library.
 
 ## Context
 
