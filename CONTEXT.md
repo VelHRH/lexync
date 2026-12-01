@@ -26,7 +26,7 @@ A language variety the Learner uses to express the meaning of material in a Lear
 
 ## Language Pair
 
-The derived relationship between one Learning Language and one Answer Language. It exists while at least one Sense in the Learning Language has a translation in the Answer Language. It is not a Learner-managed container for vocabulary or progress.
+The derived relationship between one Learning Language and one Answer Language. It exists while at least one Sense in the Learning Language has a translation in the Answer Language. It is not a Learner-managed container for vocabulary or progress: a Library declares an Answer Language, but the Language Pair itself is never stored as a container.
 
 ## Preferred Answer Language
 
@@ -40,9 +40,17 @@ The one-time setup through which a Learner creates their first Learning Language
 
 A word or phrase in a Learning Language. Capitalization, Unicode representation, and insignificant whitespace do not create separate Expressions. Linguistically distinct surface forms remain separate Expressions; Lexync does not normalize them to a lemma.
 
+## Library
+
+A named, Learner-owned partition of vocabulary within one Learning Language. It declares one Answer Language and may carry a description. Every Vocabulary Entry and every Collection belongs to exactly one Library. A Learner may keep several Libraries for the same Language Pair. A Library is private, visible only to its owner, unless it is explicitly published in a later sharing workflow.
+
+## Default Library
+
+The one Library per Learner and Language Pair that receives captures when no Library is chosen. The first Library created for a Language Pair becomes its Default Library. A capture whose Language Pair has no Default Library goes to the Learning Language's main Library, and a Learning Language without any Library gets a Default Library on its first capture.
+
 ## Vocabulary Entry
 
-A Learner's private record of an Expression within one Learning Language. It owns the Learner's Senses, Collection memberships, and learning progress. Examples are linked to a Sense rather than directly to the Vocabulary Entry.
+A Learner's private record of an Expression within one Library of a Learning Language. An Expression is unique within a Library rather than within the Learning Language: the same Expression may exist in two Libraries as independent Vocabulary Entries with their own progress. It owns the Learner's Senses, Collection memberships, and learning progress. Examples are linked to a Sense rather than directly to the Vocabulary Entry.
 
 ## Sense
 
@@ -70,7 +78,7 @@ A practice direction for one Sense and one Answer Language. Recognition presents
 
 ## Collection
 
-A flat, Learner-owned grouping of Vocabulary Entries within one Learning Language. A Vocabulary Entry may belong to multiple Collections. Collections do not contain other Collections. A Collection holding enough Vocabulary Entries can be practised as a Vocabulary Lesson scoped to it alone.
+A flat, Learner-owned grouping of Vocabulary Entries within one Library. It groups only that Library's Vocabulary Entries. A Vocabulary Entry may belong to multiple Collections. Collections do not contain other Collections. A Collection holding enough Vocabulary Entries can be practised as a Vocabulary Lesson scoped to it alone.
 
 ## Lesson
 

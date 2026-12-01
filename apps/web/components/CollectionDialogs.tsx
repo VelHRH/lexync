@@ -13,9 +13,9 @@ export type CollectionDialogRequest =
   | { kind: 'rename'; collection: Collection }
   | { kind: 'delete'; collection: Collection };
 
-type CollectionDialogProps = { languageId: string; request: CollectionDialogRequest | null; onClose: () => void; onSaved: (name: string, kind: 'create' | 'rename') => void; onDeleted: (collectionId: string, name: string) => void };
+type CollectionDialogProps = { languageId: string; libraryId: string | null; request: CollectionDialogRequest | null; onClose: () => void; onSaved: (name: string, kind: 'create' | 'rename') => void; onDeleted: (collectionId: string, name: string) => void };
 
-function CollectionFormDialog({ languageId, collection, onClose, onSaved }: { languageId: string; collection: Collection | null; onClose: () => void; onSaved: CollectionDialogProps['onSaved'] }) {
+function CollectionFormDialog({ languageId, libraryId, collection, onClose, onSaved }: { languageId: string; libraryId: string | null; collection: Collection | null; onClose: () => void; onSaved: CollectionDialogProps['onSaved'] }) {
   const online = useOnlineStatus();
   const [collectionName, setCollectionName] = useState(collection?.name ?? '');
   const [notice, setNotice] = useState('');
@@ -38,7 +38,7 @@ function CollectionFormDialog({ languageId, collection, onClose, onSaved }: { la
     }
     const pendingId = optimisticId();
     const pending = changeLibrary(languageId, addCollection(pendingId, name));
-    const { data, error } = await supabase.rpc('create_collection', { p_learning_language_id: languageId, p_name: name });
+    const { data, error } = await supabase.rpc('create_collection', { p_learning_language_id: languageId, p_name: name, p_library_id: libraryId });
     const collectionId = (data as { id: string } | null)?.id;
     if (error || !collectionId) {
       pending.rollback();
@@ -91,9 +91,9 @@ function DeleteCollectionDialog({ languageId, collection, onClose, onDeleted }: 
   </dialog>;
 }
 
-export function CollectionDialogs({ languageId, request, onClose, onSaved, onDeleted }: CollectionDialogProps) {
+export function CollectionDialogs({ languageId, libraryId, request, onClose, onSaved, onDeleted }: CollectionDialogProps) {
   if (!request) return null;
   const dialogKey = `${request.kind}:${request.kind === 'create' ? '' : request.collection.id}`;
   if (request.kind === 'delete') return <DeleteCollectionDialog key={dialogKey} languageId={languageId} collection={request.collection} onClose={onClose} onDeleted={onDeleted} />;
-  return <CollectionFormDialog key={dialogKey} languageId={languageId} collection={request.kind === 'rename' ? request.collection : null} onClose={onClose} onSaved={onSaved} />;
+  return <CollectionFormDialog key={dialogKey} languageId={languageId} libraryId={libraryId} collection={request.kind === 'rename' ? request.collection : null} onClose={onClose} onSaved={onSaved} />;
 }

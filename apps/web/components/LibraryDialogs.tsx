@@ -1,0 +1,88 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { canonicalLanguageTag } from '@lexync/domain';
+import { useToast } from '@lexync/design-system/toast';
+import { useModalDialog } from '../hooks/useModalDialog';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { changeLibraries } from '../lib/libraryChanges';
+import { changeLibrary, mutateLibrary, type LibrarySummary } from '../lib/libraryStore';
+import { supabase } from '../lib/supabase';
+
+export type LibraryDialogRequest = { kind: 'create'; answerLanguageTag: string } | { kind: 'rename'; library: LibrarySummary };
+
+export function LibraryDialog({ languageId, request, onClose, onCreated }: { languageId: string; request: LibraryDialogRequest; onClose: () => void; onCreated: (libraryId: string) => void }) {
+  const library = request.kind === 'rename' ? request.library : null;
+  const online = useOnlineStatus();
+  const dialogRef = useModalDialog();
+  const toast = useToast();
+  const [name, setName] = useState(library?.name ?? '');
+  const [description, setDescription] = useState(library?.description ?? '');
+  const [answerLanguage, setAnswerLanguage] = useState(request.kind === 'create' ? request.answerLanguageTag : '');
+  const [notice, setNotice] = useState<{ field: 'name' | 'answer'; message: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanName = name.trim();
+    if (!cleanName) {
+      setNotice({ field: 'name', message: 'Library name is required.' });
+      return;
+    }
+    if (library) {
+      setNotice(null);
+      onClose();
+      const { error } = await mutateLibrary(
+        languageId,
+        changeLibraries((libraries) => libraries.map((item) => item.id === library.id ? { ...item, name: cleanName, description: description.trim() || null } : item)),
+        () => supabase.rpc('update_library', { p_library_id: library.id, p_name: cleanName, p_description: description }),
+      );
+      if (error) toast.error(`The Library could not be renamed. ${error.message}`);
+      return;
+    }
+    const answerTag = canonicalLanguageTag(answerLanguage);
+    if (!answerTag) {
+      setNotice({ field: 'answer', message: 'Enter an Answer Language such as en or pt-BR.' });
+      return;
+    }
+    setNotice(null);
+    setSaving(true);
+    const { data, error } = await supabase.rpc('create_library', { p_learning_language_id: languageId, p_name: cleanName, p_answer_language_tag: answerTag, p_description: description });
+    setSaving(false);
+    const created = data as { id?: string; is_default?: boolean } | null;
+    if (error || !created?.id) {
+      toast.error(`The Library could not be created. ${error?.message ?? ''}`.trim());
+      return;
+    }
+    const summary: LibrarySummary = { id: created.id, name: cleanName, description: description.trim() || null, answerLanguageTag: answerTag, isDefault: created.is_default === true, isPrimary: false, entryCount: 0, collectionCount: 0 };
+    changeLibrary(languageId, changeLibraries((libraries) => libraries.some((item) => item.id === summary.id) ? libraries : [...libraries, summary])).settle();
+    onCreated(created.id);
+  }
+
+  const heading = library ? 'Rename Library' : 'Create Library';
+  const offlineId = online ? '' : 'library-dialog-offline-notice';
+  const describedBy = (field: 'name' | 'answer') => [notice?.field === field ? `library-${field}-error` : '', offlineId].filter(Boolean).join(' ') || undefined;
+
+  return <dialog className="collection-dialog library-dialog" ref={dialogRef} aria-labelledby="library-dialog-heading" onCancel={(event) => { event.preventDefault(); onClose(); }} onClose={onClose}>
+    <form onSubmit={save}>
+      <h2 id="library-dialog-heading">{heading}</h2>
+      <label htmlFor="library-name">Library name</label>
+      <input id="library-name" value={name} autoFocus maxLength={80} aria-invalid={notice?.field === 'name'} aria-describedby={describedBy('name')} disabled={!online || saving} onChange={(event) => setName(event.target.value)} />
+      {notice?.field === 'name' && <p className="form-notice error" role="alert" id="library-name-error">{notice.message}</p>}
+      <label htmlFor="library-description">Description (optional)</label>
+      <textarea id="library-description" value={description} rows={2} maxLength={280} disabled={!online || saving} onChange={(event) => setDescription(event.target.value)} />
+      {!library && <>
+        <label htmlFor="library-answer-language">Answer Language</label>
+        <input id="library-answer-language" value={answerLanguage} placeholder="en or pt-BR" aria-invalid={notice?.field === 'answer'} aria-describedby={describedBy('answer')} disabled={!online || saving} onChange={(event) => setAnswerLanguage(event.target.value)} />
+        {notice?.field === 'answer' && <p className="form-notice error" role="alert" id="library-answer-error">{notice.message}</p>}
+      </>}
+      <div className="collection-dialog-notice">
+        {!online && <p className="form-notice" role="status" id="library-dialog-offline-notice">You are offline. Library changes require a connection.</p>}
+      </div>
+      <div className="collection-dialog-actions">
+        <button className="primary-button" type="submit" disabled={!online || saving} aria-describedby={offlineId || undefined}>{library ? 'Save Library' : saving ? 'Creating…' : 'Create Library'}</button>
+        <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
+      </div>
+    </form>
+  </dialog>;
+}

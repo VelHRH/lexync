@@ -21,10 +21,21 @@ import { LibraryScopeBanner, PRACTICE_REASON_ID } from './LibraryScopeBanner';
 import { VocabularyProgressStatesInfo } from './VocabularyProgressStatesInfo';
 import { VocabularyEntryCard } from './VocabularyEntryCard';
 import { VocabularyEntryEditor, draftEntry, toDraft, type EntryDraft } from './VocabularyEntryEditor';
+import { ActionsMenu } from './ActionsMenu';
+import { LibraryDialog, type LibraryDialogRequest } from './LibraryDialogs';
+import { LibrarySwitcher } from './LibrarySwitcher';
 
 type LearningLanguage = { id: string; languageTag: string };
 
 const SEARCH_DELAY_MS = 250;
+
+function libraryHref(libraryId: string | null, collectionId: string) {
+  const params = new URLSearchParams();
+  if (libraryId) params.set('library', libraryId);
+  if (collectionId) params.set('collection', collectionId);
+  const search = params.toString();
+  return search ? `/library?${search}` : '/library';
+}
 
 function parseCandidates(value: unknown): SearchablePickerOption[] {
   return (Array.isArray(value) ? value : []).flatMap((item) => {
@@ -52,7 +63,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const searchParams = useSearchParams();
   const router = useRouter();
   const snapshot = useSyncExternalStore(subscribeLibrary, () => librarySnapshot(language.id), () => EMPTY_LIBRARY_SNAPSHOT);
-  const { entries, collections, memberships, minimumEntries, totalCount, matchingCount, unfiledCount } = snapshot;
+  const { entries, collections, memberships, minimumEntries, totalCount, matchingCount, unfiledCount, libraries } = snapshot;
   const [showForm, setShowForm] = useState(false);
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState<EntryDraft | null>(null);
@@ -65,6 +76,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const [entryToAddId, setEntryToAddId] = useState('');
   const [practiceStarting, setPracticeStarting] = useState(false);
   const [showAllCollections, setShowAllCollections] = useState(false);
+  const [libraryRequest, setLibraryRequest] = useState<LibraryDialogRequest | null>(null);
+  const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
   const online = useOnlineStatus();
   const toast = useToast();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
@@ -72,6 +85,10 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const listRef = useRef<HTMLDivElement>(null);
 
   const normalizedQuery = normalizeSearchText(query);
+  const requestedLibraryId = searchParams.get('library') || null;
+  const shownLibraryId = requestedLibraryId ?? snapshot.libraryId;
+  const shownLibrary = libraries.find((library) => library.id === shownLibraryId) ?? null;
+  const staleLibrary = Boolean(requestedLibraryId) && snapshot.loadedAt !== null && !snapshot.loading && !shownLibrary;
   const requestedScope = searchParams.get('collection') ?? '';
   const scopeParam = confirmedId(requestedScope);
   const scopeIsKnown = scopeParam === ALL_VOCABULARY_SCOPE || scopeParam === NO_COLLECTION_SCOPE || collections.some((collection) => collection.id === scopeParam);
@@ -79,11 +96,12 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const selectedCollectionId = scopeIsKnown ? scopeParam : ALL_VOCABULARY_SCOPE;
   const filteredCollectionId = selectedCollectionId === ALL_VOCABULARY_SCOPE || selectedCollectionId === NO_COLLECTION_SCOPE || isOptimisticId(selectedCollectionId) ? null : selectedCollectionId;
   const filter = useMemo<LibraryFilter>(() => ({
+    libraryId: requestedLibraryId,
     query: searchedQuery,
     collectionId: filteredCollectionId,
     unfiled: selectedCollectionId === NO_COLLECTION_SCOPE,
     progress: progress === 'all' ? null : progress,
-  }), [filteredCollectionId, progress, searchedQuery, selectedCollectionId]);
+  }), [filteredCollectionId, progress, requestedLibraryId, searchedQuery, selectedCollectionId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchedQuery(normalizedQuery), normalizedQuery ? SEARCH_DELAY_MS : 0);
@@ -219,7 +237,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     }
     const pendingId = optimisticId();
     const pending = changeLibrary(language.id, combineChanges(addCollection(pendingId, name), addMembership(pendingId, entry.learningVocabularyEntryId)));
-    const created = await supabase.rpc('create_collection', { p_learning_language_id: language.id, p_name: name });
+    const created = await supabase.rpc('create_collection', { p_learning_language_id: language.id, p_name: name, p_library_id: shownLibraryId });
     const collectionId = (created.data as { id: string } | null)?.id;
     if (created.error || !collectionId) {
       pending.rollback();
@@ -258,13 +276,20 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const collectedEntryIds = useMemo(() => new Set(memberships.map((membership) => membership.learning_vocabulary_entry_id)), [memberships]);
 
   useEffect(() => {
-    if (staleScope) router.replace('/library');
-    else if (scopeParam !== requestedScope) router.replace(`/library?collection=${encodeURIComponent(scopeParam)}`);
-  }, [requestedScope, router, scopeParam, staleScope]);
+    if (staleLibrary) router.replace('/library');
+    else if (staleScope) router.replace(libraryHref(requestedLibraryId, ''));
+    else if (scopeParam !== requestedScope) router.replace(libraryHref(requestedLibraryId, scopeParam));
+  }, [requestedLibraryId, requestedScope, router, scopeParam, staleLibrary, staleScope]);
 
   function selectCollectionScope(id: string) {
     setEntryToAddId('');
-    router.replace(id === ALL_VOCABULARY_SCOPE ? '/library' : `/library?collection=${encodeURIComponent(id)}`);
+    router.replace(libraryHref(requestedLibraryId, id));
+  }
+
+  function selectLibrary(id: string) {
+    setEntryToAddId('');
+    setShowAllCollections(false);
+    router.replace(libraryHref(id, ''));
   }
 
   const selectedCollection = collections.find((collection) => collection.id === selectedCollectionId);
@@ -330,6 +355,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     if (selectedCollectionId === NO_COLLECTION_SCOPE) return narrowed
       ? { heading: 'Nothing here right now.', message: `No ${described}Vocabulary Entries outside a Collection.` }
       : { heading: 'Nothing outside your Collections.', message: 'No Vocabulary Entries are outside a Collection.' };
+    if (!narrowed && totalCount === 0 && shownLibrary && libraries.length > 1) return { heading: 'This Library is empty.', message: `No vocabulary entries in “${shownLibrary.name}” yet.` };
     if (!narrowed && totalCount === 0) return { heading: 'Nothing filed under this language yet.', message: 'No vocabulary entries yet. Add your first one.' };
     return { heading: 'Nothing here right now.', message: `No ${described}Vocabulary Entries yet.` };
   }
@@ -338,6 +364,26 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
 
   return (
     <section className="vocabulary-library" aria-labelledby="app-heading">
+      {shownLibrary && <div className="library-switcher-row">
+        <LibrarySwitcher libraries={libraries} value={shownLibrary.id} onChange={selectLibrary} />
+        <ActionsMenu
+          triggerLabel="Library actions"
+          menuLabel="Library actions"
+          actions={[{ key: 'create', label: 'New Library', disabled: !online }, { key: 'rename', label: 'Rename Library', disabled: !online }]}
+          open={libraryMenuOpen}
+          disabled={false}
+          describedBy={offlineReason}
+          onOpenChange={setLibraryMenuOpen}
+          onAction={(key) => setLibraryRequest(key === 'create' ? { kind: 'create', answerLanguageTag: shownLibrary.answerLanguageTag } : { kind: 'rename', library: shownLibrary })}
+        />
+      </div>}
+      {libraryRequest && <LibraryDialog
+        key={libraryRequest.kind === 'rename' ? libraryRequest.library.id : 'create'}
+        languageId={language.id}
+        request={libraryRequest}
+        onClose={() => setLibraryRequest(null)}
+        onCreated={(libraryId) => { setLibraryRequest(null); selectLibrary(libraryId); }}
+      />}
       <div className="library-toolbar">
         <p className="page-lede">{totalCount === 0 ? 'Nothing filed yet.' : <>{totalCount} {totalCount === 1 ? 'expression' : 'expressions'}{matchingCount === totalCount ? '' : <> · <strong>{matchingCount} shown</strong></>}</>}</p>
         <div className="library-toolbar-actions">
@@ -394,12 +440,13 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       {entryToDelete && <VocabularyEntryDeleteDialog entry={entryToDelete} onClose={() => setEntryToDelete(null)} onConfirm={(entry) => void deleteEntry(entry)} />}
       <CollectionDialogs
         languageId={language.id}
+        libraryId={shownLibraryId}
         request={collectionRequest}
         onClose={() => setCollectionRequest(null)}
         onSaved={() => setCollectionRequest(null)}
         onDeleted={(collectionId) => {
           setCollectionRequest(null);
-          if (collectionId === selectedCollectionId) router.replace('/library');
+          if (collectionId === selectedCollectionId) router.replace(libraryHref(requestedLibraryId, ''));
           window.setTimeout(() => (allCollectionsSearchRef.current ?? allCollectionsRef.current)?.focus());
         }}
       />

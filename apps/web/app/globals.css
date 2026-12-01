@@ -413,6 +413,25 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .extension-recommendation-actions .text-button { padding-left: .75rem; padding-right: .75rem; }
 
 .vocabulary-library { margin-top: 0; }
+.library-switcher-row { display: flex; align-items: center; gap: .5rem; min-width: 0; margin-bottom: 1.25rem; }
+.library-switcher { position: relative; min-width: 0; max-width: min(100%, 28rem); }
+.library-switcher-trigger { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: .6rem; width: 100%; min-height: 3rem; padding: .5rem 2.75rem .5rem .9rem; border: var(--web-outline); border-radius: var(--web-control-radius); background: var(--web-surface); color: var(--web-ink); font-family: var(--lexync-type-family-body); text-align: left; cursor: pointer; box-shadow: var(--lexync-elevation-quiet); transition: background var(--web-state), box-shadow var(--web-state); }
+.library-switcher-trigger:hover { background: var(--web-strong); }
+.library-switcher-trigger:active { filter: brightness(0.96); }
+.library-switcher-trigger .language-switcher-chevron { top: 50%; transform: translateY(-65%) rotate(45deg); }
+.library-switcher-trigger[aria-expanded='true'] .language-switcher-chevron { transform: translateY(-25%) rotate(-135deg); }
+.library-switcher-label { color: var(--web-muted); font-size: var(--lexync-type-size-xs); font-weight: var(--lexync-type-weight-bold); }
+.library-switcher-name { min-width: 0; overflow: hidden; font-size: var(--lexync-type-size-md); font-weight: var(--lexync-type-weight-bold); text-overflow: ellipsis; white-space: nowrap; }
+.library-switcher-detail { grid-column: 2; color: var(--web-muted); font-size: var(--lexync-type-size-xs); }
+.library-switcher-menu { position: absolute; top: calc(100% + .5rem); left: 0; z-index: var(--lexync-z-dropdown); width: max(100%, 16rem); max-width: calc(100vw - 2rem); max-height: 20rem; overflow-y: auto; margin: 0; padding: 0; border: var(--lexync-border-hairline) solid var(--web-line); border-radius: var(--lexync-radius-lg); background: var(--web-surface); box-shadow: var(--lexync-elevation-high); list-style: none; }
+.library-switcher-option { display: grid; gap: .15rem; min-height: 2.75rem; padding: .6rem .9rem; border-bottom: var(--lexync-border-regular) solid var(--web-quiet); color: var(--web-ink); cursor: pointer; }
+.library-switcher-option:last-child { border-bottom: 0; }
+.library-switcher-option:hover, .library-switcher-option:focus-visible { background: var(--web-strong); }
+.library-switcher-option.selected { background: var(--web-primary); color: var(--lexync-color-white); }
+.library-switcher-option-name { font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); overflow-wrap: anywhere; }
+.library-switcher-option-detail { color: var(--web-muted); font-size: var(--lexync-type-size-xs); }
+.library-switcher-option.selected .library-switcher-option-detail { color: var(--web-strong); }
+.collection-dialog textarea { width: 100%; box-sizing: border-box; padding: .7rem .8rem; border: var(--web-outline); border-radius: var(--lexync-radius-md); background: var(--web-surface); color: var(--web-ink); font-family: var(--lexync-type-family-body); resize: vertical; }
 .library-toolbar, .vocabulary-entry-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--lexync-space-4); }
 .library-toolbar .page-lede { margin: 0; }
 .library-toolbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
