@@ -498,6 +498,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .vocabulary-example-sense .lexync-select { width: min(100%, 22rem); }
 @media (max-width: 44rem) { .vocabulary-example-fields { grid-template-columns: minmax(0, 1fr); } }
 .vocabulary-entry-list { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--lexync-space-4); width: 100%; margin-top: 1.5rem; }
+.library-show-more { display: flex; justify-content: center; margin-top: 1.5rem; }
 .vocabulary-entry-item { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .4rem; min-width: 0; }
 .vocabulary-entry-audio { position: absolute; z-index: 1; top: .9rem; right: 3.1rem; }
 .vocabulary-entry-item[data-has-clip='true'] .vocabulary-entry summary { position: relative; padding-right: 9.5rem; }

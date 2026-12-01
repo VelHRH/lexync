@@ -882,7 +882,7 @@ test.describe('web Vocabulary Entry library', () => {
     await signIn(page, account);
     const held: Array<() => void> = [];
     let holding = false;
-    await page.route('**/rest/v1/rpc/vocabulary_progress_states', async (route) => {
+    await page.route('**/rest/v1/rpc/library_page*', async (route) => {
       if (holding) await new Promise<void>((resolve) => { held.push(resolve); });
       await route.continue();
     });

@@ -1,6 +1,6 @@
 'use client';
 
-import { canonicalLanguageTag, languageName, type StudyPair } from '@lexync/domain';
+import { canonicalLanguageTag, languageName } from '@lexync/domain';
 import type { Session as SupabaseSession } from '@supabase/supabase-js';
 import { Suspense, type ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -55,7 +55,6 @@ function storeNavigationCollapsed(collapsed: boolean) {
 }
 
 type LearningLanguageRow = { id: string; language_tag: string };
-type CompatibilityPair = StudyPair & { learningLanguageId: string };
 type ActiveLesson = { id: string; source: string };
 
 function toLearningLanguage(row: LearningLanguageRow): LearningLanguage {
@@ -168,7 +167,6 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const [languagesLoading, setLanguagesLoading] = useState(true);
   const [languageError, setLanguageError] = useState('');
   const toast = useToast();
-  const [pairs, setPairs] = useState<CompatibilityPair[]>([]);
   const [eligibleSenseCount, setEligibleSenseCount] = useState(0);
   const [activeLesson, setActiveLesson] = useState<ActiveLesson | null>(null);
   const [lessonLoading, setLessonLoading] = useState(true);
@@ -203,17 +201,6 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     setLanguageError('');
     setLanguagesLoading(false);
     return nextActiveId;
-  }, []);
-
-  const loadPairs = useCallback(async () => {
-    const { data } = await supabase.from('study_pairs').select('id,is_primary,target_language_tag,reference_language_tag,learning_language_id').order('created_at');
-    setPairs((data ?? []).map((pair) => ({
-      id: pair.id,
-      isPrimary: pair.is_primary,
-      referenceLanguageTag: pair.reference_language_tag,
-      targetLanguageTag: pair.target_language_tag,
-      learningLanguageId: pair.learning_language_id,
-    })));
   }, []);
 
   const effectiveLessonLanguageId = activeLanguageId;
@@ -277,8 +264,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   useEffect(() => {
     if (!learnerId) return;
     queueMicrotask(() => void loadLanguages());
-    queueMicrotask(() => void loadPairs());
-  }, [learnerId, loadLanguages, loadPairs]);
+  }, [learnerId, loadLanguages]);
 
   useEffect(() => {
     if (!session || !effectiveLessonLanguageId) return;
@@ -345,7 +331,6 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     : lessonInProgress ? 'Finish the Lesson in progress first'
     : readyMaterialCount === 0 ? 'Add a Learning Material first'
     : `${readyMaterialCount} Learning Materials ready`;
-  const activePairs = pairs.filter((pair) => pair.learningLanguageId === activeLanguage.id);
 
   async function signOut() {
     setSigningOut(true);
@@ -409,7 +394,6 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       return;
     }
     setActiveLanguageId(data.activeLearningLanguageId);
-    await loadPairs();
   }
 
   async function discardLesson(lessonId: string, learningLanguageId: string) {
@@ -483,7 +467,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           </div>}
           {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} />}
           {lessonError && activeSection === 'Lessons' && <p className="form-notice error" role="alert">Unable to load Lesson: {lessonError}</p>}
-          {activeSection === 'Library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} lessonInProgress={lessonInProgress} onEntriesChanged={async () => { await loadPairs(); await refreshLessonState(activeLanguage.id); }} language={activeLanguage} pairs={activePairs} /></Suspense>}
+          {activeSection === 'Library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} lessonInProgress={lessonInProgress} onEntriesChanged={() => refreshLessonState(activeLanguage.id)} language={activeLanguage} /></Suspense>}
           {activeSection === 'Vocabulary Progress' && <VocabularyProgressSurface key={`vocabulary-progress-surface-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} />}
           {activeSection === 'Lesson history' && <LessonHistory key={activeLanguage.id} learningLanguageId={activeLanguage.id} learningLanguageTag={activeLanguage.languageTag} />}
           {activeSection === 'Settings' && <section className="panel pair-management" aria-labelledby="learning-languages-heading">

@@ -1,4 +1,4 @@
-import type { Collection, LibraryChange, LibraryData, LibraryEntry, Sense } from './libraryStore';
+import type { Collection, LibraryChange, LibraryData, LibraryEntry, LibraryFilter, Sense } from './libraryStore';
 import { normalizeSearchText } from './searchText';
 
 const OPTIMISTIC_PREFIX = 'optimistic-';
@@ -12,11 +12,20 @@ export function isOptimisticId(id: string) {
 }
 
 export function combineChanges(...changes: LibraryChange[]): LibraryChange {
-  return (data) => changes.reduce((current, change) => change(current), data);
+  return (data, filter) => changes.reduce((current, change) => change(current, filter), data);
 }
 
 function hasMembership(data: LibraryData, collectionId: string, learningVocabularyEntryId: string) {
   return data.memberships.some((membership) => membership.collection_id === collectionId && membership.learning_vocabulary_entry_id === learningVocabularyEntryId);
+}
+
+function isFiled(memberships: LibraryData['memberships'], learningVocabularyEntryId: string) {
+  return memberships.some((membership) => membership.learning_vocabulary_entry_id === learningVocabularyEntryId);
+}
+
+function unfiledDelta(data: LibraryData, memberships: LibraryData['memberships'], learningVocabularyEntryId: string) {
+  if (!data.entries.some((entry) => entry.learningVocabularyEntryId === learningVocabularyEntryId)) return 0;
+  return Number(!isFiled(memberships, learningVocabularyEntryId)) - Number(!isFiled(data.memberships, learningVocabularyEntryId));
 }
 
 function adjustEntryCount(collections: Collection[], collectionId: string, delta: number) {
@@ -24,18 +33,28 @@ function adjustEntryCount(collections: Collection[], collectionId: string, delta
 }
 
 export function addMembership(collectionId: string, learningVocabularyEntryId: string): LibraryChange {
-  return (data) => hasMembership(data, collectionId, learningVocabularyEntryId) ? data : {
-    ...data,
-    memberships: [...data.memberships, { collection_id: collectionId, learning_vocabulary_entry_id: learningVocabularyEntryId }],
-    collections: adjustEntryCount(data.collections, collectionId, 1),
+  return (data) => {
+    if (hasMembership(data, collectionId, learningVocabularyEntryId)) return data;
+    const memberships = [...data.memberships, { collection_id: collectionId, learning_vocabulary_entry_id: learningVocabularyEntryId }];
+    return {
+      ...data,
+      memberships,
+      collections: adjustEntryCount(data.collections, collectionId, 1),
+      unfiledCount: Math.max(data.unfiledCount + unfiledDelta(data, memberships, learningVocabularyEntryId), 0),
+    };
   };
 }
 
 export function removeMembership(collectionId: string, learningVocabularyEntryId: string): LibraryChange {
-  return (data) => !hasMembership(data, collectionId, learningVocabularyEntryId) ? data : {
-    ...data,
-    memberships: data.memberships.filter((membership) => !(membership.collection_id === collectionId && membership.learning_vocabulary_entry_id === learningVocabularyEntryId)),
-    collections: adjustEntryCount(data.collections, collectionId, -1),
+  return (data) => {
+    if (!hasMembership(data, collectionId, learningVocabularyEntryId)) return data;
+    const memberships = data.memberships.filter((membership) => !(membership.collection_id === collectionId && membership.learning_vocabulary_entry_id === learningVocabularyEntryId));
+    return {
+      ...data,
+      memberships,
+      collections: adjustEntryCount(data.collections, collectionId, -1),
+      unfiledCount: data.unfiledCount + unfiledDelta(data, memberships, learningVocabularyEntryId),
+    };
   };
 }
 
@@ -63,7 +82,17 @@ export function replaceEntry(entry: LibraryEntry): LibraryChange {
 }
 
 export function removeEntry(entryId: string): LibraryChange {
-  return (data) => ({ ...data, entries: data.entries.filter((item) => item.id !== entryId) });
+  return (data) => {
+    const removed = data.entries.find((item) => item.id === entryId);
+    if (!removed) return data;
+    return {
+      ...data,
+      entries: data.entries.filter((item) => item.id !== entryId),
+      totalCount: Math.max(data.totalCount - 1, 0),
+      matchingCount: Math.max(data.matchingCount - 1, 0),
+      unfiledCount: Math.max(data.unfiledCount - Number(!isFiled(data.memberships, removed.learningVocabularyEntryId)), 0),
+    };
+  };
 }
 
 export function setEntryAudioClip(learningVocabularyEntryId: string, audioClipPath: string | null, audioClipDurationMs: number | null): LibraryChange {
@@ -71,6 +100,12 @@ export function setEntryAudioClip(learningVocabularyEntryId: string, audioClipPa
     ...data,
     entries: data.entries.map((item) => item.learningVocabularyEntryId === learningVocabularyEntryId ? { ...item, audioClipPath, audioClipDurationMs } : item),
   });
+}
+
+function capturedEntryMatches(filter: LibraryFilter, texts: string[]) {
+  if (filter.collectionId || filter.progress) return false;
+  const query = normalizeSearchText(filter.query);
+  return !query || texts.some((text) => normalizeSearchText(text).includes(query));
 }
 
 export function captureEntry({ expression, translation, answerLanguageTag, example, exampleTranslation, senseId, createNewSense }: { expression: string; translation: string; answerLanguageTag: string; example: string; exampleTranslation: string; senseId: string | null; createNewSense: boolean }): LibraryChange {
@@ -81,13 +116,19 @@ export function captureEntry({ expression, translation, answerLanguageTag, examp
     : [];
   const newSense: Sense = { id: optimisticId(), translations: [translationItem], examples: exampleItems };
   const entryId = optimisticId();
-  return (data) => {
+  return (data, filter) => {
     const key = normalizeSearchText(cleanExpression);
     const existing = data.entries.find((item) => normalizeSearchText(item.expression) === key);
+    if (!existing && !capturedEntryMatches(filter, [cleanExpression, translationItem.text])) {
+      return { ...data, totalCount: data.totalCount + 1, unfiledCount: data.unfiledCount + 1 };
+    }
     if (!existing) {
       return {
         ...data,
         entries: [{ id: entryId, learningVocabularyEntryId: optimisticId(), expression: cleanExpression, senses: [newSense], progressState: null, audioClipPath: null, audioClipDurationMs: null }, ...data.entries],
+        totalCount: data.totalCount + 1,
+        matchingCount: data.matchingCount + 1,
+        unfiledCount: data.unfiledCount + 1,
       };
     }
     const targetSenseId = createNewSense ? null : senseId ?? (existing.senses.length === 1 ? existing.senses[0].id : null);
