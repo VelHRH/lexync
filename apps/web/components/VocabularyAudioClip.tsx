@@ -409,6 +409,7 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
     if (!removedPath) return;
     recorder.setNotice('');
     const pending = onChange(setEntryAudioClip(entry.learningVocabularyEntryId, null, null));
+    const removing = toast.pending('Removing the Audio Clip…');
     const { error } = await supabase.rpc('set_vocabulary_entry_audio_clip', {
       p_audio_clip_duration_ms: null,
       p_audio_clip_path: null,
@@ -418,9 +419,10 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
       const failure = audioClipRemovalFailure(error);
       console.error(`Audio Clip removal failed (${failure.reason}) through set_vocabulary_entry_audio_clip`, error);
       pending.rollback();
-      toast.error(failure.notice);
+      removing.error(failure.notice);
       return;
     }
+    removing.dismiss();
     pending.settle();
     await supabase.storage.from(AUDIO_CLIP_BUCKET).remove([removedPath]);
   }

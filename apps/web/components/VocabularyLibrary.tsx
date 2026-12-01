@@ -84,7 +84,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const toast = useToast();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
   const allCollectionsSearchRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const normalizedQuery = normalizeSearchText(query);
   const requestedLibraryId = searchParams.get('library') || null;
@@ -141,6 +141,18 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     queueMicrotask(() => setShowAllCollections(false));
   }, [language.id]);
 
+  const canLoadMore = Boolean(snapshot.nextCursor) && !snapshot.loading && !snapshot.loadingMore && !snapshot.refreshing && !snapshot.error && normalizedQuery === searchedQuery;
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!canLoadMore || !sentinel) return;
+    const observer = new IntersectionObserver((items) => {
+      if (items.some((item) => item.isIntersecting)) void loadMoreLibrary(language.id);
+    }, { rootMargin: '0px 0px 800px 0px' });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [canLoadMore, language.id]);
+
   useEffect(() => {
     queueMicrotask(() => {
       if (new URLSearchParams(window.location.search).get('add') === '1') {
@@ -189,6 +201,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     if (!original) return;
     const submitted = draft;
     setDraft(null);
+    const saving = toast.pending(`Saving “${submitted.expression}”…`);
     const { error } = await mutateLibrary(language.id, replaceEntry(draftEntry(original, submitted)), () => supabase.rpc('update_vocabulary_entry', {
       p_expression: draft.expression,
       p_senses: draft.senses.map((sense) => ({
@@ -203,21 +216,26 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       p_vocabulary_entry_id: draft.id,
     }));
     if (error) {
-      toast.error(`Changes could not be saved. ${error.message}`);
+      saving.error(`Changes could not be saved. ${error.message}`);
       setDraft((current) => current ?? submitted);
-    }
+    } else saving.dismiss();
   }
 
 
   async function deleteEntry(entry: LibraryEntry) {
     setNotice('');
     setDraft(null);
+    const deleting = toast.pending(`Deleting “${entry.expression}”…`);
     const { error } = await mutateLibrary(language.id, removeEntry(entry.id), () => removeEntryRemotely(entry));
-    if (error) toast.error(`Vocabulary Entry could not be deleted. ${error.message}`);
-    else await onEntriesChanged();
+    if (error) deleting.error(`Vocabulary Entry could not be deleted. ${error.message}`);
+    else {
+      deleting.dismiss();
+      await onEntriesChanged();
+    }
   }
 
   async function changeMembership(entry: LibraryEntry, collection: Collection, member: boolean) {
+    const saving = toast.pending(member ? `Removing “${entry.expression}” from “${collection.name}”…` : `Adding “${entry.expression}” to “${collection.name}”…`);
     const change = member ? removeMembership(collection.id, entry.learningVocabularyEntryId) : addMembership(collection.id, entry.learningVocabularyEntryId);
     const { error } = await mutateLibrary(language.id, change, () => member
       ? supabase.rpc('remove_collection_membership', {
@@ -228,7 +246,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         p_collection_id: collection.id,
         p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
       }));
-    if (error) toast.error(`Collection membership could not be ${member ? 'removed' : 'added'}. ${error.message}`);
+    if (error) saving.error(`Collection membership could not be ${member ? 'removed' : 'added'}. ${error.message}`);
+    else saving.dismiss();
   }
 
   async function fileEntryIntoNewCollection(entry: LibraryEntry, name: string) {
@@ -237,13 +256,14 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       if (!isMember(entry, existing)) await changeMembership(entry, existing, false);
       return;
     }
+    const saving = toast.pending(`Creating “${name}”…`);
     const pendingId = optimisticId();
     const pending = changeLibrary(language.id, combineChanges(addCollection(pendingId, name), addMembership(pendingId, entry.learningVocabularyEntryId)));
     const created = await supabase.rpc('create_collection', { p_learning_language_id: language.id, p_name: name, p_library_id: shownLibraryId });
     const collectionId = (created.data as { id: string } | null)?.id;
     if (created.error || !collectionId) {
       pending.rollback();
-      toast.error(`The Collection could not be created. ${created.error?.message ?? ''}`.trim());
+      saving.error(`The Collection could not be created. ${created.error?.message ?? ''}`.trim());
       return;
     }
     confirmOptimisticId(pendingId, collectionId);
@@ -254,8 +274,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     });
     if (error) {
       pending.replace(addCollection(collectionId, name));
-      toast.error(`Collection membership could not be added. ${error.message}`);
-    }
+      saving.error(`Collection membership could not be added. ${error.message}`);
+    } else saving.dismiss();
     pending.settle();
   }
 
@@ -289,13 +309,14 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   }
 
   async function unpublishLibrary(library: LibrarySummary) {
+    const unpublishing = toast.pending(`Unpublishing “${library.name}”…`, { immediate: true });
     const { error } = await mutateLibrary(
       language.id,
       changeLibraries((items) => items.map((item) => item.id === library.id ? { ...item, published: false } : item)),
       () => supabase.rpc('unpublish_library', { p_library_id: library.id }),
     );
-    if (error) toast.error(`The Library could not be unpublished. ${error.message}`);
-    else toast.success(`“${library.name}” is private again.`);
+    if (error) unpublishing.error(`The Library could not be unpublished. ${error.message}`);
+    else unpublishing.success(`“${library.name}” is private again.`);
   }
 
   function selectLibrary(id: string) {
@@ -323,11 +344,13 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     const option = addableEntryOptions.find((item) => item.id === learningVocabularyEntryId);
     if (!option || !selectedCollection) return;
     setEntryToAddId('');
+    const saving = toast.pending(`Adding “${option.label}” to “${selectedCollection.name}”…`);
     const { error } = await mutateLibrary(language.id, addMembership(selectedCollection.id, option.id), () => supabase.rpc('add_collection_membership', {
       p_collection_id: selectedCollection.id,
       p_learning_vocabulary_entry_id: option.id,
     }));
-    if (error) toast.error(`${option.label} could not be filed into ${selectedCollection.name}. ${error.message}`);
+    if (error) saving.error(`${option.label} could not be filed into ${selectedCollection.name}. ${error.message}`);
+    else saving.dismiss();
   }
 
   async function practiseCollection(collectionId: string) {
@@ -348,13 +371,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       return;
     }
     router.push(`/lessons/${lessonId}`);
-  }
-
-  async function showMore() {
-    const shownBefore = visibleEntries.length;
-    await loadMoreLibrary(language.id);
-    if (librarySnapshot(language.id).nextCursor) return;
-    listRef.current?.querySelectorAll<HTMLElement>('summary')[shownBefore]?.focus();
   }
 
   function emptyStateCopy() {
@@ -462,7 +478,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       {selectedCollection && <div className="library-entry-add">
         <SearchablePicker id="library-entry-to-add" label="Vocabulary Entry to add" value={entryToAddId} options={addableEntryOptions} onChange={(id) => void addEntryToScopedCollection(id)} emptyMessage="No Vocabulary Entries match" disabled={!online} describedBy={offlineReason} />
       </div>}
-      <VocabularyCaptureDialog open={showForm} language={language} onCaptured={async (expression, clipNotice) => { toast.success(`Saved “${expression}” to your vocabulary.`); if (clipNotice) toast.error(clipNotice); await onEntriesChanged(); }} onClose={() => setShowForm(false)} onReopen={() => { setDraft(null); setShowForm(true); }} />
+      <VocabularyCaptureDialog open={showForm} language={language} onCaptured={onEntriesChanged} onClose={() => setShowForm(false)} onReopen={() => { setDraft(null); setShowForm(true); }} />
       {entryToDelete && <VocabularyEntryDeleteDialog entry={entryToDelete} onClose={() => setEntryToDelete(null)} onConfirm={(entry) => void deleteEntry(entry)} />}
       <CollectionDialogs
         languageId={language.id}
@@ -491,7 +507,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         <p>{noResultsMessage}</p>
       </div>}
       {snapshot.error && <p className="form-notice error" role="alert">{snapshot.error}</p>}
-      <div className="vocabulary-entry-list" ref={listRef}>
+      <div className="vocabulary-entry-list">
         {visibleEntries.map((entry) => <VocabularyEntryCard
           key={normalizeSearchText(entry.expression)}
           entry={entry}
@@ -518,8 +534,13 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           onClipChange={changeClip}
         />)}
       </div>
-      {snapshot.nextCursor && <div className="library-show-more">
-        <button className="secondary-button" type="button" aria-disabled={snapshot.loadingMore || snapshot.refreshing || undefined} aria-busy={snapshot.loadingMore} onClick={() => void showMore()}>{snapshot.loadingMore ? 'Loading more…' : 'Show more'}</button>
+      {snapshot.nextCursor && !snapshot.loading && <div className="library-load-more" ref={loadMoreRef} data-ui="library-load-more">
+        {snapshot.loadingMore && <div className="library-skeleton" aria-hidden="true">
+          <div className="skeleton library-skeleton-row" />
+          <div className="skeleton library-skeleton-row" />
+          <div className="skeleton library-skeleton-row" />
+        </div>}
+        {snapshot.error && !snapshot.loadingMore && <button className="secondary-button" type="button" onClick={() => void loadMoreLibrary(language.id)}>Try again</button>}
       </div>}
     </section>
   );
