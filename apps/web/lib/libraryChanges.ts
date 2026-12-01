@@ -87,7 +87,7 @@ export function captureEntry({ expression, translation, answerLanguageTag, examp
     if (!existing) {
       return {
         ...data,
-        entries: [...data.entries, { id: entryId, learningVocabularyEntryId: optimisticId(), expression: cleanExpression, senses: [newSense], progressState: null, audioClipPath: null, audioClipDurationMs: null }],
+        entries: [{ id: entryId, learningVocabularyEntryId: optimisticId(), expression: cleanExpression, senses: [newSense], progressState: null, audioClipPath: null, audioClipDurationMs: null }, ...data.entries],
       };
     }
     const targetSenseId = createNewSense ? null : senseId ?? (existing.senses.length === 1 ? existing.senses[0].id : null);
