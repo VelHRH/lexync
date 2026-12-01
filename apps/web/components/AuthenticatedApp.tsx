@@ -343,11 +343,13 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     const previousId = activeLanguage.id;
     setLanguageError('');
     setActiveLanguageId(languageId);
+    const target = languages.find((language) => language.id === languageId);
+    const switching = toast.pending(target ? `Switching to ${languageName(target.languageTag)}…` : 'Switching Learning Language…');
     const { error } = await supabase.rpc('set_active_learning_language', { p_learning_language_id: languageId });
     if (error) {
       setActiveLanguageId((current) => current === languageId ? previousId : current);
-      toast.error(`The Learning Language could not be switched. ${error.message}`);
-    }
+      switching.error(`The Learning Language could not be switched. ${error.message}`);
+    } else switching.dismiss();
   }
 
   async function addLanguage(event: React.FormEvent<HTMLFormElement>) {
@@ -365,13 +367,15 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     const pendingId = optimisticId();
     setLanguages((current) => [...current, { id: pendingId, languageTag }]);
     setLanguageDraft('');
+    const adding = toast.pending(`Adding ${languageName(languageTag)}…`);
     const { data, error } = await supabase.rpc('create_learning_language', { p_language_tag: languageTag });
     if (error) {
       setLanguages((current) => current.filter((language) => language.id !== pendingId));
       setLanguageDraft((current) => current || languageTag);
-      toast.error(`The Learning Language could not be added. ${error.message.includes('already exists') ? 'This Learning Language already exists.' : error.message}`);
+      adding.error(`The Learning Language could not be added. ${error.message.includes('already exists') ? 'This Learning Language already exists.' : error.message}`);
       return;
     }
+    adding.dismiss();
     const created = toLearningLanguage(data);
     setLanguages((current) => current.map((language) => language.id === pendingId ? created : language));
   }
@@ -383,6 +387,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     const fallbackId = languages.find((candidate) => candidate.id !== language.id && !isOptimisticId(candidate.id))?.id ?? '';
     setLanguages((current) => current.filter((candidate) => candidate.id !== language.id));
     if (previousActiveId === language.id) setActiveLanguageId(fallbackId);
+    const removing = toast.pending(`Removing ${languageName(language.languageTag)}…`);
     const { data, error } = await supabase.rpc('remove_learning_language', { p_learning_language_id: language.id });
     if (error) {
       setLanguages((current) => [
@@ -390,9 +395,10 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
         ...current.filter((candidate) => !previousLanguages.some((item) => item.id === candidate.id)),
       ]);
       if (previousActiveId === language.id) setActiveLanguageId((current) => current === fallbackId ? previousActiveId : current);
-      toast.error(`The Learning Language could not be removed. ${error.message}`);
+      removing.error(`The Learning Language could not be removed. ${error.message}`);
       return;
     }
+    removing.dismiss();
     setActiveLanguageId(data.activeLearningLanguageId);
   }
 
@@ -400,13 +406,15 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     const previous = activeLesson;
     lessonRequestId.current += 1;
     setActiveLesson(null);
+    const discarding = toast.pending('Discarding the Lesson…');
     const { error } = await supabase.rpc('discard_lesson', { p_lesson_id: lessonId });
     if (error) {
       lessonRequestId.current += 1;
       setActiveLesson((current) => current ?? previous);
-      toast.error(`The Lesson could not be discarded. ${error.message}`);
+      discarding.error(`The Lesson could not be discarded. ${error.message}`);
       return;
     }
+    discarding.dismiss();
     void refreshLessonState(learningLanguageId);
   }
 

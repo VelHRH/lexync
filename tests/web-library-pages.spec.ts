@@ -65,6 +65,10 @@ function expressions(page: Page) {
   return page.locator('summary h3');
 }
 
+function loadMore(page: Page) {
+  return page.locator('[data-ui="library-load-more"]');
+}
+
 function newest(from: number, to: number) {
   return Array.from({ length: from - to + 1 }, (_, index) => `palabra${String(from - index).padStart(2, '0')}`);
 }
@@ -84,7 +88,7 @@ async function chooseScope(page: Page, name: string | RegExp) {
 }
 
 test.describe('Library pages', () => {
-  test('loads 50 Vocabulary Entries at a time and shows more from the keyboard', async ({ page }) => {
+  test('loads 50 Vocabulary Entries at a time and loads more as the Learner scrolls', async ({ page }) => {
     const account = credentials('web-library-pages');
     const learner = await register(account);
     await seedEntries(learner, 55);
@@ -94,11 +98,11 @@ test.describe('Library pages', () => {
     await expect(expressions(page)).toHaveText(newest(55, 6));
     await expect(page.getByText('55 expressions', { exact: true })).toBeVisible();
 
-    const showMore = page.getByRole('button', { name: 'Show more' });
-    await showMore.focus();
-    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+
+    await expressions(page).last().scrollIntoViewIfNeeded();
     await expect(expressions(page)).toHaveText(newest(55, 1));
-    await expect(showMore).toHaveCount(0);
+    await expect(loadMore(page)).toHaveCount(0);
     await expect(page.getByText('55 expressions', { exact: true })).toBeVisible();
   });
 
@@ -120,7 +124,7 @@ test.describe('Library pages', () => {
     await search.fill('word 3');
     await expect(expressions(page)).toHaveText([...newest(39, 30), 'palabra03']);
     await expect(page.getByText('11 shown')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+    await expect(loadMore(page)).toHaveCount(0);
 
     await search.fill('');
     await expect(expressions(page)).toHaveCount(50);
@@ -131,8 +135,8 @@ test.describe('Library pages', () => {
     await chooseScope(page, /^Not in a Collection/);
     await expect(page.getByText('53 shown')).toBeVisible();
     await expect(expressions(page)).toHaveText(newest(55, 6));
-    await page.getByRole('button', { name: 'Show more' }).click();
+    await expressions(page).last().scrollIntoViewIfNeeded();
     await expect(expressions(page)).toHaveText(newest(55, 3));
-    await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+    await expect(loadMore(page)).toHaveCount(0);
   });
 });

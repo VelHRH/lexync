@@ -107,6 +107,36 @@ test.describe('Web mutation toasts', () => {
     await expect(toast).toHaveCount(0, { timeout: 7_000 });
   });
 
+  test('shows a saving toast as soon as the capture dialog closes and turns it into the confirmation', async ({ page }) => {
+    const account = credentials('web-toast-capture-pending');
+    await register(account);
+
+    await signIn(page, account);
+    await page.goto('/library');
+    let release = () => {};
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/rest/v1/rpc/capture_learning_language_entry', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.getByRole('button', { name: 'Add vocabulary' }).click();
+    await page.getByLabel('Expression').fill('descubrir');
+    await page.getByLabel('Answer Language').fill('en');
+    await page.getByLabel('Translation', { exact: true }).fill('to discover');
+    await page.getByRole('button', { name: 'Save Vocabulary Entry' }).click();
+    await expect(page.getByLabel('Expression')).toHaveCount(0);
+
+    const toast = toasts(page);
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toHaveText('Saving “descubrir”…');
+    await expect(toast).toHaveAttribute('data-tone', 'pending');
+
+    release();
+    await expect(toast).toHaveText('Saved “descubrir” to your vocabulary.');
+    await expect(toast).toHaveAttribute('data-tone', 'success');
+    await expect(toast).toHaveCount(1);
+  });
+
   test('keeps an error toast while it is hovered and lets the Learner close it', async ({ page }) => {
     const account = credentials('web-toast-error');
     const { client, pairIds } = await register(account);
@@ -134,6 +164,38 @@ test.describe('Web mutation toasts', () => {
     await expect(toast).toBeVisible();
     await toast.getByRole('button', { name: 'Dismiss' }).click();
     await expect(toast).toHaveCount(0);
+  });
+
+  test('shows a slow change as saving and turns that toast into its outcome', async ({ page }) => {
+    const account = credentials('web-toast-pending');
+    const { client, pairIds } = await register(account);
+    await seedEntryAndCollection(client, pairIds[0]);
+
+    await signIn(page, account);
+    await page.goto('/library');
+    await page.locator('summary').filter({ hasText: 'hola' }).getByRole('heading', { name: 'hola' }).click();
+    let release = () => {};
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/rest/v1/rpc/add_collection_membership', async (route) => {
+      await released;
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'XX000', message: 'Forced failure', details: null, hint: null }),
+      });
+    });
+    await failToFileHola(page);
+
+    const saving = toasts(page).filter({ hasText: 'Adding “hola” to “Travel”…' });
+    await expect(saving).toBeVisible();
+    await expect(saving).toHaveAttribute('data-tone', 'pending');
+    await expect(page.getByRole('status').filter({ has: saving })).toHaveAttribute('aria-live', 'polite');
+    await expect(saving.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
+
+    release();
+    await expect(saving).toHaveCount(0);
+    await expect(toasts(page)).toHaveCount(1);
+    await expect(toasts(page).filter({ hasText: 'Collection membership could not be added.' })).toHaveAttribute('data-tone', 'error');
   });
 
   test('stacks at most three toasts bottom-right on desktop and bottom-centre on a phone', async ({ page }) => {
