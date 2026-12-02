@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import type { FormEvent } from 'react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -399,6 +400,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           <p className="library-meta" data-ui="library-meta">
             <span>{languageLabel}</span>
             {shownLibrary?.published && <span>Published</span>}
+            {shownLibrary && shownLibrary.addCount > 0 && <span>{shownLibrary.addCount} {shownLibrary.addCount === 1 ? 'Learner' : 'Learners'} added</span>}
+            {shownLibrary?.sourceAuthorHandle && <span>Added from @{shownLibrary.sourceAuthorHandle}</span>}
             <span>{totalCount === 0 ? 'Nothing filed yet' : `${totalCount} ${totalCount === 1 ? 'expression' : 'expressions'}`}</span>
             {matchingCount !== totalCount && <strong>{matchingCount} shown</strong>}
             <span>{collections.length} {collections.length === 1 ? 'collection' : 'collections'}</span>
@@ -423,6 +426,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
               else setLibraryRequest(key === 'create' ? { kind: 'create', answerLanguageTag: shownLibrary.answerLanguageTag } : { kind: 'rename', library: shownLibrary });
             }}
           />}
+          <Link className="secondary-button" href="/catalogue">Catalogue</Link>
           <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
         </div>
       </div>

@@ -56,7 +56,7 @@ export function LibraryDialog({ languageId, request, onClose, onCreated }: { lan
       toast.error(`The Library could not be created. ${error?.message ?? ''}`.trim());
       return;
     }
-    const summary: LibrarySummary = { id: created.id, name: cleanName, description: description.trim() || null, answerLanguageTag: answerTag, isDefault: created.is_default === true, isPrimary: false, published: false, isCopy: false, entryCount: 0, collectionCount: 0 };
+    const summary: LibrarySummary = { id: created.id, name: cleanName, description: description.trim() || null, answerLanguageTag: answerTag, isDefault: created.is_default === true, isPrimary: false, published: false, isCopy: false, sourceAuthorHandle: null, addCount: 0, entryCount: 0, collectionCount: 0 };
     changeLibrary(languageId, changeLibraries((libraries) => libraries.some((item) => item.id === summary.id) ? libraries : [...libraries, summary])).settle();
     onCreated(created.id);
   }

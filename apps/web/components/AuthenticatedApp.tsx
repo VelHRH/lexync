@@ -7,13 +7,14 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useToast } from '@lexync/design-system/toast';
-import { clearLibraryStore } from '../lib/libraryStore';
+import { clearLibraryStore, refreshLibrary } from '../lib/libraryStore';
 import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { LearningLanguageOnboarding, type LearningLanguage } from './LearningLanguageOnboarding';
 import { BrandArtwork, BrandMark } from './BrandArtwork';
 import { NavigationIcon } from './NavigationIcon';
 import { VocabularyLibrary } from './VocabularyLibrary';
+import { LibraryCatalogue } from './LibraryCatalogue';
 import { ExtensionRecommendation } from './ExtensionRecommendation';
 import { LessonHistory } from './LessonHistory';
 import { LearningMaterials } from './LearningMaterials';
@@ -62,6 +63,7 @@ function toLearningLanguage(row: LearningLanguageRow): LearningLanguage {
 }
 
 function railSection(activeSection: string, pathname: string) {
+  if (pathname === '/catalogue') return 'Library';
   return pathname === '/lessons' || pathname.startsWith('/lessons/') ? 'Lessons' : activeSection;
 }
 
@@ -80,6 +82,7 @@ function sectionLabel(section: string) {
   if (normalized === 'profile') return 'Profile';
   if (normalized === 'progress') return 'Vocabulary Progress';
   if (normalized === 'settings') return 'Settings';
+  if (normalized === 'catalogue') return 'Catalogue';
   return destinations.find(([label]) => label.toLowerCase() === normalized)?.[0] ?? section;
 }
 
@@ -438,6 +441,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               <p className="eyebrow">{activeSection === 'Profile' ? 'Your learning across every Learning Language' : languageLabel}</p>
             </div>
             {activeSection === 'Profile' && <Link className="secondary-button" href="/settings">Settings</Link>}
+            {activeSection === 'Catalogue' && <Link className="secondary-button" href="/library">Back to Library</Link>}
           </div>}
           {activeSection === 'Dynamic Lesson' && <>
             <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
@@ -476,6 +480,10 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} />}
           {lessonError && activeSection === 'Lessons' && <p className="form-notice error" role="alert">Unable to load Lesson: {lessonError}</p>}
           {activeSection === 'Library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} languageLabel={languageName(activeLanguage.languageTag)} lessonInProgress={lessonInProgress} onEntriesChanged={() => refreshLessonState(activeLanguage.id)} language={activeLanguage} /></Suspense>}
+          {activeSection === 'Catalogue' && <LibraryCatalogue key={activeLanguage.id} activeLanguageTag={activeLanguage.languageTag} onLibraryAdded={(added) => {
+            if (languages.some((language) => language.id === added.learningLanguageId)) void refreshLibrary(added.learningLanguageId);
+            else void loadLanguages();
+          }} />}
           {activeSection === 'Vocabulary Progress' && <VocabularyProgressSurface key={`vocabulary-progress-surface-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} />}
           {activeSection === 'Lesson history' && <LessonHistory key={activeLanguage.id} learningLanguageId={activeLanguage.id} learningLanguageTag={activeLanguage.languageTag} />}
           {activeSection === 'Settings' && <section className="panel pair-management" aria-labelledby="learning-languages-heading">
@@ -513,7 +521,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               </div>
             </div>
           </section>}
-          {!['Dynamic Lesson', 'Lesson history', 'Lessons', 'Learning Materials', 'Library', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
+          {!['Dynamic Lesson', 'Lesson history', 'Lessons', 'Learning Materials', 'Library', 'Catalogue', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
         </section>
       </div>
     </main>
