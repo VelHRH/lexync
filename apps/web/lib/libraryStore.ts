@@ -10,7 +10,7 @@ export type Sense = { id: string; translations: Translation[]; examples: Example
 export type LibraryEntry = { id: string; learningVocabularyEntryId: string; expression: string; senses: Sense[]; progressState: VocabularyProgressState | null; audioClipPath: string | null; audioClipDurationMs: number | null };
 export type Collection = { id: string; name: string; entryCount: number; eligibleSenseCount: number; canPractise: boolean };
 export type Membership = { collection_id: string; learning_vocabulary_entry_id: string };
-export type LibrarySummary = { id: string; name: string; description: string | null; answerLanguageTag: string; isDefault: boolean; isPrimary: boolean; published: boolean; isCopy: boolean; sourceAuthorHandle: string | null; addCount: number; entryCount: number; collectionCount: number };
+export type LibrarySummary = { id: string; name: string; description: string | null; answerLanguageTag: string; isDefault: boolean; isPrimary: boolean; published: boolean; isCopy: boolean; sourceAuthorUsername: string | null; addCount: number; entryCount: number; collectionCount: number };
 
 export type LibraryFilter = { libraryId: string | null; query: string; collectionId: string | null; unfiled: boolean; progress: VocabularyProgressState | null };
 
@@ -314,7 +314,7 @@ function parseLibraries(value: unknown): LibrarySummary[] {
     isPrimary: item.is_primary === true,
     published: item.visibility === 'published',
     isCopy: item.is_copy === true,
-    sourceAuthorHandle: typeof item.source_author_handle === 'string' ? item.source_author_handle : null,
+    sourceAuthorUsername: typeof item.source_author_username === 'string' ? item.source_author_username : null,
     addCount: asCount(item.add_count),
     entryCount: asCount(item.entry_count),
     collectionCount: asCount(item.collection_count),

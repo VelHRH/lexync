@@ -1,14 +1,21 @@
 begin;
 
-select plan(19);
+select plan(22);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, raw_user_meta_data)
 values
-  ('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', 'author@example.test'),
-  ('b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', 'reader@example.test');
+  ('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', 'author@example.test', '{}'::jsonb),
+  ('b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', 'reader@example.test', '{"username": "Night_Owl"}'::jsonb),
+  ('c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3', 'late@example.test', '{"username": "night_owl"}'::jsonb);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', true);
+
+select is(
+  public.username(),
+  '{"username": "learner-a1a1a1a1", "confirmed": true}'::jsonb,
+  'a Learner who signs up without a username gets a generated one'
+);
 
 select public.create_learning_language('es');
 
@@ -29,26 +36,18 @@ select is(
   'a Library is private by default'
 );
 
-select is(public.public_handle(), null, 'a Learner has no Public Handle until they choose one');
-
 select throws_ok(
-  format($$select public.publish_library(%L)$$, (select id from travel)),
+  $$select public.set_username('a b')$$,
   'P0001',
-  'Choose a Public Handle before publishing a Library.',
-  'publishing requires a Public Handle'
+  'A username uses 3 to 30 letters, digits, underscores or hyphens.',
+  'a username must be well formed'
 );
 
-select throws_ok(
-  $$select public.set_public_handle('a b')$$,
-  'P0001',
-  'A Public Handle uses 3 to 30 letters, digits, underscores or hyphens.',
-  'a Public Handle must be well formed'
-);
-
-select is(public.set_public_handle('  Fox_Reader  '), 'Fox_Reader', 'a Learner chooses a Public Handle');
-select is(public.public_handle(), 'Fox_Reader', 'the chosen Public Handle is read back');
-select is(public.set_public_handle('fox-reader-2'), 'fox-reader-2', 'a Learner can change their Public Handle');
-select lives_ok($$select public.set_public_handle('Fox_Reader')$$, 'a Learner can take back their own earlier Public Handle');
+select is(public.set_username('  Fox_Reader  '), 'Fox_Reader', 'a Learner chooses a username');
+select is(public.username()->>'username', 'Fox_Reader', 'the chosen username is read back');
+select is(public.set_username('fox-reader-2'), 'fox-reader-2', 'a Learner can change their username');
+select lives_ok($$select public.set_username('Fox_Reader')$$, 'a Learner can take back their own earlier username');
+select is(public.username_available('FOX_READER'), true, 'a Learner''s own username counts as available to them');
 
 select throws_ok(
   format($$select public.publish_library(%L)$$, (select id from travel)),
@@ -89,13 +88,23 @@ select throws_ok(
 
 select set_config('request.jwt.claim.sub', 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', true);
 
+select is(public.username()->>'username', 'Night_Owl', 'a Learner keeps the username they chose at sign-up');
+
 select throws_ok(
   format($$select public.unpublish_library(%L)$$, (select id from travel)),
   'P0001',
   'Library is unavailable.',
   'another Learner cannot unpublish a Library'
 );
-select is((select count(*) from public.learner_profiles), 0::bigint, 'another Learner cannot read a Public Handle row');
+select is((select count(*) from public.learner_profiles), 1::bigint, 'a Learner reads only their own profile row');
+
+select set_config('request.jwt.claim.sub', 'c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3', true);
+
+select is(
+  public.username()->>'username',
+  'learner-c3c3c3c3c3',
+  'a username taken at sign-up falls back to a generated one'
+);
 
 select set_config('request.jwt.claim.sub', 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', true);
 
@@ -112,13 +121,14 @@ select is(
 
 select set_config('request.jwt.claim.sub', 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', true);
 
+select is(public.username_available('fox_reader'), false, 'a username is unavailable regardless of letter case');
 select throws_ok(
-  $$select public.set_public_handle('fox_reader')$$,
+  $$select public.set_username('fox_reader')$$,
   'P0001',
-  'That Public Handle is taken.',
-  'a Public Handle is unique regardless of letter case'
+  'That username is taken.',
+  'a username is unique regardless of letter case'
 );
-select is(public.public_handle(), null, 'a refused Public Handle is not assigned');
+select is(public.username()->>'username', 'Night_Owl', 'a refused username is not assigned');
 
 select throws_ok(
   $$select email from auth.users$$,

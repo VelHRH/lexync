@@ -26,12 +26,15 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { DailyStreakBadge } from './DailyStreak';
 import { LearnerProfile } from './LearnerProfile';
+import { UsernameForm, UsernameOnboarding } from './UsernameForm';
+import { fetchUsername, type LearnerUsername } from '../lib/username';
 import { isOptimisticId, optimisticId } from '../lib/libraryChanges';
 
 const destinations = [
   ['Lessons', '/lessons'],
   ['Learning Materials', '/materials'],
-  ['Library', '/library'],
+  ['My library', '/library'],
+  ['Catalogue', '/catalogue'],
 ] as const;
 
 const navigationShortLabels: Record<string, string> = { 'Learning Materials': 'Materials' };
@@ -63,7 +66,6 @@ function toLearningLanguage(row: LearningLanguageRow): LearningLanguage {
 }
 
 function railSection(activeSection: string, pathname: string) {
-  if (pathname === '/catalogue') return 'Library';
   return pathname === '/lessons' || pathname.startsWith('/lessons/') ? 'Lessons' : activeSection;
 }
 
@@ -82,7 +84,7 @@ function sectionLabel(section: string) {
   if (normalized === 'profile') return 'Profile';
   if (normalized === 'progress') return 'Vocabulary Progress';
   if (normalized === 'settings') return 'Settings';
-  if (normalized === 'catalogue') return 'Catalogue';
+  if (normalized === 'library') return 'My library';
   return destinations.find(([label]) => label.toLowerCase() === normalized)?.[0] ?? section;
 }
 
@@ -176,6 +178,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const [lessonError, setLessonError] = useState('');
   const [languageDraft, setLanguageDraft] = useState('');
   const [readyMaterialCount, setReadyMaterialCount] = useState<number | null>(null);
+  const [username, setUsername] = useState<LearnerUsername | null | undefined>(undefined);
 
   const lessonRequestId = useRef(0);
   const materialRequestId = useRef(0);
@@ -270,6 +273,15 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   }, [learnerId, loadLanguages]);
 
   useEffect(() => {
+    if (!learnerId) return;
+    let active = true;
+    void fetchUsername().then((result) => {
+      if (active) setUsername(result);
+    });
+    return () => { active = false; };
+  }, [learnerId]);
+
+  useEffect(() => {
     if (!session || !effectiveLessonLanguageId) return;
     queueMicrotask(() => void refreshLessonState(effectiveLessonLanguageId));
     queueMicrotask(() => void refreshReadyMaterialCount(effectiveLessonLanguageId));
@@ -309,6 +321,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
 
   if (loading) return <>{publicContent ?? (onboardingPath ? <OnboardingLoadingShell message="Opening your private learning space…" /> : <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Opening your private library…" />)}</>;
   if (!session) return <>{publicContent ?? (onboardingPath ? <OnboardingLoadingShell message="Opening sign in…" /> : <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Opening sign in…" />)}</>;
+  if (username && !username.confirmed) return <UsernameOnboarding suggested={username.username} onSaved={(saved) => setUsername({ username: saved, confirmed: true })} />;
   if (languagesLoading) return onboardingPath ? <OnboardingLoadingShell message="Loading your Learning Languages…" /> : <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Loading your Learning Languages..." />;
   if (languageError && languages.length === 0) return onboardingPath
     ? <OnboardingLoadingShell message={`Unable to load your Learning Languages: ${languageError}`} alert />
@@ -428,20 +441,19 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
         <LanguageSwitcher languages={languages.filter((language) => !isOptimisticId(language.id))} value={displayedLanguage.id} onChange={(languageId) => void setActiveLanguage(languageId)} />
         <div className="profile-region" data-ui="profile-account" aria-label="Profile and account controls">
           <Link aria-current={activeSection === 'Profile' ? 'page' : undefined} aria-label="Profile" className="profile-button" href="/profile">
-            <span aria-hidden="true" className="profile-initial">{(session.user.email ?? '?').trim().charAt(0).toUpperCase()}</span>
+            <span aria-hidden="true" className="profile-initial">{(username?.username ?? session.user.email ?? '?').trim().charAt(0).toUpperCase()}</span>
             <span className="profile-button-label">Profile</span>
           </Link>
         </div>
       </AppSidebar>
       <div className="app-main">
         <section className={`app-content app-content-canvas${activeSection === 'Dynamic Lesson' ? ' app-content-focused' : ''}`} aria-labelledby="app-heading">
-          {activeSection === 'Dynamic Lesson' || activeSection === 'Library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
+          {activeSection === 'Dynamic Lesson' || activeSection === 'My library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
             <div className="page-heading-text">
               <h1 id="app-heading">{activeSection}</h1>
               <p className="eyebrow">{activeSection === 'Profile' ? 'Your learning across every Learning Language' : languageLabel}</p>
             </div>
             {activeSection === 'Profile' && <Link className="secondary-button" href="/settings">Settings</Link>}
-            {activeSection === 'Catalogue' && <Link className="secondary-button" href="/library">Back to Library</Link>}
           </div>}
           {activeSection === 'Dynamic Lesson' && <>
             <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
@@ -478,7 +490,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           </div>}
           {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} />}
           {lessonError && activeSection === 'Lessons' && <p className="form-notice error" role="alert">Unable to load Lesson: {lessonError}</p>}
-          {activeSection === 'Library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} languageLabel={languageName(activeLanguage.languageTag)} lessonInProgress={lessonInProgress} onEntriesChanged={() => refreshLessonState(activeLanguage.id)} language={activeLanguage} /></Suspense>}
+          {activeSection === 'My library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} languageLabel={languageName(activeLanguage.languageTag)} lessonInProgress={lessonInProgress} onEntriesChanged={() => refreshLessonState(activeLanguage.id)} language={activeLanguage} /></Suspense>}
           {activeSection === 'Catalogue' && <LibraryCatalogue key={activeLanguage.id} activeLanguageTag={activeLanguage.languageTag} onLibraryAdded={(added) => {
             if (languages.some((language) => language.id === added.learningLanguageId)) void refreshLibrary(added.learningLanguageId);
             else void loadLanguages();
@@ -515,12 +527,16 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               <dl className="detail-list">
                 <div><dt>Signed in as</dt><dd className="profile-email">{session.user.email}</dd></div>
               </dl>
+              {username && <UsernameForm key={username.username} initial={username.username} submitLabel="Save username" savingLabel="Saving…" onSaved={(saved) => {
+                setUsername({ username: saved, confirmed: true });
+                toast.success(`Your username is now @${saved}.`);
+              }} />}
               <div className="panel-actions">
                 <button className="secondary-button danger" type="button" onClick={signOut}>Sign out</button>
               </div>
             </div>
           </section>}
-          {!['Dynamic Lesson', 'Lesson history', 'Lessons', 'Learning Materials', 'Library', 'Catalogue', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
+          {!['Dynamic Lesson', 'Lesson history', 'Lessons', 'Learning Materials', 'My library', 'Catalogue', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
         </section>
       </div>
     </main>

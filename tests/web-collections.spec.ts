@@ -223,7 +223,7 @@ test.describe('web Collections', () => {
     await expect(navigation.getByRole('link', { name: 'Collections', exact: true })).toHaveCount(0);
     await expect(navigation.getByRole('link', { name: 'Lessons', exact: true })).toBeVisible();
     await expect(navigation.getByRole('link', { name: materialsLinkName })).toBeVisible();
-    await expect(navigation.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'My library', exact: true })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
     const response = await page.goto('/collections');
@@ -630,13 +630,13 @@ test.describe('web Collections', () => {
     await expect(page.getByRole('heading', { name: 'This Collection is empty.' })).toBeVisible();
     await expect(page.getByText('No vocabulary entries in “Empty shelf”.', { exact: true })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'This Collection is empty.' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Library' }).getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'My library' }).getByRole('alert')).toHaveCount(0);
 
     await chooseCollection(page, 'Not in a Collection');
     await expect(page).toHaveURL('/library?collection=none');
     await expect(page.getByRole('heading', { name: 'Nothing outside your Collections.' })).toBeVisible();
     await expect(page.getByText('No Vocabulary Entries are outside a Collection.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Library' }).getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'My library' }).getByRole('alert')).toHaveCount(0);
   });
 
   test('keeps the Collection scope in the page address across a reload', async ({ page }) => {

@@ -42,23 +42,23 @@ A word or phrase in a Learning Language. Capitalization, Unicode representation,
 
 ## Library
 
-A named, Learner-owned partition of vocabulary within one Learning Language. It declares one Answer Language and may carry a description. Every Vocabulary Entry and every Collection belongs to exactly one Library. A Learner may keep several Libraries for the same Language Pair. A Library is private, visible only to its owner, until its owner publishes it.
+A named, Learner-owned partition of vocabulary within one Learning Language. A Learner's own Libraries are presented together as My library. It declares one Answer Language and may carry a description. Every Vocabulary Entry and every Collection belongs to exactly one Library. A Learner may keep several Libraries for the same Language Pair. A Library is private, visible only to its owner, until its owner publishes it.
 
 ## Published Library
 
-A Library its owner has made available to other Learners. Publishing needs a Public Handle and at least 10 Vocabulary Entries, and the owner can unpublish at any time. It shares Expressions, Senses with Translations in the Library's Answer Language, Examples with Example Translations in that language, and Collections. Audio Clips, learning progress, Learning Materials, Translations in other Answer Languages, and the owner's email never leave the account.
+A Library its owner has made available to other Learners. Publishing needs at least 10 Vocabulary Entries, and the owner can unpublish at any time. It always shows its author's Username. It shares Expressions, Senses with Translations in the Library's Answer Language, Examples with Example Translations in that language, Collections, and Audio Clips. Learning progress, Learning Materials, Translations in other Answer Languages, and the owner's email never leave the account.
 
 ## Library Copy
 
-A Library a Learner added from another Learner's Published Library. It holds its own Vocabulary Entries and progress, keeps only what the Published Library shares (no Audio Clips, progress or Lesson history), remembers its source and author, and survives the source being unpublished or deleted. A Learner adds a given Published Library at most once, never their own, and a Library Copy can never be published itself.
+A Library a Learner added from another Learner's Published Library. It holds its own Vocabulary Entries and progress, keeps only what the Published Library shares (no progress or Lesson history), remembers its source and author, and survives the source being unpublished or deleted. Its Vocabulary Entries play the author's Audio Clips rather than copies of them: a clip the author replaces or removes is replaced or removed in the Library Copy too, and the clips are unavailable while the source is unpublished or hidden and gone once it is deleted. Recording or removing a clip on a Library Copy's Vocabulary Entry stops it following the author's. A Learner adds a given Published Library at most once, never their own, and a Library Copy can never be published itself.
 
 ## Catalogue
 
-The listing of Published Libraries other Learners can browse, filtered by Language Pair, sorted by popularity or by newest, and searched by Library name. Hidden Libraries never appear in it. A Library's popularity is its add count: the number of distinct Learners who added it.
+The listing of Published Libraries other Learners can browse in the Active Learning Language, across every Answer Language, sorted by popularity or by newest, and searched by Library name. Hidden Libraries never appear in it. A Library's popularity is its add count: the number of distinct Learners who added it.
 
-## Public Handle
+## Username
 
-The unique name, compared without regard to letter case, under which a Learner's Published Libraries appear to other Learners. It replaces the email, which is never shown to other Learners.
+The unique name, compared without regard to letter case, that every Learner has and under which their Published Libraries appear to other Learners. A Learner chooses it when signing up and can change it at any time; an account created without one gets a generated Username. It replaces the email, which is never shown to other Learners.
 
 ## Default Library
 
@@ -86,7 +86,7 @@ A Learner's rendering of one Example's sentence in exactly one Answer Language. 
 
 ## Audio Clip
 
-Optional private audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced. A Vocabulary Entry has at most one Audio Clip, and may have none. The Learner may replace or remove it at any time; nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
+Optional audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced. It is private unless it belongs to a Published Library. A Vocabulary Entry has at most one Audio Clip, and may have none. The Learner may replace or remove it at any time; apart from a Library Copy following its author's clips, nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
 
 ## Card
 

@@ -5,7 +5,8 @@ import { useToast } from '@lexync/design-system/toast';
 import { useModalDialog } from '../hooks/useModalDialog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { addCatalogueLibrary, fetchCataloguePreview, type AddedLibrary, type CatalogueLibrary, type CataloguePreview } from '../lib/catalogue';
-import { catalogueMeta, languagePairLabel } from './LibraryCatalogue';
+import { CatalogueAuthor, catalogueMeta } from './LibraryCatalogue';
+import { AudioClipPlayer } from './VocabularyAudioClip';
 
 export function CatalogueLibraryPreview({ library, onAdded, onClose }: { library: CatalogueLibrary; onAdded: (added: AddedLibrary) => void; onClose: () => void }) {
   const dialogRef = useModalDialog();
@@ -50,18 +51,18 @@ export function CatalogueLibraryPreview({ library, onAdded, onClose }: { library
       setAddError(result.error);
       return;
     }
-    pending.success(`“${library.name}” is in your Libraries.`);
+    pending.success(`“${library.name}” is in My library.`);
     onAdded(result);
   }
 
-  const addLabel = library.added ? 'Added' : adding ? 'Adding…' : 'Add to my Libraries';
-  const reason = library.own ? 'This is your own Library.' : library.added ? 'You already added this Library. Find it in your Library switcher.' : !online ? 'You are offline. Adding requires a connection.' : '';
+  const addLabel = library.added ? 'Added' : adding ? 'Adding…' : 'Add to My library';
+  const reason = library.own ? 'This is your own Library.' : library.added ? 'You already added this Library. Find it in My library.' : !online ? 'You are offline. Adding requires a connection.' : '';
 
   return <dialog className="collection-dialog catalogue-preview" data-ui="catalogue-preview" ref={dialogRef} aria-labelledby="catalogue-preview-heading" onCancel={(event) => { event.preventDefault(); onClose(); }} onClose={onClose}>
     <header className="catalogue-preview-header">
       <h2 id="catalogue-preview-heading">{library.name}</h2>
+      <CatalogueAuthor library={library} />
       <p className="library-meta">
-        <span>{languagePairLabel(library)}</span>
         {catalogueMeta(library).map((part) => <span key={part}>{part}</span>)}
       </p>
       {library.description && <p className="catalogue-preview-description">{library.description}</p>}
@@ -79,7 +80,10 @@ export function CatalogueLibraryPreview({ library, onAdded, onClose }: { library
         <h3 id="catalogue-preview-entries">Vocabulary Entries</h3>
         <ul className="catalogue-preview-entries" aria-label="Vocabulary Entries">
           {preview.entries.map((entry, entryIndex) => <li key={`${entry.expression}-${entryIndex}`}>
-            <p className="catalogue-preview-expression">{entry.expression}</p>
+            <div className="catalogue-preview-entry-head">
+              <p className="catalogue-preview-expression">{entry.expression}</p>
+              {entry.audioClipPath && <AudioClipPlayer dataUi="catalogue-preview-audio-clip" durationMs={entry.audioClipDurationMs} expression={entry.expression} path={entry.audioClipPath} />}
+            </div>
             {entry.senses.map((sense, senseIndex) => <div className="catalogue-preview-sense" key={senseIndex}>
               <p>{sense.translations.join(', ')}</p>
               {sense.examples.map((example) => <blockquote key={example.text}>

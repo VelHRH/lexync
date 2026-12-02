@@ -143,7 +143,7 @@ test.describe('web Library data lifetime', () => {
     await expect(page).toHaveURL('/lessons');
     await clickNavLink(page, materialsLinkName);
     await expect(page).toHaveURL('/materials');
-    await clickNavLink(page, 'Library');
+    await clickNavLink(page, 'My library');
     await expect(page).toHaveURL('/library');
 
     await expect(page.locator('summary').filter({ hasText: 'casa' })).toBeVisible();
@@ -257,7 +257,7 @@ test.describe('web Library data lifetime', () => {
 
     await clickNavLink(page, materialsLinkName);
     await expect(page).toHaveURL('/materials');
-    await clickNavLink(page, 'Library');
+    await clickNavLink(page, 'My library');
     await expect(page).toHaveURL('/library');
     entry = await ensureEntryExpanded(page, 'casa');
     await expect(entry.getByRole('button', { name: 'Remove casa from Travel' })).toBeVisible();
@@ -359,7 +359,7 @@ test.describe('web Library data lifetime', () => {
     libraryRequests.reset();
     await clickNavLink(page, 'Lessons');
     await expect(page).toHaveURL('/lessons');
-    await clickNavLink(page, 'Library');
+    await clickNavLink(page, 'My library');
     await expect(page).toHaveURL('/library');
     await expect(page.locator('summary').filter({ hasText: 'casa' })).toBeVisible();
     await expect(page.locator('summary').filter({ hasText: 'perro' })).toHaveCount(0);
@@ -370,7 +370,7 @@ test.describe('web Library data lifetime', () => {
     libraryRequests.reset();
     await clickNavLink(page, 'Lessons');
     await expect(page).toHaveURL('/lessons');
-    await clickNavLink(page, 'Library');
+    await clickNavLink(page, 'My library');
     await expect(page).toHaveURL('/library');
     await expect(page.locator('summary').filter({ hasText: 'perro' })).toBeVisible();
     expect(libraryRequests.count()).toBeGreaterThan(0);
@@ -433,7 +433,7 @@ test.describe('web Library data lifetime', () => {
     pageRequests.reset();
     await clickNavLink(page, 'Lessons');
     await expect(page).toHaveURL('/lessons');
-    await clickNavLink(page, 'Library');
+    await clickNavLink(page, 'My library');
     await expect(page.locator('[data-ui="entry-progress-state"]')).toHaveCount(expressions.length);
     expect(pageRequests.count(), 'a fresh Library page is reused when returning to the Library').toBe(0);
 
