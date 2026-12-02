@@ -50,7 +50,11 @@ A Library its owner has made available to other Learners. Publishing needs a Pub
 
 ## Library Copy
 
-A Library a Learner added from another Learner's Published Library. It remembers its source and can never be published itself.
+A Library a Learner added from another Learner's Published Library. It holds its own Vocabulary Entries and progress, keeps only what the Published Library shares (no Audio Clips, progress or Lesson history), remembers its source and author, and survives the source being unpublished or deleted. A Learner adds a given Published Library at most once, never their own, and a Library Copy can never be published itself.
+
+## Catalogue
+
+The listing of Published Libraries other Learners can browse, filtered by Language Pair, sorted by popularity or by newest, and searched by Library name. Hidden Libraries never appear in it. A Library's popularity is its add count: the number of distinct Learners who added it.
 
 ## Public Handle
 
