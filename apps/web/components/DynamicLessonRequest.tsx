@@ -14,13 +14,7 @@ class DynamicLessonRequestError extends Error {
   }
 }
 
-const starters = [
-  'Practise the past tense the way it is used in my reading',
-  'Work on the long sentences I keep losing track of',
-  'Drill the words I keep mixing up',
-];
-
-export function DynamicLessonRequest({ accessToken, learningLanguageId, readyMaterialCount, activeLessonId, onLessonCreated, onDiscardLesson }: { accessToken: string; learningLanguageId: string; readyMaterialCount: number | null; activeLessonId: string | null; onLessonCreated: () => void; onDiscardLesson: (lessonId: string) => void }) {
+export function DynamicLessonRequest({ accessToken, learningLanguageId, readyMaterialCount, activeLessonId, vocabularyLessonAvailable, onLessonCreated, onDiscardLesson }: { accessToken: string; learningLanguageId: string; readyMaterialCount: number | null; activeLessonId: string | null; vocabularyLessonAvailable: boolean; onLessonCreated: () => void; onDiscardLesson: (lessonId: string) => void }) {
   const online = useOnlineStatus();
   const router = useRouter();
   const [practiceRequest, setPracticeRequest] = useState('');
@@ -88,9 +82,7 @@ export function DynamicLessonRequest({ accessToken, learningLanguageId, readyMat
   return <section className="dynamic-lesson-request" data-ui="dynamic-lesson-request" aria-labelledby="dynamic-lesson-heading" aria-busy={submitting || undefined}>
     <div className="dynamic-lesson-request-heading">
       <h2 id="dynamic-lesson-heading">{activeLessonId ? 'Finish your Lesson first' : 'What do you want to practise?'}</h2>
-      <p>{activeLessonId
-        ? 'Lexync keeps one Lesson at a time, so this one is waiting for you before a new one can be built.'
-        : 'Lexync builds a Lesson from everything you have been reading in this Learning Language.'}</p>
+      {activeLessonId && <p>Lexync keeps one Lesson at a time, so this one is waiting for you before a new one can be built.</p>}
     </div>
     {activeLessonId ? <div className="dynamic-lesson-blocked" data-ui="dynamic-lesson-blocked">
       <p role="status">You have a Lesson in progress.</p>
@@ -105,22 +97,18 @@ export function DynamicLessonRequest({ accessToken, learningLanguageId, readyMat
     : <form className="dynamic-lesson-request-form" onSubmit={submitRequest}>
       <div className="composer">
         <label className="visually-hidden" htmlFor="practice-request">What do you want to practise?</label>
-        <textarea id="practice-request" aria-describedby="practice-request-help" placeholder="The past tense in the article I saved yesterday…" rows={2} value={practiceRequest} onChange={(event) => setPracticeRequest(event.target.value)} disabled={!online} />
+        <textarea id="practice-request" placeholder="The past tense in the article I saved yesterday…" rows={2} value={practiceRequest} onChange={(event) => setPracticeRequest(event.target.value)} disabled={!online} />
         <button className="composer-send" type="submit" aria-label="Create lesson" disabled={blocked}>
           <span aria-hidden="true">↑</span>
         </button>
       </div>
-      <p className="composer-help" id="practice-request-help">Describe it in your own words, for example the ideas or wording you want to work on.</p>
-      <ul className="composer-starters" aria-label="Request ideas">
-        {starters.map((starter) => <li key={starter}>
-          <button className="composer-starter" type="button" disabled={!online} onClick={() => setPracticeRequest(starter)}>{starter}</button>
-        </li>)}
-      </ul>
       {answerLanguageRequired && <div className="composer-field">
         <label htmlFor="practice-answer-language">Language you want to answer in</label>
         <input id="practice-answer-language" aria-describedby="practice-answer-language-help" value={answerLanguageTag} onChange={(event) => setAnswerLanguageTag(event.target.value)} disabled={!online} />
         <p className="composer-help" id="practice-answer-language-help">Enter a language tag such as en or uk.</p>
       </div>}
+      <p className="composer-or" aria-hidden="true">or</p>
+      <Link className="secondary-button composer-alternative" data-ui="front-door-vocabulary-lesson" href="/lessons/vocabulary" aria-disabled={!vocabularyLessonAvailable || undefined} tabIndex={vocabularyLessonAvailable ? undefined : -1}>Start a Vocabulary Lesson</Link>
     </form>}
     {!activeLessonId && !submitting && (!online ? <p className="form-notice" role="status">You are offline. Creating a Lesson from your Learning Materials requires a connection.</p>
       : readyMaterialCount === 0 ? <p className="form-notice" role="status">Add a Learning Material and wait for it to be ready before creating a Lesson from it. <Link className="text-link" href="/materials">Open Learning Materials</Link></p>

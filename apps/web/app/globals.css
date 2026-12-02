@@ -362,12 +362,10 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .composer-send { display: grid; flex: 0 0 auto; width: 2.75rem; height: 2.75rem; place-items: center; border: 0; border-radius: var(--lexync-radius-pill); background: var(--web-primary); color: var(--lexync-color-white); font-size: var(--lexync-type-size-lg); cursor: pointer; transition: background var(--web-state), box-shadow var(--web-state); }
 .composer-send:hover:not(:disabled) { background: var(--web-primary-hover); }
 .composer-send:disabled { background: var(--web-dim); color: var(--web-muted); cursor: not-allowed; }
-.composer-starters { display: grid; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
-.composer-starter { width: 100%; min-height: 2.75rem; padding: .7rem 1rem; border: var(--lexync-border-hairline) solid var(--web-glass-border); border-radius: var(--lexync-radius-pill); background: var(--web-glass); color: var(--web-ink); font-family: var(--lexync-type-family-body); font-size: var(--lexync-type-size-sm); text-align: left; cursor: pointer; transition: background var(--web-state), box-shadow var(--web-state); }
-.composer-starter:hover:not(:disabled) { background: var(--web-surface); box-shadow: var(--web-lift-low); }
-.composer-starter:disabled { color: var(--web-muted); cursor: not-allowed; }
-.front-door-lessons { width: min(100%, 44rem); margin: .75rem auto 0; text-align: center; }
-.front-door-lessons .text-button { display: inline-block; padding: .75rem; }
+.composer-or { display: flex; align-items: center; gap: 1rem; margin: .75rem 0 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); }
+.composer-or::before, .composer-or::after { flex: 1 1 auto; height: var(--lexync-border-hairline); background: var(--web-line); content: ''; }
+.composer-alternative { justify-self: center; min-width: 16rem; }
+.composer-alternative[aria-disabled='true'] { pointer-events: none; }
 .composer-footer .primary-button { flex: 0 0 auto; min-width: 11rem; }
 .composer-scope { margin: 0; color: var(--web-muted); font-family: var(--lexync-type-family-body); font-size: var(--lexync-type-size-xs); font-weight: var(--lexync-type-weight-bold); letter-spacing: var(--lexync-type-tracking-wide); text-align: center; text-transform: uppercase; }
 .composer-field { display: grid; gap: .45rem; padding: 1rem 1.1rem; border: var(--lexync-border-hairline) solid var(--web-line); border-radius: var(--lexync-radius-lg); background: var(--web-surface); }

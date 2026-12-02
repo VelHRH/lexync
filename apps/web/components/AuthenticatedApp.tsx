@@ -444,8 +444,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             {activeSection === 'Catalogue' && <Link className="secondary-button" href="/library">Back to Library</Link>}
           </div>}
           {activeSection === 'Dynamic Lesson' && <>
-            <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
-            {pathname === '/' && <p className="front-door-lessons"><Link className="text-button" href="/lessons">All lessons <span aria-hidden="true">→</span></Link></p>}
+            <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
             <ExtensionRecommendation extensionId={extensionId} />
           </>}
           {activeSection === 'Lessons' && activeLesson && <section className="lesson-progress-banner" data-ui="lesson-in-progress" aria-labelledby="lesson-in-progress-heading">

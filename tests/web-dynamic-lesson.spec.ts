@@ -432,7 +432,7 @@ test.describe('web Dynamic Lesson', () => {
     await expect(region.getByRole('status').filter({ hasText: 'You have a Lesson in progress.' })).toBeVisible();
     await expect(createLessonButton(page)).toHaveCount(0);
     await expect(region.getByLabel('What do you want to practise?')).toHaveCount(0);
-    await expect(region.getByRole('list', { name: 'Request ideas' })).toHaveCount(0);
+    await expect(region.getByRole('link', { name: 'Start a Vocabulary Lesson' })).toHaveCount(0);
     await region.getByRole('link', { name: 'Resume Lesson' }).click();
     await expect(page).toHaveURL(runnerUrl);
   });

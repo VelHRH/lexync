@@ -10,13 +10,12 @@ const PROGRESS_OPTIONS: { value: ProgressFilter; label: string }[] = [
   ...VOCABULARY_PROGRESS_STATES.map((state) => ({ value: state, label: PROGRESS_STATE_LABELS[state] })),
 ];
 
-export function LibraryFilterBar({ query, progress, onQueryChange, onProgressChange, collectionPicker, info }: {
+export function LibraryFilterBar({ query, progress, onQueryChange, onProgressChange, collectionPicker }: {
   query: string;
   progress: ProgressFilter;
   onQueryChange: (query: string) => void;
   onProgressChange: (progress: ProgressFilter) => void;
   collectionPicker: ReactNode;
-  info: ReactNode;
 }) {
   return (
     <div className="vocabulary-discovery-controls">
@@ -31,7 +30,6 @@ export function LibraryFilterBar({ query, progress, onQueryChange, onProgressCha
           </label>
         ))}
       </div>
-      {info}
     </div>
   );
 }

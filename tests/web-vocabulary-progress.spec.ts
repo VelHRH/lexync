@@ -180,18 +180,19 @@ test.describe('Vocabulary Progress plaque', () => {
 });
 
 test.describe('Lessons hub entry from the front door', () => {
-  test('keeps the composer on the front door and leads to the Lessons hub through "All lessons"', async ({ page }) => {
+  test('offers a Vocabulary Lesson under the composer on the front door', async ({ page }) => {
     const fixture = await registerLearner('progress-front-door');
     await seedEntries(fixture.client, fixture.learningLanguageId);
     await signIn(page, fixture.account);
-    await expect(page.getByRole('textbox', { name: 'What do you want to practise?' })).toBeVisible();
-    const allLessons = page.getByRole('main').getByRole('link', { name: 'All lessons' });
-    const starterBox = await page.getByRole('list', { name: 'Request ideas' }).boundingBox();
-    const allLessonsBox = await allLessons.boundingBox();
-    expect(starterBox && allLessonsBox && allLessonsBox.y >= starterBox.y + starterBox.height, '"All lessons" must sit under the suggestion chips').toBe(true);
-    await allLessons.click();
-    await expect(page).toHaveURL('/lessons');
-    await expect(plaque(page)).toBeVisible();
+    const composer = page.getByRole('textbox', { name: 'What do you want to practise?' });
+    await expect(composer).toBeVisible();
+    const vocabularyLesson = page.getByRole('main').getByRole('link', { name: 'Start a Vocabulary Lesson' });
+    await expect(vocabularyLesson).not.toHaveAttribute('aria-disabled', 'true');
+    const composerBox = await composer.boundingBox();
+    const vocabularyLessonBox = await vocabularyLesson.boundingBox();
+    expect(composerBox && vocabularyLessonBox && vocabularyLessonBox.y >= composerBox.y + composerBox.height, 'the Vocabulary Lesson button must sit under the composer').toBe(true);
+    await vocabularyLesson.click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
   });
 
   test('marks Lessons in the sidebar only on the Lessons hub and its subpaths', async ({ page }) => {
@@ -211,12 +212,12 @@ test.describe('Lessons hub entry from the front door', () => {
 });
 
 test.describe('Vocabulary Progress States info', () => {
-  test('explains each Vocabulary Progress State from the Library header and closes on Escape or an outside click', async ({ page }) => {
+  test('explains each Vocabulary Progress State from the Lessons hub and closes on Escape or an outside click', async ({ page }) => {
     const fixture = await registerLearner('progress-states-info');
     await seedEntries(fixture.client, fixture.learningLanguageId, vocabulary.slice(0, 1));
     await signIn(page, fixture.account);
-    await page.goto('/library');
-    const trigger = page.getByRole('button', { name: 'About Vocabulary Progress States' });
+    await page.goto('/lessons');
+    const trigger = plaque(page).getByRole('button', { name: 'About Vocabulary Progress States' });
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await trigger.focus();
     await page.keyboard.press('Enter');
@@ -231,7 +232,7 @@ test.describe('Vocabulary Progress States info', () => {
     await expect(trigger).toBeFocused();
     await trigger.click();
     await expect(popover).toBeVisible();
-    await page.locator('[data-ui="library-meta"]').click();
+    await page.locator('#app-heading').click();
     await expect(popover).toBeHidden();
   });
 });
