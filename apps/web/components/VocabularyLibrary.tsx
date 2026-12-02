@@ -19,7 +19,6 @@ import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
 import { ALL_VOCABULARY_SCOPE, LibraryCollectionPicker, NO_COLLECTION_SCOPE } from './LibraryCollectionPicker';
 import { LibraryFilterBar, type ProgressFilter } from './LibraryFilterBar';
 import { LibraryScopeBanner, PRACTICE_REASON_ID } from './LibraryScopeBanner';
-import { VocabularyProgressStatesInfo } from './VocabularyProgressStatesInfo';
 import { VocabularyEntryCard } from './VocabularyEntryCard';
 import { VocabularyEntryEditor, draftEntry, toDraft, type EntryDraft } from './VocabularyEntryEditor';
 import { ActionsMenu } from './ActionsMenu';
@@ -456,7 +455,6 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           triggerRef={allCollectionsRef}
           onOpen={() => setShowAllCollections(true)}
         />}
-        info={<VocabularyProgressStatesInfo />}
       />
       {showAllCollections && <AllCollectionsDialog
         collections={collections}
