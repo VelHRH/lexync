@@ -200,7 +200,7 @@ test.describe('web design system surfaces', () => {
     await expect(sidebar.getByText(/Active Learning Language/)).toHaveCount(0);
 
     const navigation = sidebar.locator('[data-ui="task-navigation"]');
-    const destinations = ['Lessons', materialsLinkName, 'Library'];
+    const destinations = ['Lessons', materialsLinkName, 'My library', 'Catalogue'];
     await expect(navigation.getByRole('link', { name: 'Collections', exact: true })).toHaveCount(0);
     for (const name of destinations) await expect(navigation.getByRole('link', { name, exact: true })).toBeVisible();
 
@@ -229,7 +229,7 @@ test.describe('web design system surfaces', () => {
     await page.goto('/library');
     const content = page.locator('.app-content');
     await expect(content).toBeVisible();
-    await expect(content.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+    await expect(content.getByRole('heading', { level: 1, name: 'My library' })).toBeVisible();
     const readEdges = () => content.evaluate((element) => {
       const own = element.getBoundingClientRect();
       const blocks = Array.from(element.children).map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1);
@@ -257,7 +257,7 @@ test.describe('web design system surfaces', () => {
     await expect(page.locator('.app-content')).toContainText(account.email);
     await page.goto('/lessons');
     await expect(page.locator('[data-ui="visual-primitive"]')).not.toHaveCount(0);
-    await shell.getByRole('link', { name: 'Library', exact: true }).click();
+    await shell.getByRole('link', { name: 'My library', exact: true }).click();
     await expect(page).toHaveURL('/library');
     await expect(page.locator('[data-ui="empty-state"]')).toBeVisible();
     await expect(page.locator('[data-ui="empty-state"]')).toHaveRole('status');
@@ -350,7 +350,7 @@ test.describe('web design system surfaces', () => {
     await signIn(page, account);
     const shell = page.locator('[data-ui="product-shell"]');
     const navigation = shell.locator('[data-ui="task-navigation"]');
-    for (const name of ['Lessons', 'Materials', 'Library']) {
+    for (const name of ['Lessons', 'Materials', 'My library', 'Catalogue']) {
       const link = navigation.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
       const bounds = await link.evaluate((element) => {

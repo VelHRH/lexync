@@ -1,6 +1,6 @@
 begin;
 
-select plan(29);
+select plan(36);
 
 insert into auth.users (id, email)
 values
@@ -12,7 +12,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', true);
 
 select public.create_learning_language('eu');
-select public.set_public_handle('Fox_Reader');
+select public.set_username('Fox_Reader');
 
 create temporary table author_ids on commit drop as
 select
@@ -62,6 +62,12 @@ reset role;
 update public.libraries set hidden = true where id = (select hidden_id from author_ids);
 update public.learning_vocabulary_entries set audio_clip_path = learner_id::text || '/' || learning_language_id::text || '/' || id::text || '/clip.webm', audio_clip_duration_ms = 1200
 where library_id = (select travel_id from author_ids) and expression = 'viaje1';
+update public.learning_vocabulary_entries set audio_clip_path = learner_id::text || '/' || learning_language_id::text || '/' || id::text || '/draft.webm', audio_clip_duration_ms = 900
+where library_id = (select drafts_id from author_ids) and expression = 'borrador1';
+create temporary table author_audio on commit drop as
+select id, audio_clip_path from public.learning_vocabulary_entries
+where library_id = (select travel_id from author_ids) and expression = 'viaje1';
+grant select on author_audio to authenticated;
 set local role authenticated;
 
 select set_config('request.jwt.claim.sub', 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', true);
@@ -79,14 +85,15 @@ select is(
     'description', 'Words for the road',
     'learning_language_tag', 'eu',
     'answer_language_tag', 'en',
-    'author_handle', 'Fox_Reader',
+    'author_username', 'Fox_Reader',
     'entry_count', 10,
     'collection_count', 1,
+    'audio_clip_count', 1,
     'add_count', 0,
     'added', false,
     'own', false
   ),
-  'a Catalogue card shows name, description, author handle and counts without an email'
+  'a Catalogue card shows name, description, author username and counts without an email'
 );
 
 select is(
@@ -108,9 +115,17 @@ select is(
 );
 
 select is(
-  (select pair from jsonb_array_elements(public.catalogue_language_pairs()) as pair where pair->>'learning_language_tag' = 'eu'),
-  '{"learning_language_tag": "eu", "answer_language_tag": "en", "library_count": 2}'::jsonb,
-  'the Catalogue lists its Language Pairs with their Library counts'
+  (select jsonb_build_object('path', entry->>'audio_clip_path' like 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1/%', 'duration', entry->'audio_clip_duration_ms')
+   from jsonb_array_elements(public.preview_published_library((select travel_id from author_ids))->'entries') as entry
+   where entry->>'expression' = 'viaje1'),
+  '{"path": true, "duration": 1200}'::jsonb,
+  'a preview carries the Audio Clips of a Published Library'
+);
+
+select is(
+  public.published_audio_clip((select audio_clip_path from author_audio)),
+  true,
+  'another Learner may play an Audio Clip of a Published Library'
 );
 
 select is(
@@ -213,9 +228,16 @@ select is(
 );
 
 select is(
-  (select count(*) from public.learning_vocabulary_entries where library_id = (select id from copy_ids) and audio_clip_path is not null),
-  0::bigint,
-  'the Library Copy holds no Audio Clips'
+  public.published_audio_clip((select audio_clip_path from public.learning_vocabulary_entries where library_id = (select drafts_id from author_ids) and expression = 'borrador1')),
+  false,
+  'an Audio Clip of a private Library stays private'
+);
+
+select is(
+  (select jsonb_agg(jsonb_build_object('expression', expression, 'path', audio_clip_path, 'duration', audio_clip_duration_ms, 'shared', shared_audio_entry_id = (select id from author_audio)))
+   from public.learning_vocabulary_entries where library_id = (select id from copy_ids) and audio_clip_path is not null),
+  jsonb_build_array(jsonb_build_object('expression', 'viaje1', 'path', (select audio_clip_path from author_audio), 'duration', 1200, 'shared', true)),
+  'the Library Copy plays the author''s Audio Clips'
 );
 
 select is(
@@ -279,12 +301,75 @@ select is(
   'the popular sort lists the most added Library first'
 );
 
+reset role;
+update public.learning_vocabulary_entries set audio_clip_path = learner_id::text || '/' || learning_language_id::text || '/' || id::text || '/again.webm', audio_clip_duration_ms = 1500
+where id = (select id from author_audio);
+set local role authenticated;
+
+select set_config('request.jwt.claim.sub', 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', true);
+
+select is(
+  (select audio_clip_duration_ms from public.learning_vocabulary_entries where library_id = (select id from copy_ids) and expression = 'viaje1'),
+  1500,
+  'a Library Copy follows the author replacing an Audio Clip'
+);
+
+select set_config('request.jwt.claim.sub', 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', true);
+select public.unpublish_library((select travel_id from author_ids));
+select set_config('request.jwt.claim.sub', 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', true);
+
+select is(
+  (select count(*) from public.learning_vocabulary_entries where library_id = (select id from copy_ids) and audio_clip_path is not null),
+  0::bigint,
+  'a Library Copy loses the author''s Audio Clips while the source is unpublished'
+);
+
+select set_config('request.jwt.claim.sub', 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', true);
+select public.publish_library((select travel_id from author_ids));
+select set_config('request.jwt.claim.sub', 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', true);
+
+select is(
+  (select audio_clip_duration_ms from public.learning_vocabulary_entries where library_id = (select id from copy_ids) and expression = 'viaje1'),
+  1500,
+  'a Library Copy gets the Audio Clips back when the source is published again'
+);
+
+select set_config('request.jwt.claim.sub', 'c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3', true);
+
+create temporary table second_copy_entry on commit drop as
+select learning_vocabulary_entries.id, learning_vocabulary_entries.learner_id, learning_vocabulary_entries.learning_language_id
+from public.learning_vocabulary_entries
+join public.libraries on libraries.id = learning_vocabulary_entries.library_id
+where libraries.source_library_id = (select travel_id from author_ids)
+  and libraries.learner_id = auth.uid()
+  and learning_vocabulary_entries.expression = 'viaje1';
+grant select on second_copy_entry to authenticated;
+
+select public.set_vocabulary_entry_audio_clip(
+  (select id from second_copy_entry),
+  (select learner_id::text || '/' || learning_language_id::text || '/' || id::text || '/mine.webm' from second_copy_entry),
+  700
+);
+
+select is(
+  (select jsonb_build_object('duration', audio_clip_duration_ms, 'shared', shared_audio_entry_id) from public.learning_vocabulary_entries where id = (select id from second_copy_entry)),
+  '{"duration": 700, "shared": null}'::jsonb,
+  'recording over a shared Audio Clip stops following the author'
+);
+
+select set_config('request.jwt.claim.sub', 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', true);
 select public.unpublish_library((select travel_id from author_ids));
 reset role;
 delete from public.libraries where id = (select travel_id from author_ids);
 set local role authenticated;
 
 select set_config('request.jwt.claim.sub', 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', true);
+
+select is(
+  (select count(*) from public.learning_vocabulary_entries where library_id = (select id from copy_ids) and (audio_clip_path is not null or shared_audio_entry_id is not null)),
+  0::bigint,
+  'a Library Copy releases the author''s Audio Clips when the source is deleted'
+);
 
 select is(
   (select count(*) from public.learning_vocabulary_entries where library_id = (select id from copy_ids)),

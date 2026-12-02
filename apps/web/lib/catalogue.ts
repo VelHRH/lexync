@@ -3,23 +3,22 @@
 import { supabase } from './supabase';
 
 export type CatalogueSort = 'popular' | 'newest';
-export type LanguagePair = { learningLanguageTag: string; answerLanguageTag: string | null };
-export type CatalogueLanguagePair = { learningLanguageTag: string; answerLanguageTag: string; libraryCount: number };
 export type CatalogueLibrary = {
   id: string;
   name: string;
   description: string | null;
   learningLanguageTag: string;
   answerLanguageTag: string;
-  authorHandle: string;
+  authorUsername: string;
   entryCount: number;
   collectionCount: number;
+  audioClipCount: number;
   addCount: number;
   added: boolean;
   own: boolean;
 };
 export type PreviewSense = { translations: string[]; examples: { text: string; translations: string[] }[] };
-export type PreviewEntry = { expression: string; senses: PreviewSense[] };
+export type PreviewEntry = { expression: string; audioClipPath: string | null; audioClipDurationMs: number | null; senses: PreviewSense[] };
 export type CataloguePreview = {
   library: CatalogueLibrary;
   collections: { name: string; entryCount: number }[];
@@ -53,29 +52,19 @@ function parseLibrary(item: Row): CatalogueLibrary {
     description: typeof item.description === 'string' && item.description ? item.description : null,
     learningLanguageTag: text(item.learning_language_tag),
     answerLanguageTag: text(item.answer_language_tag),
-    authorHandle: text(item.author_handle),
+    authorUsername: text(item.author_username),
     entryCount: count(item.entry_count),
     collectionCount: count(item.collection_count),
+    audioClipCount: count(item.audio_clip_count),
     addCount: count(item.add_count),
     added: item.added === true,
     own: item.own === true,
   };
 }
 
-export async function fetchCatalogueLanguagePairs(): Promise<CatalogueLanguagePair[] | { error: string }> {
-  const { data, error } = await supabase.rpc('catalogue_language_pairs');
-  if (error) return { error: error.message };
-  return rows(data).map((item) => ({
-    learningLanguageTag: text(item.learning_language_tag),
-    answerLanguageTag: text(item.answer_language_tag),
-    libraryCount: count(item.library_count),
-  }));
-}
-
-export async function fetchCataloguePage(pair: LanguagePair, query: string, sort: CatalogueSort, cursor: string | null): Promise<{ libraries: CatalogueLibrary[]; nextCursor: string | null } | { error: string }> {
+export async function fetchCataloguePage(learningLanguageTag: string, query: string, sort: CatalogueSort, cursor: string | null): Promise<{ libraries: CatalogueLibrary[]; nextCursor: string | null } | { error: string }> {
   const { data, error } = await supabase.rpc('catalogue_libraries', {
-    p_learning_language_tag: pair.learningLanguageTag,
-    p_answer_language_tag: pair.answerLanguageTag,
+    p_learning_language_tag: learningLanguageTag,
     p_query: query.trim() || null,
     p_sort: sort,
     p_cursor: cursor,
@@ -94,6 +83,8 @@ export async function fetchCataloguePreview(libraryId: string, cursor: string | 
     collections: rows(preview.collections).map((item) => ({ name: text(item.name), entryCount: count(item.entry_count) })),
     entries: rows(preview.entries).map((item) => ({
       expression: text(item.expression),
+      audioClipPath: typeof item.audio_clip_path === 'string' && item.audio_clip_path ? item.audio_clip_path : null,
+      audioClipDurationMs: typeof item.audio_clip_duration_ms === 'number' ? item.audio_clip_duration_ms : null,
       senses: rows(item.senses).map((sense) => ({
         translations: texts(sense.translations),
         examples: rows(sense.examples).map((example) => ({ text: text(example.text), translations: texts(example.translations) })),

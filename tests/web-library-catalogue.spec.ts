@@ -4,29 +4,30 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
 
-type Account = { email: string; password: string };
+type Account = { email: string; password: string; username: string };
 
 function credentials(role: string): Account {
   return {
     email: `web-library-catalogue-${role}-${Date.now()}-${crypto.randomUUID()}@example.test`,
     password: `Lexync-${crypto.randomUUID()}-test`,
+    username: `${role}_${crypto.randomUUID().slice(0, 8)}`,
   };
 }
 
 async function register(account: Account) {
   if (!supabasePublishableKey) throw new Error('LEXYNC_SUPABASE_PUBLISHABLE_KEY is required.');
   const client = createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: false } });
-  const { data, error } = await client.auth.signUp({ email: account.email, password: account.password });
+  const { data, error } = await client.auth.signUp({ email: account.email, password: account.password, options: { data: { username: account.username } } });
   if (error || !data.session) throw error ?? new Error('The local learner session is missing.');
   const created = await client.rpc('create_learning_language', { p_language_tag: 'es' });
   if (created.error) throw created.error;
   const { data: language, error: languageError } = await client.from('learning_languages').select('id').eq('language_tag', 'es').single();
   if (languageError || !language) throw languageError ?? new Error('The Learning Language fixture is missing.');
-  return { client, learningLanguageId: language.id as string };
+  return { client, learnerId: data.session.user.id, learningLanguageId: language.id as string };
 }
 
 async function capture(client: SupabaseClient, learningLanguageId: string, expression: string, translation: string, example?: string, exampleTranslation?: string) {
-  const { error } = await client.rpc('capture_learning_language_entry', {
+  const { data, error } = await client.rpc('capture_learning_language_entry', {
     p_answer_language_tag: 'en',
     p_expression: expression,
     p_learning_language_id: learningLanguageId,
@@ -35,6 +36,16 @@ async function capture(client: SupabaseClient, learningLanguageId: string, expre
     p_example_translation: exampleTranslation ?? null,
   });
   if (error) throw error;
+  return (data as { vocabularyEntryId: string }).vocabularyEntryId;
+}
+
+async function recordClip(client: SupabaseClient, learnerId: string, learningLanguageId: string, entryId: string) {
+  const path = `${learnerId}/${learningLanguageId}/${entryId}/${crypto.randomUUID()}.webm`;
+  const { error: uploadError } = await client.storage.from('vocabulary-audio-clips').upload(path, new Blob([new Uint8Array([26, 69, 223, 163])], { type: 'audio/webm' }), { contentType: 'audio/webm' });
+  if (uploadError) throw uploadError;
+  const { error } = await client.rpc('set_vocabulary_entry_audio_clip', { p_audio_clip_duration_ms: 600, p_audio_clip_path: path, p_learning_vocabulary_entry_id: entryId });
+  if (error) throw error;
+  return path;
 }
 
 async function signIn(page: Page, account: Account) {
@@ -63,8 +74,8 @@ async function chooseLibraryAction(page: Page, action: string) {
 
 async function authorLibrary(name: string) {
   const author = credentials('author');
-  const { client, learningLanguageId } = await register(author);
-  await capture(client, learningLanguageId, 'viaje', 'trip', 'Un viaje largo.', 'A long trip.');
+  const { client, learnerId, learningLanguageId } = await register(author);
+  const clipPath = await recordClip(client, learnerId, learningLanguageId, await capture(client, learningLanguageId, 'viaje', 'trip', 'Un viaje largo.', 'A long trip.'));
   for (let index = 2; index <= 10; index += 1) await capture(client, learningLanguageId, `palabra${index}`, `word ${index}`);
   const { data: libraries, error: overviewError } = await client.rpc('library_overview', { p_learning_language_id: learningLanguageId });
   if (overviewError) throw overviewError;
@@ -73,19 +84,18 @@ async function authorLibrary(name: string) {
   if (renamed.error) throw renamed.error;
   const collection = await client.rpc('create_collection', { p_learning_language_id: learningLanguageId, p_name: 'Basics', p_library_id: libraryId });
   if (collection.error) throw collection.error;
-  return author;
+  return { author, clipPath };
 }
 
 test('a Learner finds a Published Library in the Catalogue, previews it and adds it', async ({ browser }) => {
   const name = `Travel ${crypto.randomUUID().slice(0, 8)}`;
-  const handle = `fox_${crypto.randomUUID().slice(0, 8)}`;
-  const author = await authorLibrary(name);
+  const { author, clipPath } = await authorLibrary(name);
+  const handle = author.username;
 
   const authorPage = await learnerPage(browser, author);
   await authorPage.goto('/library');
   await chooseLibraryAction(authorPage, 'Publish Library');
   const publishDialog = authorPage.getByRole('dialog', { name: `Publish “${name}”` });
-  await publishDialog.getByLabel('Public Handle').fill(handle);
   await publishDialog.getByRole('button', { name: 'Publish Library' }).click();
   await expect(publishDialog).toBeHidden();
   await expect(libraryMeta(authorPage)).toContainText('Published');
@@ -96,19 +106,25 @@ test('a Learner finds a Published Library in the Catalogue, previews it and adds
   await expect(ownRow).toContainText('Yours');
 
   const reader = credentials('reader');
-  await register(reader);
+  const { client: readerClient } = await register(reader);
+  const { error: publishedClipError } = await readerClient.storage.from('vocabulary-audio-clips').createSignedUrl(clipPath, 60);
+  expect(publishedClipError).toBeNull();
   const page = await learnerPage(browser, reader);
-  await page.goto('/library');
-  await page.getByRole('link', { name: 'Catalogue' }).click();
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await navigation.getByRole('link', { name: 'Catalogue' }).click();
   await expect(page).toHaveURL('/catalogue');
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('button', { name: /^Language Pair/ })).toContainText('Spanish');
+  await expect(navigation.getByRole('link', { name: 'Catalogue' })).toHaveAttribute('aria-current', 'page');
+  await expect(navigation.getByRole('link', { name: 'My library' })).not.toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: /Language Pair/ })).toHaveCount(0);
+  await expect(page.locator('[data-ui="library-catalogue"]')).toContainText('Spanish Libraries other Learners published');
   await page.getByRole('searchbox', { name: 'Search Library names' }).fill(name);
 
   const row = page.getByRole('listitem').filter({ hasText: name });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Words for the road');
-  await expect(row).toContainText(`@${handle}`);
+  await expect(row.locator('[data-ui="catalogue-author"]')).toHaveText(`by @${handle}`);
+  await expect(row).toContainText('Answers in English');
+  await expect(row).toContainText('1 Audio Clip');
   await expect(row).toContainText('10 entries');
   await expect(row).toContainText('1 collection');
   await expect(row).toContainText('0 added');
@@ -116,8 +132,9 @@ test('a Learner finds a Published Library in the Catalogue, previews it and adds
 
   await row.getByRole('button', { name: `Preview ${name}` }).click();
   const preview = page.getByRole('dialog', { name });
-  await expect(preview).toContainText(`@${handle}`);
-  await expect(preview).toContainText('Spanish → English');
+  await expect(preview.locator('[data-ui="catalogue-author"]')).toHaveText(`by @${handle}`);
+  await expect(preview).toContainText('Answers in English');
+  await expect(preview.getByRole('button', { name: 'Play the pronunciation of viaje' })).toBeVisible();
   await expect(preview.getByRole('list', { name: 'Collections' })).toContainText('Basics');
   const entries = preview.getByRole('list', { name: 'Vocabulary Entries' });
   await expect(entries.getByRole('listitem')).toHaveCount(10);
@@ -126,7 +143,7 @@ test('a Learner finds a Published Library in the Catalogue, previews it and adds
   await expect(entries).toContainText('Un viaje largo.');
   await expect(entries).toContainText('A long trip.');
 
-  await preview.getByRole('button', { name: 'Add to my Libraries' }).click();
+  await preview.getByRole('button', { name: 'Add to My library' }).click();
   await expect(preview.getByRole('button', { name: 'Added' })).toBeDisabled();
   await preview.getByRole('button', { name: 'Close' }).click();
   await expect(row).toContainText('Added');
@@ -142,6 +159,7 @@ test('a Learner finds a Published Library in the Catalogue, previews it and adds
   await expect(libraryMeta(page)).toContainText('10 expressions');
   await expect(libraryMeta(page)).toContainText(`Added from @${handle}`);
   await expect(page.getByText('viaje', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play the pronunciation of viaje' })).toBeVisible();
 
   await authorPage.goto('/library');
   await expect(libraryMeta(authorPage)).toContainText('1 Learner added');
@@ -149,12 +167,11 @@ test('a Learner finds a Published Library in the Catalogue, previews it and adds
 
 test('the Catalogue fits a phone-sized screen', async ({ browser }) => {
   const name = `Phone ${crypto.randomUUID().slice(0, 8)}`;
-  const author = await authorLibrary(name);
+  const { author } = await authorLibrary(name);
   const authorPage = await learnerPage(browser, author);
   await authorPage.goto('/library');
   await chooseLibraryAction(authorPage, 'Publish Library');
   const publishDialog = authorPage.getByRole('dialog', { name: `Publish “${name}”` });
-  await publishDialog.getByLabel('Public Handle').fill(`phone_${crypto.randomUUID().slice(0, 8)}`);
   await publishDialog.getByRole('button', { name: 'Publish Library' }).click();
   await expect(publishDialog).toBeHidden();
 

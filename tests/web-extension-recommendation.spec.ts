@@ -51,10 +51,10 @@ test.describe('web extension recommendation', () => {
       new RegExp(`^https://(?:chromewebstore\\.google\\.com|chrome\\.google\\.com/webstore)/detail/[^/]+/${configuredExtensionId}`),
     );
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
-    await page.getByRole('link', { name: 'Library', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'My library', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'My library', exact: true }).click();
     await expect(page).toHaveURL('/library');
-    await expect(page.getByRole('heading', { level: 1, name: 'Library', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'My library', exact: true })).toBeVisible();
   });
 
   test('dismisses the recommendation by keyboard and persists it in the browser profile', async ({ page }) => {
@@ -87,7 +87,7 @@ test.describe('web extension recommendation', () => {
       await expect(card.getByRole('link', { name: /install|add.*extension/i })).toHaveCount(0);
       await expect(card.getByRole('button', { name: /install|add.*extension/i })).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'My library', exact: true })).toBeVisible();
     } finally {
       await context.close();
     }

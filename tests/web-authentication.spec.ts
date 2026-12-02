@@ -70,6 +70,7 @@ test.describe('authenticated web learning client', () => {
     const account = credentials();
     await page.goto('/auth/sign-up');
     await page.getByLabel('Email').fill(account.email);
+    await page.getByLabel('Username').fill(`fox_${crypto.randomUUID().slice(0, 8)}`);
     await page.getByLabel('Password', { exact: true }).fill(account.password);
     await page.getByLabel('Confirm password').fill(account.password);
     await page.getByRole('button', { name: 'Create account' }).click();
@@ -84,7 +85,7 @@ test.describe('authenticated web learning client', () => {
     await expect(page.getByLabel('Active Learning Language')).toContainText(/Spanish|es/i);
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Library' }).click();
+    await page.getByRole('link', { name: 'My library' }).click();
     await expect(page).toHaveURL('/library');
 
     await page.goto('/settings');

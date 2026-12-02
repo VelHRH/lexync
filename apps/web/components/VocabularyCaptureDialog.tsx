@@ -1,6 +1,6 @@
 'use client';
 
-import { canonicalLanguageTag } from '@lexync/domain';
+import { canonicalLanguageTag, languageName } from '@lexync/domain';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useToast, type PendingToast } from '@lexync/design-system/toast';
@@ -171,20 +171,34 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
 
   if (!open) return null;
 
+  const answerLanguageTag = canonicalLanguageTag(answerLanguage) ?? '';
+  const answerLanguageName = answerLanguageTag && languageName(answerLanguageTag) !== answerLanguageTag ? languageName(answerLanguageTag) : '';
+
   return (
     <dialog className="pair-delete-dialog vocabulary-capture-dialog" data-ui="vocabulary-capture-dialog" ref={dialogRef} aria-labelledby="vocabulary-capture-heading" onCancel={(event) => { event.preventDefault(); cancel(); }} onClose={() => cancel()}>
       <h2 id="vocabulary-capture-heading">Add vocabulary</h2>
       <form className="web-auth-form vocabulary-form" onSubmit={save}>
-        <label htmlFor="expression">Expression</label>
-        <input id="expression" value={expression} disabled={!online || saving} onChange={(event) => setExpression(event.target.value)} />
-        <label htmlFor="answer-language">Answer Language</label>
-        <input id="answer-language" value={answerLanguage} disabled={!online || saving} onChange={(event) => setAnswerLanguage(event.target.value)} placeholder="en or pt-BR" />
-        <label htmlFor="translation">Translation</label>
-        <input id="translation" value={translation} disabled={!online || saving} onChange={(event) => setTranslation(event.target.value)} />
-        <label htmlFor="example">Example <span>(optional)</span></label>
-        <textarea id="example" value={example} disabled={!online || saving} onChange={(event) => setExample(event.target.value)} />
-        <label htmlFor="example-translation">Example translation <span>(optional)</span></label>
-        <textarea id="example-translation" value={exampleTranslation} disabled={!online || saving || !example.trim()} onChange={(event) => setExampleTranslation(event.target.value)} />
+        <div className="field">
+          <label htmlFor="expression">Expression</label>
+          <input id="expression" lang={language.languageTag} spellCheck={false} autoComplete="off" value={expression} disabled={!online || saving} onChange={(event) => setExpression(event.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="answer-language">Answer Language</label>
+          <input id="answer-language" autoComplete="off" spellCheck={false} aria-describedby="answer-language-hint" value={answerLanguage} disabled={!online || saving} onChange={(event) => setAnswerLanguage(event.target.value)} placeholder="en or pt-BR" />
+          <p className="field-hint" id="answer-language-hint">{answerLanguageName ? `Translations in ${answerLanguageName}.` : 'A language tag such as en, uk or pt-BR.'}</p>
+        </div>
+        <div className="field">
+          <label htmlFor="translation">Translation</label>
+          <input id="translation" lang={answerLanguageTag || undefined} autoComplete="off" value={translation} disabled={!online || saving} onChange={(event) => setTranslation(event.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="example">Example <span className="field-optional">(optional)</span></label>
+          <textarea id="example" lang={language.languageTag} spellCheck={false} value={example} disabled={!online || saving} onChange={(event) => setExample(event.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="example-translation">Example translation <span className="field-optional">(optional)</span></label>
+          <textarea id="example-translation" lang={answerLanguageTag || undefined} value={exampleTranslation} disabled={!online || saving || !example.trim()} onChange={(event) => setExampleTranslation(event.target.value)} />
+        </div>
         <VocabularyCaptureAudioRecorder busy={saving} online={online} recorder={recorder} />
         {saving && <p className="form-notice vocabulary-capture-pending" role="status"><span className="vocabulary-capture-spinner" aria-hidden="true" />Saving “{expression}”{recorder.preview ? ' and its recording' : ''}…</p>}
         {notice && <p className="form-notice error" role="alert">{notice}</p>}

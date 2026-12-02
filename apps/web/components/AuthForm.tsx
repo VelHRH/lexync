@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BrandArtwork } from './BrandArtwork';
 import { supabase } from '../lib/supabase';
+import { usernameAvailable, usernameProblem } from '../lib/username';
 
 type AuthMode = 'sign-in' | 'sign-up' | 'forgot-password';
 
 export function AuthForm({ mode, nextPath = '/' }: { mode: AuthMode; nextPath?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [notice, setNotice] = useState('');
@@ -26,6 +28,11 @@ export function AuthForm({ mode, nextPath = '/' }: { mode: AuthMode; nextPath?: 
     if (!normalizedEmail || !normalizedEmail.includes('@')) {
       setNotice('Enter a valid email address.');
       document.getElementById('email')?.focus();
+      return;
+    }
+    if (mode === 'sign-up' && usernameProblem(username)) {
+      setNotice(usernameProblem(username));
+      document.getElementById('username')?.focus();
       return;
     }
     if (mode !== 'forgot-password' && password.length < 6) {
@@ -47,10 +54,15 @@ export function AuthForm({ mode, nextPath = '/' }: { mode: AuthMode; nextPath?: 
         setNoticeTone('success');
         setNotice('Check your email for a password reset link.');
       } else if (mode === 'sign-up') {
+        if (!await usernameAvailable(username)) {
+          setNotice('That username is taken.');
+          document.getElementById('username')?.focus();
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+          options: { data: { username: username.trim() }, emailRedirectTo: `${window.location.origin}/auth/callback` },
         });
         if (error) throw error;
         if (data.session) window.location.assign('/');
@@ -89,6 +101,11 @@ export function AuthForm({ mode, nextPath = '/' }: { mode: AuthMode; nextPath?: 
         <form className="web-auth-form" onSubmit={submit} noValidate aria-describedby={notice ? 'auth-notice' : undefined}>
           <label htmlFor="email">Email</label>
           <input id="email" name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} aria-invalid={noticeTone === 'error' && Boolean(notice)} required />
+          {mode === 'sign-up' && <>
+            <label htmlFor="username">Username</label>
+            <input id="username" name="username" autoComplete="username" spellCheck={false} maxLength={30} value={username} onChange={(event) => setUsername(event.target.value)} aria-describedby="username-hint" required />
+            <p className="username-hint" id="username-hint">Shown on Libraries you publish instead of your email. Use 3 to 30 letters, digits, underscores or hyphens.</p>
+          </>}
           {mode !== 'forgot-password' && <>
             <label htmlFor="password">Password</label>
             <input id="password" name="password" type="password" autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} required />

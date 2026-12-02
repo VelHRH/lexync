@@ -49,8 +49,9 @@ export function draftEntry(entry: LibraryEntry, draft: EntryDraft): LibraryEntry
   };
 }
 
-export function VocabularyEntryEditor({ entry, entries, draft, setDraft, notice, online, offlineReason, onSubmit, onCancel, onClipChange }: {
+export function VocabularyEntryEditor({ entry, entries, learningLanguageTag, draft, setDraft, notice, online, offlineReason, onSubmit, onCancel, onClipChange }: {
   entry: LibraryEntry;
+  learningLanguageTag: string;
   entries: LibraryEntry[];
   draft: EntryDraft;
   setDraft: Dispatch<SetStateAction<EntryDraft | null>>;
@@ -132,17 +133,17 @@ export function VocabularyEntryEditor({ entry, entries, draft, setDraft, notice,
     <form className="vocabulary-editor" onSubmit={onSubmit}>
       <div className="field vocabulary-editor-expression">
         <label htmlFor={`edit-expression-${entry.id}`}>Expression</label>
-        <input id={`edit-expression-${entry.id}`} value={draft.expression} disabled={!online} onChange={(event) => setDraft({ ...draft, expression: event.target.value })} />
+        <input id={`edit-expression-${entry.id}`} lang={learningLanguageTag} spellCheck={false} autoComplete="off" value={draft.expression} disabled={!online} onChange={(event) => setDraft({ ...draft, expression: event.target.value })} />
       </div>
       {draft.senses.map((sense, senseIndex) => <section className="vocabulary-sense-editor" key={sense.key} role="group" aria-labelledby={`sense-heading-${sense.key}`}>
         <div className="vocabulary-editor-head">
-          <h4 className="surface-meta" id={`sense-heading-${sense.key}`}>Sense {senseIndex + 1}</h4>
+          <h4 className="vocabulary-sense-heading" id={`sense-heading-${sense.key}`}>Sense {senseIndex + 1}</h4>
           <button className="inline-button danger" type="button" disabled={!online} aria-describedby={offlineReason} aria-label={`Remove Sense ${senseIndex + 1}`} onClick={() => setDraft({ ...draft, senses: draft.senses.filter((item) => item.key !== sense.key) })}>Remove</button>
         </div>
         {sense.translations.map((item, translationIndex) => <div className="vocabulary-editor-row" key={item.key}>
           <div className="field">
             <label htmlFor={`translation-${item.key}`}>Sense {senseIndex + 1} translation {translationIndex + 1}</label>
-            <input id={`translation-${item.key}`} value={item.text} disabled={!online} onChange={(event) => updateTranslationText(senseIndex, item.key, event.target.value)} />
+            <input id={`translation-${item.key}`} autoComplete="off" value={item.text} disabled={!online} onChange={(event) => updateTranslationText(senseIndex, item.key, event.target.value)} />
           </div>
           <button className="icon-button" type="button" disabled={!online} aria-describedby={offlineReason} aria-label={`Remove translation ${translationIndex + 1} from Sense ${senseIndex + 1}`} onClick={() => removeTranslation(senseIndex, item.key)}>
             <span aria-hidden="true">✕</span>
@@ -159,7 +160,7 @@ export function VocabularyEntryEditor({ entry, entries, draft, setDraft, notice,
             <div className="vocabulary-example-fields">
               <div className="field">
                 <label htmlFor={`example-text-${item.key}`}>Example {exampleIndex + 1} text</label>
-                <textarea id={`example-text-${item.key}`} value={item.text} disabled={!online} aria-describedby={sharedWith.length ? `example-shared-${item.key}` : undefined} onChange={(event) => updateExampleText(senseIndex, item.key, event.target.value)} />
+                <textarea id={`example-text-${item.key}`} lang={learningLanguageTag} spellCheck={false} value={item.text} disabled={!online} aria-describedby={sharedWith.length ? `example-shared-${item.key}` : undefined} onChange={(event) => updateExampleText(senseIndex, item.key, event.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor={`example-translation-${item.key}`}>Example {exampleIndex + 1} translation</label>

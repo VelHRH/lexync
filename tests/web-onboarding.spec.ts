@@ -70,6 +70,7 @@ test.describe('web Learning Language onboarding protection', () => {
 
     await page.goto('/auth/sign-up');
     await page.getByLabel('Email').fill(account.email);
+    await page.getByLabel('Username').fill(`fox_${crypto.randomUUID().slice(0, 8)}`);
     await page.getByLabel('Password', { exact: true }).fill(account.password);
     await page.getByLabel('Confirm password').fill(account.password);
     await page.getByRole('button', { name: 'Create account' }).click();
