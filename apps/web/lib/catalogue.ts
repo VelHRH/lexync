@@ -15,6 +15,7 @@ export type CatalogueLibrary = {
   audioClipCount: number;
   addCount: number;
   added: boolean;
+  reported: boolean;
   own: boolean;
 };
 export type PreviewSense = { translations: string[]; examples: { text: string; translations: string[] }[] };
@@ -58,6 +59,7 @@ function parseLibrary(item: Row): CatalogueLibrary {
     audioClipCount: count(item.audio_clip_count),
     addCount: count(item.add_count),
     added: item.added === true,
+    reported: item.reported === true,
     own: item.own === true,
   };
 }
@@ -99,4 +101,9 @@ export async function addCatalogueLibrary(libraryId: string): Promise<AddedLibra
   if (error) return { error: error.message };
   const added = (data ?? {}) as Row;
   return { id: text(added.id), learningLanguageId: text(added.learning_language_id) };
+}
+
+export async function reportCatalogueLibrary(libraryId: string, reason: string): Promise<{ error: string } | null> {
+  const { error } = await supabase.rpc('report_library', { p_library_id: libraryId, p_reason: reason });
+  return error ? { error: error.message } : null;
 }

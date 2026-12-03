@@ -77,6 +77,10 @@ export function LibraryCatalogue({ activeLanguageTag, onLibraryAdded }: { active
     setLibraries((current) => current?.map((library) => library.id === libraryId ? { ...library, added: true, addCount: library.addCount + 1 } : library) ?? current);
   }
 
+  function markReported(libraryId: string) {
+    setLibraries((current) => current?.map((library) => library.id === libraryId ? { ...library, reported: true } : library) ?? current);
+  }
+
   function emptyCopy() {
     if (searchedQuery.trim()) return { heading: 'No Library matches.', message: `No Published Library in ${learningLanguage} is named like “${searchedQuery.trim()}”.` };
     return { heading: 'Nothing published here yet.', message: `No Learner has published a ${learningLanguage} Library yet. Publish one of yours from My library to be the first.` };
@@ -124,6 +128,7 @@ export function LibraryCatalogue({ activeLanguageTag, onLibraryAdded }: { active
       key={previewed.id}
       library={previewed}
       onAdded={(added) => { markAdded(previewed.id); onLibraryAdded(added); }}
+      onReported={() => markReported(previewed.id)}
       onClose={() => setPreviewId(null)}
     />}
   </section>;

@@ -91,6 +91,7 @@ select is(
     'audio_clip_count', 1,
     'add_count', 0,
     'added', false,
+    'reported', false,
     'own', false
   ),
   'a Catalogue card shows name, description, author username and counts without an email'
