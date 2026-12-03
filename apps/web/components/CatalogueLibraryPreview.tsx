@@ -147,7 +147,7 @@ export function CatalogueLibraryPreview({ library, onAdded, onReported, onClose 
         {reportError && <p className="form-notice error" id="catalogue-report-error" role="alert">{reportError}</p>}
       </div>
       <div className="catalogue-report-actions">
-        <button className="secondary-button danger" type="submit" disabled={sendingReport || !online}>{sendingReport ? 'Sending…' : 'Send report'}</button>
+        <button className="secondary-button" type="submit" disabled={sendingReport || !online}>{sendingReport ? 'Sending…' : 'Send report'}</button>
         <button className="text-button" type="button" disabled={sendingReport} onClick={cancelReport}>Cancel</button>
       </div>
     </form>}
