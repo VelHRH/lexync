@@ -84,7 +84,7 @@ async function authorLibrary(name: string) {
   if (renamed.error) throw renamed.error;
   const collection = await client.rpc('create_collection', { p_learning_language_id: learningLanguageId, p_name: 'Basics', p_library_id: libraryId });
   if (collection.error) throw collection.error;
-  return { author, clipPath };
+  return { author, clipPath, client, libraryId };
 }
 
 test('a Learner finds a Published Library in the Catalogue, previews it and adds it', async ({ browser }) => {
@@ -188,4 +188,39 @@ test('the Catalogue fits a phone-sized screen', async ({ browser }) => {
   await row.getByRole('button', { name: `Preview ${name}` }).click();
   await expect(page.getByRole('dialog', { name })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
+test('a Learner reports a Published Library once with a reason', async ({ browser }) => {
+  const name = `Report ${crypto.randomUUID().slice(0, 8)}`;
+  const { client: authorClient, libraryId } = await authorLibrary(name);
+  const published = await authorClient.rpc('publish_library', { p_library_id: libraryId });
+  if (published.error) throw published.error;
+
+  const reader = credentials('reporter');
+  await register(reader);
+  const page = await learnerPage(browser, reader);
+  await page.goto('/catalogue');
+  await page.getByRole('searchbox', { name: 'Search Library names' }).fill(name);
+  const row = page.getByRole('listitem').filter({ hasText: name });
+  await row.getByRole('button', { name: `Preview ${name}` }).click();
+  const preview = page.getByRole('dialog', { name });
+
+  await preview.getByRole('button', { name: 'Report Library' }).click();
+  const report = preview.getByRole('form', { name: 'Report this Library' });
+  const reason = report.getByRole('textbox', { name: 'Why are you reporting it?' });
+  await expect(reason).toBeFocused();
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect(report.getByRole('alert')).toHaveText('Give a reason for the report.');
+  await reason.fill('The translations are offensive.');
+  await report.getByRole('button', { name: 'Send report' }).click();
+  await expect(report).toBeHidden();
+  await expect(page.getByText(`Report about “${name}” sent.`)).toBeVisible();
+  await expect(preview.locator('[data-ui="catalogue-report-status"]')).toHaveText('You reported this Library.');
+  await expect(preview.getByRole('button', { name: 'Report Library' })).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole('searchbox', { name: 'Search Library names' }).fill(name);
+  await row.getByRole('button', { name: `Preview ${name}` }).click();
+  await expect(preview.locator('[data-ui="catalogue-report-status"]')).toHaveText('You reported this Library.');
+  await expect(preview.getByRole('button', { name: 'Report Library' })).toHaveCount(0);
 });

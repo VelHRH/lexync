@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useToast } from '@lexync/design-system/toast';
 import { useModalDialog } from '../hooks/useModalDialog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { addCatalogueLibrary, fetchCataloguePreview, type AddedLibrary, type CatalogueLibrary, type CataloguePreview } from '../lib/catalogue';
+import { addCatalogueLibrary, fetchCataloguePreview, reportCatalogueLibrary, type AddedLibrary, type CatalogueLibrary, type CataloguePreview } from '../lib/catalogue';
 import { CatalogueAuthor, catalogueMeta } from './LibraryCatalogue';
 import { AudioClipPlayer } from './VocabularyAudioClip';
 
-export function CatalogueLibraryPreview({ library, onAdded, onClose }: { library: CatalogueLibrary; onAdded: (added: AddedLibrary) => void; onClose: () => void }) {
+const reportReasonLimit = 1000;
+
+export function CatalogueLibraryPreview({ library, onAdded, onReported, onClose }: { library: CatalogueLibrary; onAdded: (added: AddedLibrary) => void; onReported: () => void; onClose: () => void }) {
   const dialogRef = useModalDialog();
   const online = useOnlineStatus();
   const toast = useToast();
@@ -17,6 +19,12 @@ export function CatalogueLibraryPreview({ library, onAdded, onClose }: { library
   const [loadingMore, setLoadingMore] = useState(false);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
+  const [reporting, setReporting] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [sendingReport, setSendingReport] = useState(false);
+  const [reportError, setReportError] = useState('');
+  const reportReasonRef = useRef<HTMLTextAreaElement>(null);
+  const reportButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -53,6 +61,40 @@ export function CatalogueLibraryPreview({ library, onAdded, onClose }: { library
     }
     pending.success(`“${library.name}” is in My library.`);
     onAdded(result);
+  }
+
+  function openReport() {
+    setReportError('');
+    setReporting(true);
+    requestAnimationFrame(() => reportReasonRef.current?.focus());
+  }
+
+  function cancelReport() {
+    setReporting(false);
+    setReportReason('');
+    setReportError('');
+    requestAnimationFrame(() => reportButtonRef.current?.focus());
+  }
+
+  async function sendReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reportReason.trim()) {
+      setReportError('Give a reason for the report.');
+      reportReasonRef.current?.focus();
+      return;
+    }
+    setReportError('');
+    setSendingReport(true);
+    const result = await reportCatalogueLibrary(library.id, reportReason);
+    setSendingReport(false);
+    if (result) {
+      setReportError(result.error);
+      return;
+    }
+    setReporting(false);
+    setReportReason('');
+    toast.success(`Report about “${library.name}” sent.`);
+    onReported();
   }
 
   const addLabel = library.added ? 'Added' : adding ? 'Adding…' : 'Add to My library';
@@ -96,11 +138,27 @@ export function CatalogueLibraryPreview({ library, onAdded, onClose }: { library
         {preview.nextCursor && <button className="text-button" type="button" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? 'Loading…' : 'Show more entries'}</button>}
       </section>}
     </div>
+    {reporting && <form className="catalogue-report" data-ui="catalogue-report" aria-labelledby="catalogue-report-heading" noValidate onSubmit={(event) => void sendReport(event)}>
+      <h3 id="catalogue-report-heading">Report this Library</h3>
+      <div className="field">
+        <label htmlFor="catalogue-report-reason">Why are you reporting it?</label>
+        <textarea id="catalogue-report-reason" ref={reportReasonRef} rows={3} maxLength={reportReasonLimit} value={reportReason} disabled={sendingReport} aria-invalid={reportError ? true : undefined} aria-describedby={reportError ? 'catalogue-report-hint catalogue-report-error' : 'catalogue-report-hint'} onChange={(event) => setReportReason(event.target.value)} />
+        <p className="field-hint" id="catalogue-report-hint">Only Lexync sees reports. The author is not told who reported.</p>
+        {reportError && <p className="form-notice error" id="catalogue-report-error" role="alert">{reportError}</p>}
+      </div>
+      <div className="catalogue-report-actions">
+        <button className="secondary-button danger" type="submit" disabled={sendingReport || !online}>{sendingReport ? 'Sending…' : 'Send report'}</button>
+        <button className="text-button" type="button" disabled={sendingReport} onClick={cancelReport}>Cancel</button>
+      </div>
+    </form>}
     {addError && <p className="form-notice error" role="alert">{addError}</p>}
     {reason && <p className="catalogue-preview-reason" id="catalogue-preview-reason">{reason}</p>}
     <div className="collection-dialog-actions">
       <button className="primary-button" type="button" disabled={library.own || library.added || adding || !online} aria-describedby={reason ? 'catalogue-preview-reason' : undefined} onClick={() => void add()}>{addLabel}</button>
       <button className="secondary-button" type="button" onClick={onClose}>Close</button>
+      {!library.own && (library.reported
+        ? <p className="catalogue-report-status" data-ui="catalogue-report-status">You reported this Library.</p>
+        : !reporting && <button className="text-button catalogue-report-open" ref={reportButtonRef} type="button" disabled={!online} onClick={openReport}>Report Library</button>)}
     </div>
   </dialog>;
 }
