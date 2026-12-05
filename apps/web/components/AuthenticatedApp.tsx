@@ -15,6 +15,7 @@ import { BrandArtwork, BrandMark } from './BrandArtwork';
 import { NavigationIcon } from './NavigationIcon';
 import { VocabularyLibrary } from './VocabularyLibrary';
 import { LibraryCatalogue } from './LibraryCatalogue';
+import { AuthorPage } from './AuthorPage';
 import { ExtensionRecommendation } from './ExtensionRecommendation';
 import { LessonHistory } from './LessonHistory';
 import { LearningMaterials } from './LearningMaterials';
@@ -66,7 +67,9 @@ function toLearningLanguage(row: LearningLanguageRow): LearningLanguage {
 }
 
 function railSection(activeSection: string, pathname: string) {
-  return pathname === '/lessons' || pathname.startsWith('/lessons/') ? 'Lessons' : activeSection;
+  if (pathname === '/lessons' || pathname.startsWith('/lessons/')) return 'Lessons';
+  if (pathname.startsWith('/authors/')) return 'Catalogue';
+  return activeSection;
 }
 
 function lessonSourceLabel(source: string) {
@@ -85,6 +88,7 @@ function sectionLabel(section: string) {
   if (normalized === 'progress') return 'Vocabulary Progress';
   if (normalized === 'settings') return 'Settings';
   if (normalized === 'library') return 'My library';
+  if (normalized === 'author') return 'Author';
   return destinations.find(([label]) => label.toLowerCase() === normalized)?.[0] ?? section;
 }
 
@@ -160,7 +164,7 @@ export type OnboardingPath = '/onboarding/learning-language' | '/onboarding/stud
 
 const canonicalOnboardingPath: OnboardingPath = '/onboarding/learning-language';
 
-export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardingPath, extensionId, navigationCollapsed: navigationCollapsedDefault = false }: { section?: string; publicContent?: ReactNode; onboardingPath?: OnboardingPath; extensionId?: string; navigationCollapsed?: boolean }) {
+export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardingPath, extensionId, authorUsername = '', navigationCollapsed: navigationCollapsedDefault = false }: { section?: string; publicContent?: ReactNode; onboardingPath?: OnboardingPath; extensionId?: string; authorUsername?: string; navigationCollapsed?: boolean }) {
   const activeSection = sectionLabel(section);
   const router = useRouter();
   const pathname = usePathname();
@@ -448,7 +452,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       </AppSidebar>
       <div className="app-main">
         <section className={`app-content app-content-canvas${activeSection === 'Dynamic Lesson' ? ' app-content-focused' : ''}`} aria-labelledby="app-heading">
-          {activeSection === 'Dynamic Lesson' || activeSection === 'My library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
+          {activeSection === 'Author' ? null : activeSection === 'Dynamic Lesson' || activeSection === 'My library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
             <div className="page-heading-text">
               <h1 id="app-heading">{activeSection}</h1>
               <p className="eyebrow">{activeSection === 'Profile' ? 'Your learning across every Learning Language' : languageLabel}</p>
@@ -488,10 +492,14 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             <p className="page-lede">Learning Materials are the private reading texts your Dynamic Lessons are built from. Add one here, then ask for practice on <Link className="text-link" href="/lessons/dynamic">Dynamic Lesson</Link>.</p>
             <LearningMaterials key={`learning-materials-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} onMaterialsChanged={setReadyMaterialCount} />
           </div>}
-          {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} />}
+          {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} username={username?.username ?? null} />}
           {lessonError && activeSection === 'Lessons' && <p className="form-notice error" role="alert">Unable to load Lesson: {lessonError}</p>}
           {activeSection === 'My library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} languageLabel={languageName(activeLanguage.languageTag)} lessonInProgress={lessonInProgress} onEntriesChanged={() => refreshLessonState(activeLanguage.id)} language={activeLanguage} /></Suspense>}
           {activeSection === 'Catalogue' && <LibraryCatalogue key={activeLanguage.id} activeLanguageTag={activeLanguage.languageTag} onLibraryAdded={(added) => {
+            if (languages.some((language) => language.id === added.learningLanguageId)) void refreshLibrary(added.learningLanguageId);
+            else void loadLanguages();
+          }} />}
+          {activeSection === 'Author' && <AuthorPage key={authorUsername} username={authorUsername} onLibraryAdded={(added) => {
             if (languages.some((language) => language.id === added.learningLanguageId)) void refreshLibrary(added.learningLanguageId);
             else void loadLanguages();
           }} />}
@@ -536,7 +544,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               </div>
             </div>
           </section>}
-          {!['Dynamic Lesson', 'Lesson history', 'Lessons', 'Learning Materials', 'My library', 'Catalogue', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
+          {!['Dynamic Lesson', 'Lesson history', 'Lessons', 'Learning Materials', 'My library', 'Catalogue', 'Author', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
         </section>
       </div>
     </main>
