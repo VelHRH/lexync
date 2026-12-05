@@ -422,6 +422,11 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     setActiveLanguageId(data.activeLearningLanguageId);
   }
 
+  function libraryAdded(added: { learningLanguageId: string }) {
+    if (languages.some((language) => language.id === added.learningLanguageId)) void refreshLibrary(added.learningLanguageId);
+    else void loadLanguages();
+  }
+
   async function discardLesson(lessonId: string, learningLanguageId: string) {
     const previous = activeLesson;
     lessonRequestId.current += 1;
@@ -495,14 +500,8 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} username={username?.username ?? null} />}
           {lessonError && activeSection === 'Lessons' && <p className="form-notice error" role="alert">Unable to load Lesson: {lessonError}</p>}
           {activeSection === 'My library' && <Suspense fallback={<div className="library-skeleton" aria-hidden="true"><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /><div className="skeleton library-skeleton-row" /></div>}><VocabularyLibrary key={activeLanguage.id} languageLabel={languageName(activeLanguage.languageTag)} lessonInProgress={lessonInProgress} onEntriesChanged={() => refreshLessonState(activeLanguage.id)} language={activeLanguage} /></Suspense>}
-          {activeSection === 'Catalogue' && <LibraryCatalogue key={activeLanguage.id} activeLanguageTag={activeLanguage.languageTag} onLibraryAdded={(added) => {
-            if (languages.some((language) => language.id === added.learningLanguageId)) void refreshLibrary(added.learningLanguageId);
-            else void loadLanguages();
-          }} />}
-          {activeSection === 'Author' && <AuthorPage key={authorUsername} username={authorUsername} onLibraryAdded={(added) => {
-            if (languages.some((language) => language.id === added.learningLanguageId)) void refreshLibrary(added.learningLanguageId);
-            else void loadLanguages();
-          }} />}
+          {activeSection === 'Catalogue' && <LibraryCatalogue key={activeLanguage.id} activeLanguageTag={activeLanguage.languageTag} onLibraryAdded={libraryAdded} />}
+          {activeSection === 'Author' && <AuthorPage key={authorUsername} username={authorUsername} onLibraryAdded={libraryAdded} />}
           {activeSection === 'Vocabulary Progress' && <VocabularyProgressSurface key={`vocabulary-progress-surface-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} />}
           {activeSection === 'Lesson history' && <LessonHistory key={activeLanguage.id} learningLanguageId={activeLanguage.id} learningLanguageTag={activeLanguage.languageTag} />}
           {activeSection === 'Settings' && <section className="panel pair-management" aria-labelledby="learning-languages-heading">

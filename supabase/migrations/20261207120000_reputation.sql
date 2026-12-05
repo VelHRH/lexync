@@ -120,19 +120,29 @@ where library_adds.learner_id <> library_adds.author_id
 order by library_adds.author_id, library_adds.learner_id, library_adds.created_at
 on conflict do nothing;
 
-create or replace function public.reputation_rank(p_reputation integer)
-returns text
+create or replace function public.reputation_ranks()
+returns table (name text, threshold integer)
 language sql
 immutable
 set search_path = ''
 as $$
-  select case
-    when p_reputation >= 1500 then 'Luminary'
-    when p_reputation >= 500 then 'Lexicographer'
-    when p_reputation >= 200 then 'Curator'
-    when p_reputation >= 50 then 'Collector'
-    else 'Newcomer'
-  end;
+  values ('Newcomer', 0), ('Collector', 50), ('Curator', 200), ('Lexicographer', 500), ('Luminary', 1500);
+$$;
+
+revoke all on function public.reputation_ranks() from public, anon, authenticated;
+
+create or replace function public.reputation_rank(p_reputation integer)
+returns text
+language sql
+immutable
+security definer
+set search_path = ''
+as $$
+  select ranks.name
+  from public.reputation_ranks() as ranks
+  where ranks.threshold <= greatest(p_reputation, 0)
+  order by ranks.threshold desc
+  limit 1;
 $$;
 
 revoke all on function public.reputation_rank(integer) from public, anon;
@@ -170,9 +180,9 @@ begin
 
   points := public.learner_reputation_points(current_learner_id);
   next_threshold := (
-    select min(threshold)
-    from unnest(array[50, 200, 500, 1500]) as threshold
-    where threshold > points
+    select min(ranks.threshold)
+    from public.reputation_ranks() as ranks
+    where ranks.threshold > points
   );
 
   return jsonb_build_object(
