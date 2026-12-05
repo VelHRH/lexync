@@ -1001,6 +1001,8 @@ h1, h2, h3, h4,
   .library-scope { align-items: stretch; flex-direction: column; }
   .library-scope-practise { flex: 1 1 auto; }
   .library-scope-practise .primary-button { width: 100%; }
+  .library-toolbar-actions > .library-scope-practise .secondary-button { width: 100%; white-space: nowrap; }
+  .practise-library-noun { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 

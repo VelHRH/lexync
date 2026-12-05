@@ -18,6 +18,7 @@ import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
 import { ALL_VOCABULARY_SCOPE, LibraryCollectionPicker, NO_COLLECTION_SCOPE } from './LibraryCollectionPicker';
 import { LibraryFilterBar, type ProgressFilter } from './LibraryFilterBar';
 import { LibraryScopeBanner, PRACTICE_REASON_ID } from './LibraryScopeBanner';
+import { PractiseButton } from './PractiseButton';
 import { VocabularyEntryCard } from './VocabularyEntryCard';
 import { VocabularyEntryEditor, draftEntry, toDraft, type EntryDraft } from './VocabularyEntryEditor';
 import { ActionsMenu } from './ActionsMenu';
@@ -353,21 +354,21 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     else saving.dismiss();
   }
 
-  async function practiseCollection(collectionId: string) {
+  async function practise(scope: { kind: 'Collection'; id: string } | { kind: 'Library'; id: string }) {
     setPracticeStarting(true);
     const { data, error } = await supabase.rpc('start_or_resume_vocabulary_lesson', {
-      p_collection_id: collectionId,
+      ...(scope.kind === 'Collection' ? { p_collection_id: scope.id } : { p_library_id: scope.id }),
       p_learning_language_id: language.id,
     });
     if (error) {
       setPracticeStarting(false);
-      toast.error(`This Collection could not be practised. ${error.message}`);
+      toast.error(`This ${scope.kind} could not be practised. ${error.message}`);
       return;
     }
     const lessonId = data && typeof data === 'object' && 'id' in data && typeof (data as { id: unknown }).id === 'string' ? (data as { id: string }).id : '';
     if (!lessonId) {
       setPracticeStarting(false);
-      toast.error('This Collection could not be practised. A Vocabulary Lesson could not be opened right now.');
+      toast.error(`This ${scope.kind} could not be practised. A Vocabulary Lesson could not be opened right now.`);
       return;
     }
     router.push(`/lessons/${lessonId}`);
@@ -424,6 +425,17 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
               else setLibraryRequest(key === 'create' ? { kind: 'create', answerLanguageTag: shownLibrary.answerLanguageTag } : { kind: 'rename', library: shownLibrary });
             }}
           />}
+          {shownLibrary && !selectedCollection && <PractiseButton
+            id="practise-library"
+            label={<>Practise<span className="practise-library-noun"> Library</span></>}
+            className="secondary-button"
+            locked={shownLibrary.entryCount < minimumEntries}
+            minimumEntries={minimumEntries}
+            disabled={!online || lessonInProgress}
+            describedBy={offlineReason}
+            starting={practiceStarting}
+            onPractise={() => void practise({ kind: 'Library', id: shownLibrary.id })}
+          />}
           <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
         </div>
       </div>
@@ -476,7 +488,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         practiceStarting={practiceStarting}
         lessonInProgress={lessonInProgress}
         online={online}
-        onPractise={() => void practiseCollection(selectedCollection.id)}
+        onPractise={() => void practise({ kind: 'Collection', id: selectedCollection.id })}
         onClear={() => { selectCollectionScope(ALL_VOCABULARY_SCOPE); allCollectionsRef.current?.focus(); }}
       />}
 
