@@ -60,6 +60,18 @@ The listing of Published Libraries other Learners can browse in the Active Learn
 
 The unique name, compared without regard to letter case, that every Learner has and under which their Published Libraries appear to other Learners. A Learner chooses it when signing up and can change it at any time; an account created without one gets a generated Username. It replaces the email, which is never shown to other Learners.
 
+## Reputation
+
+The standing a Learner earns for building and sharing Libraries, kept as a ledger of awards that are never taken back. A Library the Learner created, private or published, earns 5 once when it first holds 10 Vocabulary Entries; a Library Copy earns nothing. Each distinct Learner who adds any of the Learner's Published Libraries earns them 10, once per adding Learner. Unpublishing or deleting a Library, removing entries, or an adder deleting their Library Copy keeps every award.
+
+## Rank
+
+The name derived from a Learner's Reputation: Newcomer from 0, Collector from 50, Curator from 200, Lexicographer from 500 and Luminary from 1500. It appears on the Learner's profile and author page.
+
+## Author page
+
+The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress or private Libraries.
+
 ## Default Library
 
 The one Library per Learner and Language Pair that receives captures when no Library is chosen. The first Library created for a Language Pair becomes its Default Library. A capture whose Language Pair has no Default Library goes to the Learning Language's main Library, and a Learning Language without any Library gets a Default Library on its first capture.

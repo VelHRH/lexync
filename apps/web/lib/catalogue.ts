@@ -46,7 +46,7 @@ function texts(value: unknown) {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-function parseLibrary(item: Row): CatalogueLibrary {
+export function parseCatalogueLibrary(item: Row): CatalogueLibrary {
   return {
     id: text(item.id),
     name: text(item.name),
@@ -73,7 +73,7 @@ export async function fetchCataloguePage(learningLanguageTag: string, query: str
   });
   if (error) return { error: error.message };
   const page = (data ?? {}) as Row;
-  return { libraries: rows(page.libraries).map(parseLibrary), nextCursor: typeof page.next_cursor === 'string' ? page.next_cursor : null };
+  return { libraries: rows(page.libraries).map(parseCatalogueLibrary), nextCursor: typeof page.next_cursor === 'string' ? page.next_cursor : null };
 }
 
 export async function fetchCataloguePreview(libraryId: string, cursor: string | null): Promise<CataloguePreview | { error: string }> {
@@ -81,7 +81,7 @@ export async function fetchCataloguePreview(libraryId: string, cursor: string | 
   if (error) return { error: error.message };
   const preview = (data ?? {}) as Row;
   return {
-    library: parseLibrary((preview.library ?? {}) as Row),
+    library: parseCatalogueLibrary((preview.library ?? {}) as Row),
     collections: rows(preview.collections).map((item) => ({ name: text(item.name), entryCount: count(item.entry_count) })),
     entries: rows(preview.entries).map((item) => ({
       expression: text(item.expression),

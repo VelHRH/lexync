@@ -1,6 +1,7 @@
 'use client';
 
 import { languageName } from '@lexync/domain';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { fetchCataloguePage, type AddedLibrary, type CatalogueLibrary, type CatalogueSort } from '../lib/catalogue';
@@ -26,7 +27,26 @@ export function catalogueMeta(library: CatalogueLibrary) {
 }
 
 export function CatalogueAuthor({ library }: { library: CatalogueLibrary }) {
-  return <p className="catalogue-author" data-ui="catalogue-author">by <span>@{library.authorUsername}</span></p>;
+  return <p className="catalogue-author" data-ui="catalogue-author">by <Link className="catalogue-author-link" href={`/authors/${encodeURIComponent(library.authorUsername)}`}>@{library.authorUsername}</Link></p>;
+}
+
+export function CatalogueRow({ library, showAuthor = true, onPreview }: { library: CatalogueLibrary; showAuthor?: boolean; onPreview: () => void }) {
+  const meta = showAuthor ? catalogueMeta(library) : [languageName(library.learningLanguageTag), ...catalogueMeta(library)];
+  return <li className="catalogue-row">
+    <div className="catalogue-row-main">
+      <h2 className="catalogue-row-name">{library.name}</h2>
+      {showAuthor && <CatalogueAuthor library={library} />}
+      {library.description && <p className="catalogue-row-description">{library.description}</p>}
+      <p className="library-meta">
+        {meta.map((part) => <span key={part}>{part}</span>)}
+      </p>
+    </div>
+    <div className="catalogue-row-actions">
+      {library.own && <span className="catalogue-row-state">Yours</span>}
+      {library.added && <span className="catalogue-row-state" data-state="added">Added</span>}
+      <button className="secondary-button" type="button" aria-label={`Preview ${library.name}`} onClick={onPreview}>Preview</button>
+    </div>
+  </li>;
 }
 
 export function LibraryCatalogue({ activeLanguageTag, onLibraryAdded }: { activeLanguageTag: string; onLibraryAdded: (added: AddedLibrary) => void }) {
@@ -105,21 +125,7 @@ export function LibraryCatalogue({ activeLanguageTag, onLibraryAdded }: { active
       <p>{emptyCopy().message}</p>
     </div>}
     {libraries && libraries.length > 0 && <ul className="catalogue-list" aria-label="Published Libraries">
-      {libraries.map((library) => <li className="catalogue-row" key={library.id}>
-        <div className="catalogue-row-main">
-          <h2 className="catalogue-row-name">{library.name}</h2>
-          <CatalogueAuthor library={library} />
-          {library.description && <p className="catalogue-row-description">{library.description}</p>}
-          <p className="library-meta">
-            {catalogueMeta(library).map((part) => <span key={part}>{part}</span>)}
-          </p>
-        </div>
-        <div className="catalogue-row-actions">
-          {library.own && <span className="catalogue-row-state">Yours</span>}
-          {library.added && <span className="catalogue-row-state" data-state="added">Added</span>}
-          <button className="secondary-button" type="button" aria-label={`Preview ${library.name}`} onClick={() => setPreviewId(library.id)}>Preview</button>
-        </div>
-      </li>)}
+      {libraries.map((library) => <CatalogueRow key={library.id} library={library} onPreview={() => setPreviewId(library.id)} />)}
     </ul>}
     {nextCursor && <div className="catalogue-more">
       <button className="secondary-button" type="button" disabled={loadingMore || !online} onClick={() => void loadMore(nextCursor)}>{loadingMore ? 'Loading…' : 'Show more Libraries'}</button>

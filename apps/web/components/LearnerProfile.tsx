@@ -3,6 +3,7 @@
 import { languageName } from '@lexync/domain';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { fetchLearnerReputation, RANK_THRESHOLDS, type LearnerReputation } from '../lib/reputation';
 import { readDailyStreak, reportLearnerTimezone, streakDays, type DailyStreak } from '../lib/dailyStreak';
 import { supabase } from '../lib/supabase';
 import { parseVocabularyProgress, type VocabularyProgress } from '../lib/vocabularyProgress';
@@ -12,7 +13,7 @@ import { VocabularyProgressStatesInfo } from './VocabularyProgressStatesInfo';
 import { ProgressBreakdown } from './VocabularyProgressSurface';
 
 type LanguageStatistics = { language: LearningLanguage; answerLanguageTags: string[]; progress: VocabularyProgress | null };
-type ProfileData = { streak: DailyStreak | null; languages: LanguageStatistics[] };
+type ProfileData = { streak: DailyStreak | null; reputation: LearnerReputation | null; languages: LanguageStatistics[] };
 
 function plural(count: number, singular: string, pluralForm: string) {
   return `${count} ${count === 1 ? singular : pluralForm}`;
@@ -20,8 +21,9 @@ function plural(count: number, singular: string, pluralForm: string) {
 
 async function loadProfile(languages: LearningLanguage[]): Promise<ProfileData> {
   await reportLearnerTimezone();
-  const [streak, pairs, ...progress] = await Promise.all([
+  const [streak, reputation, pairs, ...progress] = await Promise.all([
     readDailyStreak(),
+    fetchLearnerReputation(),
     supabase.from('language_pairs').select('learning_language_id,answer_language_tag'),
     ...languages.map((language) => supabase.rpc('vocabulary_progress', { p_learning_language_id: language.id })),
   ]);
@@ -37,6 +39,7 @@ async function loadProfile(languages: LearningLanguage[]): Promise<ProfileData> 
   }
   return {
     streak,
+    reputation,
     languages: languages.map((language, index) => ({
       language,
       answerLanguageTags: [...(answerLanguages.get(language.id) ?? [])].sort((left, right) => languageName(left).localeCompare(languageName(right))),
@@ -73,6 +76,41 @@ function StreakSummary({ streak }: { streak: DailyStreak | null }) {
   </section>;
 }
 
+function ReputationSummary({ reputation, username }: { reputation: LearnerReputation | null; username: string | null }) {
+  if (!reputation) return <section className="profile-reputation" data-ui="profile-reputation" aria-labelledby="profile-reputation-heading">
+    <h2 id="profile-reputation-heading">Reputation</h2>
+    <p className="profile-reputation-note">Your Reputation could not be loaded. Reload the page to try again.</p>
+  </section>;
+
+  const floor = RANK_THRESHOLDS[reputation.rank] ?? 0;
+  const remaining = reputation.nextRankAt === null ? 0 : reputation.nextRankAt - reputation.reputation;
+
+  return <section className="profile-reputation" data-ui="profile-reputation" aria-labelledby="profile-reputation-heading">
+    <div className="profile-reputation-standing">
+      <h2 id="profile-reputation-heading">Reputation</h2>
+      <p className="profile-reputation-value" data-ui="profile-reputation-points">{reputation.reputation}</p>
+    </div>
+    <div className="profile-reputation-rank">
+      <h3>Rank</h3>
+      <p className="profile-reputation-value" data-ui="profile-rank">{reputation.rank}</p>
+    </div>
+    <div className="profile-reputation-progress">
+      {reputation.nextRank && reputation.nextRankAt !== null
+        ? <>
+          <p>{remaining} more to reach {reputation.nextRank}</p>
+          <div className="profile-reputation-meter" role="progressbar" aria-label={`Progress to ${reputation.nextRank}`} aria-valuemin={floor} aria-valuemax={reputation.nextRankAt} aria-valuenow={reputation.reputation}>
+            <span style={{ width: `${Math.round(((reputation.reputation - floor) / (reputation.nextRankAt - floor)) * 100)}%` }} />
+          </div>
+        </>
+        : <p>You hold the highest Rank.</p>}
+    </div>
+    <p className="profile-reputation-note">
+      Earn 5 when a Library you built reaches 10 Vocabulary Entries, and 10 for each Learner who adds one of your Published Libraries. Reputation you earn is never taken away.
+      {username && <> <Link className="text-link" href={`/authors/${encodeURIComponent(username)}`}>Open your author page</Link></>}
+    </p>
+  </section>;
+}
+
 function LanguageSummary({ statistics, active }: { statistics: LanguageStatistics; active: boolean }) {
   const { language, answerLanguageTags, progress } = statistics;
   const entryCount = progress?.totalCount ?? 0;
@@ -99,7 +137,7 @@ function LanguageSummary({ statistics, active }: { statistics: LanguageStatistic
   </li>;
 }
 
-export function LearnerProfile({ languages, activeLanguageId }: { languages: LearningLanguage[]; activeLanguageId: string }) {
+export function LearnerProfile({ languages, activeLanguageId, username }: { languages: LearningLanguage[]; activeLanguageId: string; username: string | null }) {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [error, setError] = useState('');
 
@@ -131,6 +169,7 @@ export function LearnerProfile({ languages, activeLanguageId }: { languages: Lea
 
   return <div className="learner-profile">
     <StreakSummary streak={profile.streak} />
+    <ReputationSummary reputation={profile.reputation} username={username} />
     <section className="profile-languages" data-ui="profile-languages" aria-labelledby="profile-languages-heading">
       <div className="profile-languages-head">
         <h2 id="profile-languages-heading">Learning Languages</h2>
