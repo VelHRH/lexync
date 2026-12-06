@@ -22,10 +22,10 @@ import { PractiseButton } from './PractiseButton';
 import { VocabularyEntryCard } from './VocabularyEntryCard';
 import { VocabularyEntryEditor, draftEntry, toDraft, type EntryDraft } from './VocabularyEntryEditor';
 import { ActionsMenu } from './ActionsMenu';
-import { LibraryDialog, type LibraryDialogRequest } from './LibraryDialogs';
+import { LibraryDeleteDialog, LibraryDialog, type LibraryDialogRequest } from './LibraryDialogs';
 import { LibraryPublishDialog } from './LibraryPublishDialog';
 import { LibrarySwitcher } from './LibrarySwitcher';
-import { LibraryDeleteDialog, VocabularyEntryMoveDialog, entriesNoun } from './LibraryMoveDialogs';
+import { VocabularyEntryMoveDialog, entriesNoun } from './VocabularyEntryMoveDialog';
 
 type LearningLanguage = { id: string; languageTag: string };
 
@@ -593,7 +593,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           onChangeMembership={(collection, member) => void changeMembership(entry, collection, member)}
           onCreateCollection={(name) => void fileEntryIntoNewCollection(entry, name)}
           onEdit={() => { setShowForm(false); setNotice(''); setDraft(toDraft(entry)); }}
-          onMove={shownLibrary && libraries.length > 1 ? () => { setNotice(''); setEntryToMove(entry); } : null}
+          onMove={shownLibrary && libraries.length > 1 ? () => { setNotice(''); setEntryToMove(entry); } : undefined}
           onDelete={() => { setNotice(''); setEntryToDelete(entry); }}
           onClipChange={changeClip}
         />)}

@@ -17,7 +17,7 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
   onChangeMembership: (collection: Collection, member: boolean) => void;
   onCreateCollection: (name: string) => void;
   onEdit: () => void;
-  onMove: (() => void) | null;
+  onMove?: () => void;
   onDelete: () => void;
   onClipChange: (change: LibraryChange) => LibraryChangeHandle;
 }) {
