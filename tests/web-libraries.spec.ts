@@ -142,3 +142,21 @@ test('the Library switcher fits a phone-sized screen', async ({ page }) => {
   await expect(librarySwitcher(page)).toContainText('A considerably long Library name');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
+
+test('the Library actions menu stays on a phone-sized screen', async ({ page }) => {
+  const account = credentials();
+  const { client, learningLanguageId } = await register(account);
+  await capture(client, learningLanguageId, 'casa', 'house');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, account);
+  await page.goto('/library');
+
+  await page.getByRole('button', { name: 'Library actions' }).click();
+  const menu = page.getByRole('menu', { name: 'Library actions' });
+  await expect(menu.getByRole('menuitem', { name: 'New Library' })).toBeFocused();
+  const box = await menu.boundingBox();
+  if (!box) throw new Error('The Library actions menu is not laid out.');
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+});
