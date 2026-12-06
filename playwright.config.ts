@@ -172,6 +172,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'web-library-moves',
+      testMatch: /web-library-moves\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       name: 'web-library-caching',
       testMatch: /web-library-caching\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

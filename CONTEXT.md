@@ -42,7 +42,7 @@ A word or phrase in a Learning Language. Capitalization, Unicode representation,
 
 ## Library
 
-A named, Learner-owned partition of vocabulary within one Learning Language. A Learner's own Libraries are presented together as My library. It declares one Answer Language and may carry a description. Every Vocabulary Entry and every Collection belongs to exactly one Library. A Learner may keep several Libraries for the same Language Pair. A Library is private, visible only to its owner, until its owner publishes it.
+A named, Learner-owned partition of vocabulary within one Learning Language. A Learner's own Libraries are presented together as My library. It declares one Answer Language and may carry a description. Every Vocabulary Entry and every Collection belongs to exactly one Library. A Learner may keep several Libraries for the same Language Pair. A Library is private, visible only to its owner, until its owner publishes it. A Learner can delete a Library together with its Vocabulary Entries and Collections, but never their last Library in a Learning Language.
 
 ## Published Library
 
@@ -74,11 +74,11 @@ The public page of a Learner, reached by Username, that shows only the Username,
 
 ## Default Library
 
-The one Library per Learner and Language Pair that receives captures when no Library is chosen. The first Library created for a Language Pair becomes its Default Library. A capture whose Language Pair has no Default Library goes to the Learning Language's main Library, and a Learning Language without any Library gets a Default Library on its first capture.
+The one Library per Learner and Language Pair that receives captures when no Library is chosen. The first Library created for a Language Pair becomes its Default Library. A capture whose Language Pair has no Default Library goes to the Learning Language's main Library, and a Learning Language without any Library gets a Default Library on its first capture. Deleting a Default Library hands the role to the oldest remaining Library of its Language Pair.
 
 ## Vocabulary Entry
 
-A Learner's private record of an Expression within one Library of a Learning Language. An Expression is unique within a Library rather than within the Learning Language: the same Expression may exist in two Libraries as independent Vocabulary Entries with their own progress. It owns the Learner's Senses, Collection memberships, and learning progress. Examples are linked to a Sense rather than directly to the Vocabulary Entry.
+A Learner's private record of an Expression within one Library of a Learning Language. An Expression is unique within a Library rather than within the Learning Language: the same Expression may exist in two Libraries as independent Vocabulary Entries with their own progress. It owns the Learner's Senses, Collection memberships, and learning progress. It can be moved to another Library of the same Learning Language, keeping its Senses, Examples, Audio Clip and progress but leaving its Collections; a move into a Library that already has the Expression is refused. Examples are linked to a Sense rather than directly to the Vocabulary Entry.
 
 ## Sense
 

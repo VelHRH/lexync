@@ -107,6 +107,35 @@ export function removeEntry(entryId: string): LibraryChange {
   };
 }
 
+export function moveEntry(entry: LibraryEntry, fromLibraryId: string, toLibraryId: string): LibraryChange {
+  return (data, filter) => {
+    const libraries = data.libraries.map((library) => {
+      if (library.id === fromLibraryId) return { ...library, entryCount: Math.max(library.entryCount - 1, 0) };
+      if (library.id === toLibraryId) return { ...library, entryCount: library.entryCount + 1 };
+      return library;
+    });
+    if (data.libraryId !== fromLibraryId) return { ...data, libraries };
+    const leftCollectionIds = new Set(data.memberships.filter((membership) => membership.learning_vocabulary_entry_id === entry.learningVocabularyEntryId).map((membership) => membership.collection_id));
+    const removed = removeEntry(entry.id)(data, filter);
+    return {
+      ...removed,
+      libraries,
+      memberships: removed.memberships.filter((membership) => membership.learning_vocabulary_entry_id !== entry.learningVocabularyEntryId),
+      collections: removed.collections.map((collection) => leftCollectionIds.has(collection.id) ? { ...collection, entryCount: Math.max(collection.entryCount - 1, 0) } : collection),
+    };
+  };
+}
+
+export function removeLibrary(libraryId: string): LibraryChange {
+  return changeLibraries((libraries) => {
+    const removed = libraries.find((library) => library.id === libraryId);
+    const remaining = libraries.filter((library) => library.id !== libraryId);
+    if (!removed?.isDefault) return remaining;
+    const heirId = remaining.find((library) => library.answerLanguageTag === removed.answerLanguageTag)?.id;
+    return remaining.map((library) => library.id === heirId ? { ...library, isDefault: true } : library);
+  });
+}
+
 export function setEntryAudioClip(learningVocabularyEntryId: string, audioClipPath: string | null, audioClipDurationMs: number | null): LibraryChange {
   return (data) => ({
     ...data,

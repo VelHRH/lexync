@@ -423,6 +423,18 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .library-switcher-option-name { font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); overflow-wrap: anywhere; }
 .library-switcher-option-detail { color: var(--web-muted); font-size: var(--lexync-type-size-xs); }
 .library-switcher-option.selected .library-switcher-option-detail { color: var(--web-strong); }
+.library-move-options { display: grid; gap: .5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.library-move-options legend { margin-bottom: .5rem; padding: 0; color: var(--web-ink); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); }
+.library-move-list { display: grid; max-height: min(18rem, 45dvh); overflow: auto; border: var(--web-outline); border-radius: var(--lexync-radius-md); }
+.library-move-option + .library-move-option { border-top: var(--lexync-border-regular) solid var(--web-quiet); }
+.library-move-option { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: .6rem .9rem; color: var(--web-ink); cursor: pointer; }
+.library-move-option:hover { background: var(--web-strong); }
+.library-move-option:has(input:checked) { background: var(--web-strong); }
+.collection-dialog .library-move-option input { flex: none; width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--web-primary); }
+.library-move-options:disabled .library-move-option { cursor: not-allowed; opacity: .6; }
+.library-move-option-text { display: grid; gap: .15rem; min-width: 0; }
+.library-move-option-name { font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); overflow-wrap: anywhere; }
+.library-move-option-detail { color: var(--web-muted); font-size: var(--lexync-type-size-xs); }
 .collection-dialog textarea { width: 100%; box-sizing: border-box; padding: .7rem .8rem; border: var(--web-outline); border-radius: var(--lexync-radius-md); background: var(--web-surface); color: var(--web-ink); font-family: var(--lexync-type-family-body); resize: vertical; }
 .library-toolbar, .vocabulary-entry-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--lexync-space-4); }
 .progress-states-info { position: relative; }

@@ -7,7 +7,7 @@ import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
 import { SearchablePicker } from './SearchablePicker';
 import { VocabularyAudioClipPlayer, VocabularyAudioClipRecorder } from './VocabularyAudioClip';
 
-export function VocabularyEntryCard({ entry, editor, memberCollections, otherCollections, online, offlineReason, onChangeMembership, onCreateCollection, onEdit, onDelete, onClipChange }: {
+export function VocabularyEntryCard({ entry, editor, memberCollections, otherCollections, online, offlineReason, onChangeMembership, onCreateCollection, onEdit, onMove, onDelete, onClipChange }: {
   entry: LibraryEntry;
   editor: ReactNode;
   memberCollections: Collection[];
@@ -17,6 +17,7 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
   onChangeMembership: (collection: Collection, member: boolean) => void;
   onCreateCollection: (name: string) => void;
   onEdit: () => void;
+  onMove?: () => void;
   onDelete: () => void;
   onClipChange: (change: LibraryChange) => LibraryChangeHandle;
 }) {
@@ -97,6 +98,7 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
           <div className="vocabulary-entry-actions">
             <div className="vocabulary-entry-actions-main">
               <button className="secondary-button" type="button" aria-label={`Edit ${entry.expression}`} disabled={!actionable} aria-describedby={offlineReason} onClick={onEdit}>Edit</button>
+              {onMove && <button className="secondary-button" type="button" aria-label={`Move ${entry.expression}`} disabled={!actionable} aria-describedby={offlineReason} onClick={onMove}>Move</button>}
             </div>
             <button className="inline-button danger" type="button" aria-label={`Delete ${entry.expression}`} disabled={!actionable} aria-describedby={offlineReason} onClick={onDelete}>Delete</button>
           </div>
