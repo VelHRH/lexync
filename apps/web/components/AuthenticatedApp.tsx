@@ -25,6 +25,7 @@ import { VocabularyProgressSurface } from './VocabularyProgressSurface';
 import { LessonInProgressActions } from './LessonInProgressActions';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
+import { DefaultLibrarySettings } from './DefaultLibrarySettings';
 import { DailyStreakBadge } from './DailyStreak';
 import { LearnerProfile } from './LearnerProfile';
 import { UsernameForm, UsernameOnboarding } from './UsernameForm';
@@ -521,6 +522,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               </ul>
             </div>
           </section>}
+          {activeSection === 'Settings' && <DefaultLibrarySettings key={activeLanguage.id} language={activeLanguage} />}
           {activeSection === 'Settings' && <section className="panel" aria-labelledby="appearance-heading">
             <div className="panel-header"><h2 id="appearance-heading">Appearance</h2></div>
             <div className="panel-body">

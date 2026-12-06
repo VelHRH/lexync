@@ -74,7 +74,7 @@ The public page of a Learner, reached by Username, that shows only the Username,
 
 ## Default Library
 
-The one Library per Learner and Language Pair that receives captures when no Library is chosen. The first Library created for a Language Pair becomes its Default Library. A capture whose Language Pair has no Default Library goes to the Learning Language's main Library, and a Learning Language without any Library gets a Default Library on its first capture. Deleting a Default Library hands the role to the oldest remaining Library of its Language Pair.
+The one Library per Learner and Language Pair that receives captures when no Library is chosen, and that capture preselects. The first Library created for a Language Pair becomes its Default Library, and the Learner can make another Library of the pair its Default Library in Settings. A capture whose Language Pair has no Default Library goes to the Learning Language's main Library, and a Learning Language without any Library gets a Default Library on its first capture. Deleting a Default Library hands the role to the oldest remaining Library of its Language Pair.
 
 ## Vocabulary Entry
 

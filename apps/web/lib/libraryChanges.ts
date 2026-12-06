@@ -149,7 +149,7 @@ function capturedEntryMatches(filter: LibraryFilter, texts: string[]) {
   return !query || texts.some((text) => normalizeSearchText(text).includes(query));
 }
 
-export function captureEntry({ expression, translation, answerLanguageTag, example, exampleTranslation, senseId, createNewSense }: { expression: string; translation: string; answerLanguageTag: string; example: string; exampleTranslation: string; senseId: string | null; createNewSense: boolean }): LibraryChange {
+export function captureEntry({ expression, translation, answerLanguageTag, example, exampleTranslation, senseId, createNewSense, libraryId }: { expression: string; translation: string; answerLanguageTag: string; example: string; exampleTranslation: string; senseId: string | null; createNewSense: boolean; libraryId: string | null }): LibraryChange {
   const cleanExpression = expression.trim();
   const translationItem = { id: optimisticId(), text: translation.trim(), answer_language_tag: answerLanguageTag };
   const exampleItems = example.trim()
@@ -159,7 +159,7 @@ export function captureEntry({ expression, translation, answerLanguageTag, examp
   const entryId = optimisticId();
   return (data, filter) => {
     const key = normalizeSearchText(cleanExpression);
-    const targetLibraryId = captureLibraryId(data.libraries, answerLanguageTag);
+    const targetLibraryId = libraryId ?? captureLibraryId(data.libraries, answerLanguageTag);
     if (targetLibraryId && data.libraryId && targetLibraryId !== data.libraryId) return data;
     const existing = data.entries.find((item) => normalizeSearchText(item.expression) === key);
     const libraries = existing ? data.libraries : countCapturedEntry(data.libraries, targetLibraryId);

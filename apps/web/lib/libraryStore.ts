@@ -321,7 +321,7 @@ function parseLibraries(value: unknown): LibrarySummary[] {
   }));
 }
 
-async function fetchLibraries(languageId: string): Promise<{ libraries: LibrarySummary[] } | { error: string }> {
+export async function fetchLibraries(languageId: string): Promise<{ libraries: LibrarySummary[] } | { error: string }> {
   const { data, error } = await supabase.rpc('library_overview', { p_learning_language_id: languageId });
   if (error) return { error: error.message };
   return { libraries: parseLibraries(data) };

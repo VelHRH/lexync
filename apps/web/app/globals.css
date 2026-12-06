@@ -459,9 +459,12 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .progress-filter-chip:has(input:focus-visible) { outline: var(--lexync-focus-width) solid var(--lexync-focus-color); outline-offset: calc(-1 * var(--lexync-focus-width)); }
 .field { display: flex; min-width: 0; flex-direction: column; gap: .4rem; }
 .field-hint { margin: 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); line-height: var(--lexync-type-line-normal); }
+.capture-library-notice { color: var(--web-ink); }
+.capture-library-notice:empty { margin-top: -.4rem; }
 .field-optional { color: var(--web-muted); font-weight: var(--lexync-type-weight-regular); }
 .vocabulary-capture-dialog .vocabulary-form { gap: 1.1rem; }
 .library-entry-add { width: min(100%, 26rem); margin-top: 1.25rem; }
+.default-library-settings .searchable-picker { width: min(100%, 26rem); }
 .vocabulary-form, .vocabulary-editor { margin-top: 1.5rem; }
 .vocabulary-form textarea, .vocabulary-editor textarea { min-height: 5rem; resize: vertical; }
 .vocabulary-editor legend, .vocabulary-editor label { color: var(--web-ink); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); }
