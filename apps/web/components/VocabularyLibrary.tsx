@@ -7,7 +7,7 @@ import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
 import { EMPTY_LIBRARY_SNAPSHOT, changeLibrary, confirmOptimisticId, confirmedId, loadLibrary, loadMoreLibrary, librarySnapshot, mutateLibrary, revalidateLibrary, subscribeLibrary, type Collection, type LibraryChange, type LibraryEntry, type LibraryFilter, type LibrarySummary } from '../lib/libraryStore';
-import { addCollection, addMembership, changeLibraries, combineChanges, isOptimisticId, optimisticId, removeEntry, removeMembership, replaceEntry } from '../lib/libraryChanges';
+import { addCollection, addMembership, changeLibraries, combineChanges, isOptimisticId, moveEntry, optimisticId, removeEntry, removeLibrary, removeMembership, replaceEntry } from '../lib/libraryChanges';
 import { normalizeSearchText } from '../lib/searchText';
 import { AllCollectionsDialog } from './AllCollectionsDialog';
 import { CollectionDialogs, type CollectionDialogRequest } from './CollectionDialogs';
@@ -25,6 +25,7 @@ import { ActionsMenu } from './ActionsMenu';
 import { LibraryDialog, type LibraryDialogRequest } from './LibraryDialogs';
 import { LibraryPublishDialog } from './LibraryPublishDialog';
 import { LibrarySwitcher } from './LibrarySwitcher';
+import { LibraryDeleteDialog, VocabularyEntryMoveDialog, entriesNoun } from './LibraryMoveDialogs';
 
 type LearningLanguage = { id: string; languageTag: string };
 
@@ -80,6 +81,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const [libraryRequest, setLibraryRequest] = useState<LibraryDialogRequest | null>(null);
   const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
   const [libraryToPublish, setLibraryToPublish] = useState<LibrarySummary | null>(null);
+  const [libraryToDelete, setLibraryToDelete] = useState<LibrarySummary | null>(null);
+  const [entryToMove, setEntryToMove] = useState<LibraryEntry | null>(null);
   const online = useOnlineStatus();
   const toast = useToast();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
@@ -320,6 +323,30 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     else unpublishing.success(`“${library.name}” is private again.`);
   }
 
+  async function moveEntryToLibrary(entry: LibraryEntry, target: LibrarySummary) {
+    if (!shownLibrary) return 'The Library could not be found.';
+    const { error } = await supabase.rpc('move_vocabulary_entry_to_library', { p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId, p_library_id: target.id });
+    if (error) return error.message;
+    if (draft?.id === entry.id) setDraft(null);
+    changeLibrary(language.id, moveEntry(entry, shownLibrary.id, target.id)).settle();
+    toast.success(`Moved “${entry.expression}” to “${target.name}”.`);
+    return null;
+  }
+
+  async function deleteLibrary(library: LibrarySummary) {
+    const { data, error } = await supabase.rpc('delete_library', { p_library_id: library.id });
+    if (error) return `The Library could not be deleted. ${error.message}`;
+    const result = data as { deleted_entry_count?: number; released_audio_clip_paths?: string[] } | null;
+    const clipPaths = result?.released_audio_clip_paths ?? [];
+    if (clipPaths.length) void supabase.storage.from('vocabulary-audio-clips').remove(clipPaths);
+    changeLibrary(language.id, removeLibrary(library.id)).settle();
+    router.replace('/library');
+    const deletedCount = result?.deleted_entry_count ?? library.entryCount;
+    toast.success(deletedCount ? `Deleted “${library.name}” and ${entriesNoun(deletedCount)}.` : `Deleted “${library.name}”.`);
+    await onEntriesChanged();
+    return null;
+  }
+
   function selectLibrary(id: string) {
     setEntryToAddId('');
     setShowAllCollections(false);
@@ -414,6 +441,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
               { key: 'create', label: 'New Library', disabled: !online },
               { key: 'rename', label: 'Rename Library', disabled: !online },
               ...(shownLibrary.isCopy ? [] : [shownLibrary.published ? { key: 'unpublish', label: 'Unpublish Library', disabled: !online } : { key: 'publish', label: 'Publish Library', disabled: !online }]),
+              { key: 'delete', label: 'Delete Library', danger: true },
             ]}
             open={libraryMenuOpen}
             disabled={false}
@@ -421,6 +449,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
             onOpenChange={setLibraryMenuOpen}
             onAction={(key) => {
               if (key === 'publish') setLibraryToPublish(shownLibrary);
+              else if (key === 'delete') setLibraryToDelete(shownLibrary);
               else if (key === 'unpublish') void unpublishLibrary(shownLibrary);
               else setLibraryRequest(key === 'create' ? { kind: 'create', answerLanguageTag: shownLibrary.answerLanguageTag } : { kind: 'rename', library: shownLibrary });
             }}
@@ -451,6 +480,22 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         languageId={language.id}
         library={libraryToPublish}
         onClose={() => setLibraryToPublish(null)}
+      />}
+      {libraryToDelete && <LibraryDeleteDialog
+        key={libraryToDelete.id}
+        library={libraryToDelete}
+        onlyLibrary={libraries.length < 2}
+        languageLabel={languageLabel}
+        onClose={() => setLibraryToDelete(null)}
+        onDelete={() => deleteLibrary(libraryToDelete)}
+      />}
+      {entryToMove && shownLibrary && <VocabularyEntryMoveDialog
+        key={entryToMove.id}
+        entry={entryToMove}
+        libraries={libraries.filter((library) => library.id !== shownLibrary.id)}
+        memberCollections={filedIn(entryToMove)}
+        onClose={() => setEntryToMove(null)}
+        onMove={(target) => moveEntryToLibrary(entryToMove, target)}
       />}
       {!online && <p className="form-notice" role="status" id="library-offline-notice">You are offline. Vocabulary and Collection changes require a connection.</p>}
 
@@ -548,6 +593,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           onChangeMembership={(collection, member) => void changeMembership(entry, collection, member)}
           onCreateCollection={(name) => void fileEntryIntoNewCollection(entry, name)}
           onEdit={() => { setShowForm(false); setNotice(''); setDraft(toDraft(entry)); }}
+          onMove={shownLibrary && libraries.length > 1 ? () => { setNotice(''); setEntryToMove(entry); } : null}
           onDelete={() => { setNotice(''); setEntryToDelete(entry); }}
           onClipChange={changeClip}
         />)}
