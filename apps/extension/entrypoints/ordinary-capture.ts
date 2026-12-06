@@ -1,6 +1,8 @@
 import { canonicalLanguageTag, languageName, resolveAnswerLanguage } from '@lexync/domain';
 import { shadowTokenCss } from '@lexync/design-system';
+import { captureLibraryLabel, preselectedLibraryId, type CaptureLibrary } from '../lib/capture-libraries';
 import type {
+  LoadOrdinaryCaptureLibrariesResponse,
   LoadOrdinaryCaptureResponse,
   SaveOrdinaryCaptureResponse,
 } from '../lib/ordinary-capture-messages';
@@ -36,6 +38,9 @@ export default defineUnlistedScript(() => {
   let createNewSense = false;
   let preferredAnswerLanguageTag = '';
   let answerLanguageDetectionRevision = 0;
+  let libraries: CaptureLibrary[] = [];
+  let libraryChosen = false;
+  let librariesRevision = 0;
 
   root.innerHTML = `
     <style>
@@ -145,6 +150,7 @@ export default defineUnlistedScript(() => {
         <label>Translation<input name="translation"><span class="translation-error field-error" hidden></span></label>
         <label>Answer Language<input name="answerLanguage" autocomplete="off"><span class="answer-language-error field-error" hidden></span></label>
         <label class="answer-language-confirmation" hidden><input name="confirmAnswerLanguage" type="checkbox"> Confirm this Answer Language</label>
+        <label class="library-field" hidden>Library<select name="library"></select></label>
         <fieldset class="sense-choice" hidden><legend>Choose a Sense</legend><div class="sense-options"></div><label><input name="createNewSense" type="radio" value="new"> Create a new Sense</label></fieldset>
         <label>Example <span>Optional</span><textarea name="example"></textarea></label>
         <label>Example translation <span>Optional</span><textarea name="exampleTranslation"></textarea></label>
@@ -170,6 +176,8 @@ export default defineUnlistedScript(() => {
   const translationError = root.querySelector<HTMLElement>('.translation-error')!;
   const answerLanguageInput = root.querySelector<HTMLInputElement>('[name="answerLanguage"]')!;
   const answerLanguageError = root.querySelector<HTMLElement>('.answer-language-error')!;
+  const libraryField = root.querySelector<HTMLLabelElement>('.library-field')!;
+  const librarySelect = root.querySelector<HTMLSelectElement>('[name="library"]')!;
   const validationError = root.querySelector<HTMLElement>('.validation-error')!;
   const answerLanguageConfirmation = root.querySelector<HTMLLabelElement>('.answer-language-confirmation')!;
   const confirmAnswerLanguage = root.querySelector<HTMLInputElement>('[name="confirmAnswerLanguage"]')!;
@@ -269,6 +277,34 @@ export default defineUnlistedScript(() => {
     preferredAnswerLanguageTag = response.answerLanguageTag ?? '';
   }
 
+  function preselectLibrary() {
+    if (libraryChosen || libraries.length === 0) return;
+    librarySelect.value = preselectedLibraryId(libraries, canonicalLanguageTag(answerLanguageInput.value));
+  }
+
+  async function loadLibraries(learningLanguageId: string) {
+    const revision = ++librariesRevision;
+    libraries = [];
+    libraryChosen = false;
+    librarySelect.replaceChildren();
+    libraryField.hidden = true;
+    if (!learningLanguageId) return;
+    const response = await browser.runtime.sendMessage({
+      learningLanguageId,
+      type: 'ordinary-capture:libraries',
+    }).catch(() => undefined) as LoadOrdinaryCaptureLibrariesResponse | undefined;
+    if (revision !== librariesRevision || !response || response.error) return;
+    libraries = response.libraries;
+    for (const library of libraries) {
+      const option = document.createElement('option');
+      option.value = library.id;
+      option.textContent = captureLibraryLabel(library);
+      librarySelect.append(option);
+    }
+    libraryField.hidden = libraries.length < 2;
+    preselectLibrary();
+  }
+
   function updateExampleTranslationState() {
     exampleTranslationInput.disabled = !exampleInput.value.trim();
   }
@@ -307,6 +343,7 @@ export default defineUnlistedScript(() => {
 
     try {
       await loadLearningLanguages();
+      void loadLibraries(currentLearningLanguageId);
       translationInput.focus();
     } catch (error) {
       dialog.hidden = true;
@@ -408,6 +445,7 @@ export default defineUnlistedScript(() => {
       answerLanguageConfirmation.hidden = !resolution.confirmationRequired;
       answerLanguageConfirmed = !resolution.confirmationRequired;
       confirmAnswerLanguage.checked = false;
+      preselectLibrary();
       updateSubmitState();
     });
   });
@@ -417,6 +455,7 @@ export default defineUnlistedScript(() => {
       answerLanguageConfirmed = false;
       confirmAnswerLanguage.checked = false;
     }
+    preselectLibrary();
     updateSubmitState();
   });
   confirmAnswerLanguage.addEventListener('change', () => {
@@ -425,7 +464,11 @@ export default defineUnlistedScript(() => {
   });
   languageSelect.addEventListener('change', () => {
     currentLearningLanguageId = languageSelect.value;
+    void loadLibraries(currentLearningLanguageId);
     updateSubmitState();
+  });
+  librarySelect.addEventListener('change', () => {
+    libraryChosen = true;
   });
 
   form.addEventListener('submit', async (event) => {
@@ -454,6 +497,7 @@ export default defineUnlistedScript(() => {
       answerLanguageTag,
       createNewSense,
       learningLanguageId,
+      libraryId: libraryField.hidden ? undefined : librarySelect.value || undefined,
       origin: location.origin,
       senseId,
       translation,

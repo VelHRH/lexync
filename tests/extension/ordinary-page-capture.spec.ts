@@ -114,6 +114,7 @@ test.describe('Learning Mode capture', () => {
       'p_example_translation',
       'p_expression',
       'p_learning_language_id',
+      'p_library_id',
       'p_sense_id',
       'p_translation',
     ]);

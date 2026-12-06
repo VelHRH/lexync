@@ -1,4 +1,5 @@
 import { canonicalLanguageTag, languageName } from '@lexync/domain';
+import { parseCaptureLibraries } from '../lib/capture-libraries';
 import { readExpressionSnapshot, writeExpressionSnapshot } from '../lib/learning-mode-index';
 import {
   isClozemasterCaptureMessage,
@@ -17,6 +18,7 @@ import {
 } from '../lib/learning-mode-messages';
 import {
   isOrdinaryCaptureMessage,
+  type LoadOrdinaryCaptureLibrariesResponse,
   type LoadOrdinaryCaptureMessage,
   type LoadOrdinaryCaptureResponse,
   type OrdinaryCaptureMessage,
@@ -93,6 +95,12 @@ async function loadOrdinaryCapture(_message: LoadOrdinaryCaptureMessage): Promis
   }
 }
 
+async function loadCaptureLibraries(learningLanguageId: string): Promise<LoadOrdinaryCaptureLibrariesResponse> {
+  const { data, error } = await supabase.rpc('library_overview', { p_learning_language_id: learningLanguageId });
+  if (error) return { error: error.message, libraries: [] };
+  return { libraries: parseCaptureLibraries(data) };
+}
+
 async function detectOrdinaryAnswerLanguage(text: string) {
   const detection = await browser.i18n.detectLanguage(text).catch(() => undefined);
   if (!detection?.isReliable) return { reliable: false, languageTag: undefined };
@@ -113,6 +121,7 @@ async function saveCapture(
     exampleTranslation?: string | null;
     expression: string;
     learningLanguageId: string;
+    libraryId?: string;
     senseId?: string;
     translation: string;
   },
@@ -125,6 +134,7 @@ async function saveCapture(
     p_example_translation: message.exampleTranslation ?? null,
     p_expression: message.expression,
     p_learning_language_id: message.learningLanguageId,
+    p_library_id: message.libraryId ?? null,
     p_sense_id: message.senseId ?? null,
     p_translation: message.translation,
   });
@@ -142,6 +152,7 @@ async function saveCapture(
 
 async function handleOrdinaryCapture(message: OrdinaryCaptureMessage, sender: { tab?: { id?: number } }) {
   if (message.type === 'ordinary-capture:load') return loadOrdinaryCapture(message);
+  if (message.type === 'ordinary-capture:libraries') return loadCaptureLibraries(message.learningLanguageId);
   if (message.type === 'ordinary-capture:detect-answer-language') return detectOrdinaryAnswerLanguage(message.text);
   return saveCapture(message, sender);
 }
