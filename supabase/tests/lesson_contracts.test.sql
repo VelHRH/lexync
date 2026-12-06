@@ -22,17 +22,17 @@ select ok(
   'obsolete Review helpers are removed and canonical Lesson helpers remain'
 );
 select ok(to_regprocedure('public.lesson_overview(uuid)') is not null, 'the canonical Lesson overview RPC exists');
-select ok(to_regprocedure('public.start_or_resume_vocabulary_lesson(uuid, uuid)') is not null, 'the canonical vocabulary Lesson start RPC exists');
+select ok(to_regprocedure('public.start_or_resume_vocabulary_lesson(uuid, uuid, uuid)') is not null, 'the canonical vocabulary Lesson start RPC exists');
 select ok(to_regprocedure('public.submit_lesson_answer(uuid, uuid, text)') is not null, 'the canonical Lesson answer RPC exists');
 select ok(to_regprocedure('public.continue_lesson_question(uuid, uuid)') is not null, 'the canonical Lesson continue RPC exists');
 
 select ok(to_regprocedure('public.lesson_collection_includes(uuid, uuid)') is not null, 'the Collection scope helper exists');
 select ok(
-  has_function_privilege('authenticated', 'public.start_or_resume_vocabulary_lesson(uuid, uuid)', 'execute'),
+  has_function_privilege('authenticated', 'public.start_or_resume_vocabulary_lesson(uuid, uuid, uuid)', 'execute'),
   'authenticated clients can execute the vocabulary Lesson start RPC'
 );
 select ok(
-  not has_function_privilege('anon', 'public.start_or_resume_vocabulary_lesson(uuid, uuid)', 'execute'),
+  not has_function_privilege('anon', 'public.start_or_resume_vocabulary_lesson(uuid, uuid, uuid)', 'execute'),
   'anonymous clients cannot execute the vocabulary Lesson start RPC'
 );
 select ok(

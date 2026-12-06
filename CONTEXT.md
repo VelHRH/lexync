@@ -114,7 +114,7 @@ A Learner-owned, persisted learning activity for exactly one Learning Language. 
 
 ## Vocabulary Lesson
 
-A Lesson whose source is `vocabulary`, using the Learner's vocabulary material and its Senses for practice. It may be scoped to a single Collection, in which case every prompt, choice and Example comes from a Vocabulary Entry in that Collection. The scope is recorded when the Lesson starts and does not change afterwards, even if the Collection is later edited or deleted.
+A Lesson whose source is `vocabulary`, using the Learner's vocabulary material and its Senses for practice. Its scope is the whole Learning Language, a single Library or a single Collection; under a Library or Collection scope every prompt, choice and Example comes from a Vocabulary Entry in that Library or Collection, which needs at least eight Vocabulary Entries to be practised. The scope is recorded when the Lesson starts and does not change afterwards, even if the Library or Collection is later edited, has entries moved out, or is deleted.
 
 ## Dynamic Lesson
 

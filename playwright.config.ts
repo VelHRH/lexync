@@ -262,6 +262,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'web-library-lesson',
+      testMatch: /web-library-lesson\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-library-lesson-mobile',
+      testMatch: /web-library-lesson\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-library-pages',
       testMatch: /web-library-pages\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

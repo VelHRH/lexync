@@ -43,6 +43,8 @@ type LessonState = {
   source: 'vocabulary' | 'dynamic';
   collection_id: string | null;
   collection_name: string | null;
+  library_id: string | null;
+  library_name: string | null;
   created_at: string;
   completed_at: string | null;
   correct_count: number | null;
@@ -120,6 +122,8 @@ function parseLesson(value: unknown): LessonState | null {
     source: candidate.source === 'dynamic' ? 'dynamic' : 'vocabulary',
     collection_id: typeof candidate.collection_id === 'string' ? candidate.collection_id : null,
     collection_name: typeof candidate.collection_name === 'string' ? candidate.collection_name : null,
+    library_id: typeof candidate.library_id === 'string' ? candidate.library_id : null,
+    library_name: typeof candidate.library_name === 'string' ? candidate.library_name : null,
     created_at: typeof candidate.created_at === 'string' ? candidate.created_at : '',
     completed_at: typeof candidate.completed_at === 'string' ? candidate.completed_at : null,
     correct_count: typeof candidate.correct_count === 'number' ? candidate.correct_count : null,
@@ -428,6 +432,7 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
       {!loading && !error && lesson && !isComplete && question && <>
         <div className="lesson-progress-block">
           {lesson.collection_name && <p className="lesson-scope">Collection · {lesson.collection_name}</p>}
+          {lesson.library_name && <p className="lesson-scope">Library · {lesson.library_name}</p>}
           <div className="lesson-progress-row">
             <span>Lesson question {questionPosition} of {total}</span>
             <progress aria-label="Lesson progress" max={total} value={progress} />
