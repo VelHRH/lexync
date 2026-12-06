@@ -177,6 +177,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'web-library-capture-target',
+      testMatch: /web-library-capture-target\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-library-capture-target-mobile',
+      testMatch: /web-library-capture-target\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-library-caching',
       testMatch: /web-library-caching\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

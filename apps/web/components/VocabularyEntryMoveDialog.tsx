@@ -6,7 +6,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import type { Collection, LibraryEntry, LibrarySummary } from '../lib/libraryStore';
 import { libraryCountsDetail } from './LibrarySwitcher';
 
-function listNames(names: string[]) {
+export function listNames(names: string[]) {
   if (names.length < 2) return names.join('');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }

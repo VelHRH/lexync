@@ -5,10 +5,12 @@ import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useToast, type PendingToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { captureEntry } from '../lib/libraryChanges';
-import { changeLibrary, librarySnapshot, refreshLibrary } from '../lib/libraryStore';
+import { captureEntry, captureLibraryId } from '../lib/libraryChanges';
+import { changeLibrary, fetchLibraries, librarySnapshot, refreshLibrary, type LibrarySummary } from '../lib/libraryStore';
 import { normalizeSearchText } from '../lib/searchText';
 import { supabase } from '../lib/supabase';
+import { SearchablePicker } from './SearchablePicker';
+import { listNames } from './VocabularyEntryMoveDialog';
 import { VocabularyCaptureAudioRecorder, currentAudioClip, storeAudioClip, useAudioClipRecorder, type AudioClipRecording } from './VocabularyAudioClip';
 
 export type Translation = { answer_language_tag: string; id: string; text: string };
@@ -16,11 +18,14 @@ type PendingSense = { id: string; translations: Translation[] };
 
 export type VocabularyCaptureDraft = { answerLanguage: string; example: string; expression: string };
 
-type RestoredCapture = { answerLanguage: string; example: string; exampleTranslation: string; expression: string; senses: PendingSense[]; translation: string };
+type RestoredCapture = { answerLanguage: string; example: string; exampleTranslation: string; expression: string; libraryId: string | null; senses: PendingSense[]; translation: string };
 
-function mayAskForSense(languageId: string, expression: string) {
+type LibraryName = { id: string; name: string };
+
+function mayAskForSense(languageId: string, expression: string, libraryId: string | null) {
   const snapshot = librarySnapshot(languageId);
   if (snapshot.loadedAt === null) return true;
+  if (libraryId && snapshot.libraryId !== libraryId) return true;
   const key = normalizeSearchText(expression);
   return snapshot.entries.some((entry) => normalizeSearchText(entry.expression) === key && entry.senses.length > 1);
 }
@@ -40,6 +45,9 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
   const [pendingSenses, setPendingSenses] = useState<PendingSense[]>([]);
   const [wasOpen, setWasOpen] = useState(false);
   const [restored, setRestored] = useState<RestoredCapture | null>(null);
+  const [libraries, setLibraries] = useState<LibrarySummary[]>([]);
+  const [chosenLibraryId, setChosenLibraryId] = useState<string | null>(null);
+  const [expressionLibraries, setExpressionLibraries] = useState<{ expression: string; libraries: LibraryName[] } | null>(null);
 
   if (open && !wasOpen) {
     setWasOpen(true);
@@ -50,11 +58,42 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
     setTranslation(restored?.translation ?? '');
     setNotice('');
     setPendingSenses(restored?.senses ?? []);
+    setChosenLibraryId(restored?.libraryId ?? null);
+    setLibraries(librarySnapshot(language.id).libraries);
+    setExpressionLibraries(null);
     setRestored(null);
     recorder.discard();
   } else if (!open && wasOpen) {
     setWasOpen(false);
   }
+
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    void fetchLibraries(language.id).then((result) => {
+      if (current && 'libraries' in result) setLibraries(result.libraries);
+    });
+    return () => {
+      current = false;
+    };
+  }, [language.id, open]);
+
+  const typedExpression = expression.trim();
+
+  useEffect(() => {
+    if (!open || !typedExpression || !online) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      void supabase.rpc('libraries_with_expression', { p_learning_language_id: language.id, p_expression: typedExpression }).then(({ data, error }) => {
+        if (!current || error || !Array.isArray(data)) return;
+        setExpressionLibraries({ expression: typedExpression, libraries: (data as LibraryName[]).filter((item) => typeof item?.id === 'string' && typeof item?.name === 'string') });
+      });
+    }, 250);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [language.id, online, open, typedExpression]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -72,6 +111,8 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
     setExample('');
     setExampleTranslation('');
     setPendingSenses([]);
+    setChosenLibraryId(null);
+    setExpressionLibraries(null);
     recorder.discard();
   }
 
@@ -98,10 +139,11 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
     try {
       const recording = await recorder.finish();
       const capturedExpression = expression;
-      const captured = { answerLanguage, example, exampleTranslation, expression, translation };
-      const optimistic = Boolean(senseId) || createNewSense || !mayAskForSense(language.id, expression);
+      const capturedLibraryId = targetLibraryId;
+      const captured = { answerLanguage, example, exampleTranslation, expression, libraryId: chosenLibraryId, translation };
+      const optimistic = Boolean(senseId) || createNewSense || !mayAskForSense(language.id, expression, capturedLibraryId);
       const pending = optimistic
-        ? changeLibrary(language.id, captureEntry({ expression, translation, answerLanguageTag: answerTag ?? '', example, exampleTranslation, senseId, createNewSense }))
+        ? changeLibrary(language.id, captureEntry({ expression, translation, answerLanguageTag: answerTag ?? '', example, exampleTranslation, senseId, createNewSense, libraryId: capturedLibraryId }))
         : null;
       if (pending) {
         onCaptureStarted?.();
@@ -118,6 +160,7 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
         p_learning_language_id: language.id,
         p_sense_id: senseId,
         p_create_new_sense: createNewSense,
+        p_library_id: capturedLibraryId,
       });
       if (error) {
         if (!pending) {
@@ -147,7 +190,8 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
         pendingToast = toast.pending(`Saving “${capturedExpression}”…`, { immediate: true });
       }
       const clipNotice = await keepCapturedClip(typeof data?.vocabularyEntryId === 'string' ? data.vocabularyEntryId : '', capturedExpression, recording);
-      pendingToast?.success(`Saved “${capturedExpression}” to your vocabulary.`);
+      const savedLibrary = libraries.length > 1 ? libraries.find((library) => library.id === data?.libraryId) : undefined;
+      pendingToast?.success(`Saved “${capturedExpression}” to ${savedLibrary ? savedLibrary.name : 'your vocabulary'}.`);
       if (clipNotice) toast.error(clipNotice);
       await onCaptured?.();
       if (pending) pending.settle();
@@ -169,6 +213,16 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
     onClose();
   }
 
+  const answerTagForLibrary = canonicalLanguageTag(answerLanguage) ?? '';
+  const targetLibraryId = libraries.some((library) => library.id === chosenLibraryId) ? chosenLibraryId : captureLibraryId(libraries, answerTagForLibrary);
+  const targetLibrary = libraries.find((library) => library.id === targetLibraryId);
+  const otherLibraries = expressionLibraries && expressionLibraries.expression === typedExpression && targetLibrary
+    ? expressionLibraries.libraries.filter((library) => library.id !== targetLibrary.id)
+    : [];
+  const otherLibraryNotice = otherLibraries.length && targetLibrary
+    ? `“${typedExpression}” is already in ${listNames(otherLibraries.map((library) => library.name))}. Saving adds a separate Vocabulary Entry to ${targetLibrary.name}.`
+    : '';
+
   if (!open) return null;
 
   const answerLanguageTag = canonicalLanguageTag(answerLanguage) ?? '';
@@ -180,7 +234,8 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
       <form className="web-auth-form vocabulary-form" onSubmit={save}>
         <div className="field">
           <label htmlFor="expression">Expression</label>
-          <input id="expression" lang={language.languageTag} spellCheck={false} autoComplete="off" value={expression} disabled={!online || saving} onChange={(event) => setExpression(event.target.value)} />
+          <input id="expression" lang={language.languageTag} spellCheck={false} autoComplete="off" aria-describedby={otherLibraryNotice ? 'expression-library-notice' : undefined} value={expression} disabled={!online || saving} onChange={(event) => setExpression(event.target.value)} />
+          <p className="field-hint capture-library-notice" id="expression-library-notice" role="status">{otherLibraryNotice}</p>
         </div>
         <div className="field">
           <label htmlFor="answer-language">Answer Language</label>
@@ -199,6 +254,15 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
           <label htmlFor="example-translation">Example translation <span className="field-optional">(optional)</span></label>
           <textarea id="example-translation" lang={answerLanguageTag || undefined} value={exampleTranslation} disabled={!online || saving || !example.trim()} onChange={(event) => setExampleTranslation(event.target.value)} />
         </div>
+        {libraries.length > 1 && <SearchablePicker
+          id="capture-library"
+          label="Library"
+          value={targetLibraryId ?? ''}
+          options={libraries.map((library) => ({ id: library.id, label: library.name, detail: library.isDefault ? `Default · answers in ${languageName(library.answerLanguageTag)}` : `Answers in ${languageName(library.answerLanguageTag)}` }))}
+          onChange={setChosenLibraryId}
+          emptyMessage="No Libraries match"
+          disabled={!online || saving}
+        />}
         <VocabularyCaptureAudioRecorder busy={saving} online={online} recorder={recorder} />
         {saving && <p className="form-notice vocabulary-capture-pending" role="status"><span className="vocabulary-capture-spinner" aria-hidden="true" />Saving “{expression}”{recorder.preview ? ' and its recording' : ''}…</p>}
         {notice && <p className="form-notice error" role="alert">{notice}</p>}
