@@ -30,12 +30,13 @@ export function ActionsMenu({ triggerLabel, menuLabel, actions, open, disabled, 
       return;
     }
     const rect = trigger.current.getBoundingClientRect();
-    const right = window.innerWidth - rect.right;
     const roomBelow = window.innerHeight - rect.bottom;
     const menuHeight = list.current?.offsetHeight ?? 0;
+    const menuWidth = list.current?.offsetWidth ?? 0;
+    const horizontal = rect.right - menuWidth >= 8 ? { right: window.innerWidth - rect.right } : { left: Math.max(8, rect.left) };
     setPlacement(roomBelow >= menuHeight + 8 || rect.top < menuHeight + 8
-      ? { top: rect.bottom + 4, right }
-      : { bottom: window.innerHeight - rect.top + 4, right });
+      ? { top: rect.bottom + 4, ...horizontal }
+      : { bottom: window.innerHeight - rect.top + 4, ...horizontal });
   }, [expanded]);
 
   useEffect(() => {
@@ -102,7 +103,7 @@ export function ActionsMenu({ triggerLabel, menuLabel, actions, open, disabled, 
     <button ref={trigger} className="actions-menu-trigger" type="button" aria-label={triggerLabel} aria-haspopup="menu" aria-expanded={expanded} aria-controls={expanded ? menuId : undefined} aria-describedby={describedBy} disabled={disabled} onClick={() => expanded ? close(false) : show(0)} onKeyDown={triggerKeyDown}>
       <svg aria-hidden="true" fill="currentColor" focusable="false" height="20" viewBox="0 0 24 24" width="20"><circle cx="5.5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="18.5" cy="12" r="1.6" /></svg>
     </button>
-    {expanded && <ul ref={list} className="actions-menu-list" id={menuId} role="menu" aria-label={menuLabel} style={placement ?? { visibility: 'hidden' }} data-placement={placement && 'bottom' in placement ? 'above' : 'below'} onKeyDown={menuKeyDown}>
+    {expanded && <ul ref={list} className="actions-menu-list" id={menuId} role="menu" aria-label={menuLabel} style={placement ?? { visibility: 'hidden' }} data-placement={placement && 'bottom' in placement ? 'above' : 'below'} data-align={placement && 'left' in placement ? 'start' : 'end'} onKeyDown={menuKeyDown}>
       {actions.map((action, index) => <li key={action.key} role="none">
         <button ref={(element) => { items.current[index] = element; }} className={action.danger ? 'actions-menu-item danger' : 'actions-menu-item'} type="button" role="menuitem" tabIndex={index === activeIndex ? 0 : -1} aria-disabled={action.disabled || undefined} onClick={() => runAction(action)}>{action.label}</button>
       </li>)}
