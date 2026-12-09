@@ -3,6 +3,7 @@
 import { languageName } from '@lexync/domain';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ACHIEVEMENT_FAMILY_NAMES, fetchLearnerAchievements, type AchievementFamily } from '../lib/achievements';
 import { fetchLearnerReputation, RANK_THRESHOLDS, type LearnerReputation } from '../lib/reputation';
 import { readDailyStreak, reportLearnerTimezone, streakDays, type DailyStreak } from '../lib/dailyStreak';
 import { supabase } from '../lib/supabase';
@@ -13,7 +14,7 @@ import { VocabularyProgressStatesInfo } from './VocabularyProgressStatesInfo';
 import { ProgressBreakdown } from './VocabularyProgressSurface';
 
 type LanguageStatistics = { language: LearningLanguage; answerLanguageTags: string[]; progress: VocabularyProgress | null };
-type ProfileData = { streak: DailyStreak | null; reputation: LearnerReputation | null; languages: LanguageStatistics[] };
+type ProfileData = { streak: DailyStreak | null; reputation: LearnerReputation | null; achievements: AchievementFamily[] | null; languages: LanguageStatistics[] };
 
 function plural(count: number, singular: string, pluralForm: string) {
   return `${count} ${count === 1 ? singular : pluralForm}`;
@@ -21,9 +22,10 @@ function plural(count: number, singular: string, pluralForm: string) {
 
 async function loadProfile(languages: LearningLanguage[]): Promise<ProfileData> {
   await reportLearnerTimezone();
-  const [streak, reputation, pairs, ...progress] = await Promise.all([
+  const [streak, reputation, achievements, pairs, ...progress] = await Promise.all([
     readDailyStreak(),
     fetchLearnerReputation(),
+    fetchLearnerAchievements(),
     supabase.from('language_pairs').select('learning_language_id,answer_language_tag'),
     ...languages.map((language) => supabase.rpc('vocabulary_progress', { p_learning_language_id: language.id })),
   ]);
@@ -40,6 +42,7 @@ async function loadProfile(languages: LearningLanguage[]): Promise<ProfileData> 
   return {
     streak,
     reputation,
+    achievements,
     languages: languages.map((language, index) => ({
       language,
       answerLanguageTags: [...(answerLanguages.get(language.id) ?? [])].sort((left, right) => languageName(left).localeCompare(languageName(right))),
@@ -111,6 +114,55 @@ function ReputationSummary({ reputation, username }: { reputation: LearnerReputa
   </section>;
 }
 
+const earnedDateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+function earnedDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Earned' : `Earned ${earnedDateFormat.format(date)}`;
+}
+
+function AchievementFamilyRow({ family }: { family: AchievementFamily }) {
+  const name = ACHIEVEMENT_FAMILY_NAMES[family.family];
+  const headingId = `profile-achievement-${family.family}`;
+  const { nextTier, progress } = family;
+  const floor = nextTier === null ? 0 : Math.max(0, ...family.tiers.map((tier) => tier.tier).filter((tier) => tier < nextTier));
+  const share = nextTier === null ? 1 : Math.min(1, Math.max(0, (progress - floor) / (nextTier - floor)));
+
+  return <li className="profile-achievement" data-ui="profile-achievement" data-family={family.family} aria-labelledby={headingId}>
+    <div className="profile-achievement-standing">
+      <h3 id={headingId}>{name}</h3>
+      <p className="profile-achievement-progress" data-ui="achievement-progress">{nextTier === null ? progress : `${progress} / ${nextTier}`}</p>
+      {nextTier === null
+        ? <p className="profile-achievement-complete">Every tier earned</p>
+        : <div className="profile-achievement-meter" role="progressbar" aria-label={`${name} progress to ${nextTier}`} aria-valuemin={floor} aria-valuemax={nextTier} aria-valuenow={Math.min(progress, nextTier)}>
+          <span style={{ width: `${Math.round(share * 100)}%` }} />
+        </div>}
+    </div>
+    <ul className="profile-achievement-tiers" aria-label={`${name} tiers`}>
+      {family.tiers.map((tier) => <li className="profile-achievement-tier" data-state={tier.earnedAt ? 'earned' : 'locked'} key={tier.tier}>
+        <span className="profile-achievement-tier-value">{tier.tier}</span>
+        {tier.earnedAt
+          ? <time dateTime={tier.earnedAt}>{earnedDate(tier.earnedAt)}</time>
+          : <span className="visually-hidden">Not yet earned</span>}
+      </li>)}
+    </ul>
+  </li>;
+}
+
+function AchievementsSummary({ achievements }: { achievements: AchievementFamily[] | null }) {
+  return <section className="profile-achievements" data-ui="profile-achievements" aria-labelledby="profile-achievements-heading">
+    <h2 id="profile-achievements-heading">Achievements</h2>
+    {achievements
+      ? <>
+        <ul className="profile-achievement-list" aria-label="Achievement families">
+          {achievements.map((family) => <AchievementFamilyRow family={family} key={family.family} />)}
+        </ul>
+        <p className="profile-achievements-note">Each tier is earned once and never taken away. Own words counts the Vocabulary Entries in Libraries you built yourself, not Library Copies.</p>
+      </>
+      : <p className="profile-achievements-note">Your Achievements could not be loaded. Reload the page to try again.</p>}
+  </section>;
+}
+
 function LanguageSummary({ statistics, active }: { statistics: LanguageStatistics; active: boolean }) {
   const { language, answerLanguageTags, progress } = statistics;
   const entryCount = progress?.totalCount ?? 0;
@@ -170,6 +222,7 @@ export function LearnerProfile({ languages, activeLanguageId, username }: { lang
   return <div className="learner-profile">
     <StreakSummary streak={profile.streak} />
     <ReputationSummary reputation={profile.reputation} username={username} />
+    <AchievementsSummary achievements={profile.achievements} />
     <section className="profile-languages" data-ui="profile-languages" aria-labelledby="profile-languages-heading">
       <div className="profile-languages-head">
         <h2 id="profile-languages-heading">Learning Languages</h2>

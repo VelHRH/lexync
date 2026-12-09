@@ -162,6 +162,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'web-achievements',
+      testMatch: /web-achievements\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       name: 'web-library-publishing',
       testMatch: /web-library-publishing\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
