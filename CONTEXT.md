@@ -68,6 +68,18 @@ The standing a Learner earns for building and sharing Libraries, kept as a ledge
 
 The name derived from a Learner's Reputation: Newcomer from 0, Collector from 50, Curator from 200, Lexicographer from 500 and Luminary from 1500. It appears on the Learner's profile and author page.
 
+## Achievement
+
+A milestone a Learner earns by reaching one tier of an Achievement family, kept as a ledger of awards with the time each was earned. An Achievement is earned once and never taken back: deleting or moving Vocabulary Entries, unpublishing or deleting a Library, or a broken Daily Streak keeps every Achievement. Achievements reached before they existed are granted retroactively. There are no hidden Achievements.
+
+## Achievement family
+
+A measure of long-term effort with ascending tiers: Own words (10, 100, 500, 1000), Completed Lessons (1, 10, 100, 500), Longest Daily Streak (3, 7, 14, 30, 60, 100, 200, 365), Published Libraries (1, 5, 10) and Library adds by other Learners (1, 10, 100). The Learner's profile shows every family with its earned tiers and the progress toward the next tier.
+
+## Own words
+
+The Achievement family counting the Vocabulary Entries a Learner currently holds in Libraries that are not Library Copies. Entries in a Library Copy never count, and a later drop in the count never removes an earned tier.
+
 ## Author page
 
 The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress or private Libraries.
