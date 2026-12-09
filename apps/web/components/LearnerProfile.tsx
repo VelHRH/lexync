@@ -3,7 +3,7 @@
 import { languageName } from '@lexync/domain';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ACHIEVEMENT_FAMILY_NAMES, fetchLearnerAchievements, type AchievementFamily } from '../lib/achievements';
+import { ACHIEVEMENT_FAMILY_NAMES, earnedDate, fetchLearnerAchievements, type AchievementFamily } from '../lib/achievements';
 import { fetchLearnerReputation, RANK_THRESHOLDS, type LearnerReputation } from '../lib/reputation';
 import { readDailyStreak, reportLearnerTimezone, streakDays, type DailyStreak } from '../lib/dailyStreak';
 import { supabase } from '../lib/supabase';
@@ -112,13 +112,6 @@ function ReputationSummary({ reputation, username }: { reputation: LearnerReputa
       {username && <> <Link className="text-link" href={`/authors/${encodeURIComponent(username)}`}>Open your author page</Link></>}
     </p>
   </section>;
-}
-
-const earnedDateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-
-function earnedDate(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Earned' : `Earned ${earnedDateFormat.format(date)}`;
 }
 
 function AchievementFamilyRow({ family }: { family: AchievementFamily }) {

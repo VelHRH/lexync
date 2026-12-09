@@ -96,7 +96,7 @@ test('the profile shows Reputation and Rank, and the author page shows only publ
   await expect(authorPage.getByRole('heading', { level: 1, name: `@${author.username}` })).toBeVisible();
   await expect(authorSection.locator('[data-ui="author-reputation"]')).toHaveText('20');
   await expect(authorSection.locator('[data-ui="author-rank"]')).toHaveText('Newcomer');
-  const libraries = authorSection.getByRole('list', { name: 'Published Libraries' });
+  const libraries = authorSection.getByRole('list', { name: 'Published Libraries', exact: true });
   await expect(libraries.getByRole('listitem')).toHaveCount(1);
   await expect(libraries).toContainText(travel);
   await expect(libraries).toContainText('1 added');
@@ -151,6 +151,6 @@ test('the author page and the Reputation card fit a phone-sized screen', async (
   await expect(page.getByRole('region', { name: 'Reputation' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.goto(`/authors/${author.username}`);
-  await expect(page.locator('[data-ui="author-page"]').getByRole('list', { name: 'Published Libraries' })).toBeVisible();
+  await expect(page.locator('[data-ui="author-page"]').getByRole('list', { name: 'Published Libraries', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });

@@ -141,7 +141,7 @@ select is((public.learner_reputation()->>'reputation')::integer, 40, 'unpublishi
 select set_config('request.jwt.claim.sub', 'b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2', true);
 
 select is(
-  public.author_page('fox_author') - 'libraries',
+  public.author_page('fox_author') - 'libraries' - 'achievements',
   '{"username": "Fox_Author", "reputation": 40, "rank": "Newcomer"}'::jsonb,
   'the author page finds the author by Username regardless of case and shows Reputation and Rank'
 );

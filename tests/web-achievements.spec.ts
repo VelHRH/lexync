@@ -139,3 +139,41 @@ test('the profile shows Library Achievements that stay after unpublishing', asyn
   await expect(published.locator('[data-state="earned"]')).toHaveCount(1);
   await expect(adds.locator('[data-state="earned"]')).toHaveCount(1);
 });
+
+test('the author page shows only earned Library Achievements to other Learners', async ({ browser }) => {
+  const author = credentials('shown');
+  const { client, learningLanguageId } = await register(author);
+  const libraryId = await publishedLibrary(client, learningLanguageId);
+  const reader = credentials('visitor');
+  const { client: readerClient } = await register(reader);
+  const added = await readerClient.rpc('add_published_library', { p_library_id: libraryId });
+  if (added.error) throw added.error;
+
+  for (const viewport of [undefined, { width: 390, height: 844 }]) {
+    const page = await profilePage(browser, reader, viewport);
+    await page.goto(`/authors/${author.username}`);
+    const achievements = page.locator('[data-ui="author-page"]').getByRole('region', { name: 'Achievements' });
+    const families = achievements.getByRole('list', { name: 'Library Achievements' }).getByRole('listitem').filter({ has: page.getByRole('heading') });
+    await expect(families.getByRole('heading')).toHaveText(['Published Libraries', 'Library adds by other Learners']);
+    await expect(families.first().getByRole('list', { name: 'Published Libraries tiers' }).getByRole('listitem')).toHaveText([/^1\s*Earned/]);
+    await expect(families.last().getByRole('list', { name: 'Library adds by other Learners tiers' }).getByRole('listitem')).toHaveText([/^1\s*Earned/]);
+    await expect(achievements).not.toContainText('Own words');
+    await expect(achievements).not.toContainText('Completed Lessons');
+    await expect(achievements).not.toContainText('Daily Streak');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    await page.context().close();
+  }
+});
+
+test('the author page explains when an author has no Library Achievements yet', async ({ browser }) => {
+  const author = credentials('quiet');
+  const { client, learningLanguageId } = await register(author);
+  await capture(client, learningLanguageId, 'palabra', 10);
+  const reader = credentials('caller');
+  await register(reader);
+  const page = await profilePage(browser, reader);
+  await page.goto(`/authors/${author.username}`);
+  const achievements = page.locator('[data-ui="author-page"]').getByRole('region', { name: 'Achievements' });
+  await expect(achievements).toContainText(`@${author.username} has not earned a Library Achievement yet.`);
+  await expect(achievements).not.toContainText('Own words');
+});

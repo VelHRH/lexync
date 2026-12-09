@@ -1,10 +1,11 @@
 'use client';
 
+import { parseEarnedAchievements, type EarnedAchievementFamily } from './achievements';
 import { parseCatalogueLibrary, type CatalogueLibrary } from './catalogue';
 import { supabase } from './supabase';
 
 export type LearnerReputation = { reputation: number; rank: string; nextRank: string | null; nextRankAt: number | null };
-export type AuthorPage = { username: string; reputation: number; rank: string; libraries: CatalogueLibrary[] };
+export type AuthorPage = { username: string; reputation: number; rank: string; achievements: EarnedAchievementFamily[]; libraries: CatalogueLibrary[] };
 
 type Row = Record<string, unknown>;
 
@@ -35,6 +36,7 @@ export async function fetchAuthorPage(username: string): Promise<AuthorPage | { 
     username: typeof row.username === 'string' ? row.username : username,
     reputation: points(row.reputation),
     rank: typeof row.rank === 'string' ? row.rank : 'Newcomer',
+    achievements: parseEarnedAchievements(row.achievements),
     libraries: Array.isArray(row.libraries) ? row.libraries.filter((item): item is Row => typeof item === 'object' && item !== null).map(parseCatalogueLibrary) : [],
   };
 }
