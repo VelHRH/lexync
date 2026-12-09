@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 export type AchievementFamilyKey = 'own_words' | 'completed_lessons' | 'longest_daily_streak' | 'published_libraries' | 'library_adds';
 export type AchievementTier = { tier: number; earnedAt: string | null };
 export type AchievementFamily = { family: AchievementFamilyKey; progress: number; nextTier: number | null; tiers: AchievementTier[] };
-export type EarnedAchievementFamily = Pick<AchievementFamily, 'family' | 'tiers'>;
+export type EarnedAchievementFamily = { family: AchievementFamilyKey; tiers: { tier: number; earnedAt: string }[] };
 
 type Row = Record<string, unknown>;
 
@@ -45,7 +45,7 @@ export function parseAchievements(data: unknown): AchievementFamily[] {
 
 export function parseEarnedAchievements(data: unknown): EarnedAchievementFamily[] {
   return parseAchievements(data)
-    .map(({ family, tiers }) => ({ family, tiers: tiers.filter((tier) => tier.earnedAt !== null) }))
+    .map(({ family, tiers }) => ({ family, tiers: tiers.flatMap(({ tier, earnedAt }) => earnedAt === null ? [] : [{ tier, earnedAt }]) }))
     .filter((family) => family.tiers.length > 0);
 }
 

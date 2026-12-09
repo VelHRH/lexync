@@ -22,7 +22,7 @@ function AuthorAchievements({ username, achievements }: { username: string; achi
             <ul className="profile-achievement-tiers" aria-label={`${name} tiers`}>
               {family.tiers.map((tier) => <li className="profile-achievement-tier" data-state="earned" key={tier.tier}>
                 <span className="profile-achievement-tier-value">{tier.tier}</span>
-                {tier.earnedAt && <time dateTime={tier.earnedAt}>{earnedDate(tier.earnedAt)}</time>}
+                <time dateTime={tier.earnedAt}>{earnedDate(tier.earnedAt)}</time>
               </li>)}
             </ul>
           </li>;
