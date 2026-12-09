@@ -1,6 +1,6 @@
 begin;
 
-select plan(16);
+select plan(17);
 
 insert into auth.users (id, email)
 select (lpad(n::text, 8, '0') || '-dddd-dddd-dddd-dddddddddddd')::uuid, 'adder' || n || '@example.test'
@@ -19,7 +19,7 @@ select public.set_username('Fox_Author');
 
 create temporary table author_libraries on commit drop as
 select n as position, null::uuid as id
-from generate_series(1, 6) as n;
+from generate_series(1, 11) as n;
 grant select, update on author_libraries to authenticated;
 
 update author_libraries
@@ -89,6 +89,14 @@ select is(
   (select count(*)::integer from jsonb_array_elements(public.learner_achievements()->3->'tiers') as tier where tier->>'earned_at' is not null),
   2,
   'returning to 5 Published Libraries does not award the 5 tier twice'
+);
+
+select public.publish_library(id) from author_libraries where position between 7 and 11;
+
+select is(
+  (select jsonb_agg(tier->'tier') from jsonb_array_elements(public.learner_achievements()->3->'tiers') as tier where tier->>'earned_at' is not null),
+  '[1, 5, 10]'::jsonb,
+  'the 10th Published Library earns the 10 tier'
 );
 
 select is(
@@ -192,7 +200,7 @@ select results_eq(
 
 select is(
   (select count(*)::integer from public.achievements where learner_id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1' and family in ('published_libraries', 'library_adds')),
-  4,
+  5,
   'the backfill adds nothing to tiers already awarded'
 );
 

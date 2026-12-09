@@ -78,6 +78,15 @@ $$;
 
 revoke all on function public.award_achievements(uuid, text) from public, anon, authenticated;
 
+create or replace function public.award_own_words_achievements(p_learner_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  select public.award_achievements(p_learner_id, 'own_words');
+$$;
+
 create or replace function public.award_published_libraries_achievements_from_library()
 returns trigger
 language plpgsql

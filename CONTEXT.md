@@ -80,6 +80,14 @@ A measure of long-term effort with ascending tiers: Own words (10, 100, 500, 100
 
 The Achievement family counting the Vocabulary Entries a Learner currently holds in Libraries that are not Library Copies. Entries in a Library Copy never count, and a later drop in the count never removes an earned tier.
 
+## Published Libraries Achievement
+
+The Achievement family counting the Libraries a Learner currently has published, including hidden ones. Unpublishing, hiding or deleting a Library lowers the count but never removes an earned tier.
+
+## Library adds Achievement
+
+The Achievement family counting the distinct other Learners who added any of a Learner's Published Libraries. A Learner who adds several of the author's Libraries counts once, and an add keeps counting after its Library is unpublished or deleted.
+
 ## Author page
 
 The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress or private Libraries.
