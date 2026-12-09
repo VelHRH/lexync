@@ -36,6 +36,25 @@ async function capture(client: SupabaseClient, learningLanguageId: string, prefi
   }
 }
 
+async function publishedLibrary(client: SupabaseClient, learningLanguageId: string) {
+  const { data, error } = await client.rpc('create_library', { p_learning_language_id: learningLanguageId, p_name: `Travel ${crypto.randomUUID().slice(0, 6)}`, p_answer_language_tag: 'en' });
+  if (error) throw error;
+  const libraryId = (data as { id: string }).id;
+  for (let index = 1; index <= 10; index += 1) {
+    const captured = await client.rpc('capture_learning_language_entry', {
+      p_answer_language_tag: 'en',
+      p_expression: `viaje${index}`,
+      p_learning_language_id: learningLanguageId,
+      p_translation: `trip ${index}`,
+      p_library_id: libraryId,
+    });
+    if (captured.error) throw captured.error;
+  }
+  const published = await client.rpc('publish_library', { p_library_id: libraryId });
+  if (published.error) throw published.error;
+  return libraryId;
+}
+
 async function profilePage(browser: Browser, account: Account, viewport?: { width: number; height: number }) {
   const context = await browser.newContext(viewport ? { viewport } : {});
   const page = await context.newPage();
@@ -92,4 +111,31 @@ test('the Achievements section fits a phone-sized screen', async ({ browser }) =
   const page = await profilePage(browser, learner, { width: 390, height: 844 });
   await expect(page.getByRole('region', { name: 'Achievements' }).locator('[data-state="earned"]')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
+test('the profile shows Library Achievements that stay after unpublishing', async ({ browser }) => {
+  const author = credentials('author');
+  const { client, learningLanguageId } = await register(author);
+  const libraryId = await publishedLibrary(client, learningLanguageId);
+  const { client: readerClient } = await register(credentials('reader'));
+  const added = await readerClient.rpc('add_published_library', { p_library_id: libraryId });
+  if (added.error) throw added.error;
+
+  const page = await profilePage(browser, author);
+  const achievements = page.getByRole('region', { name: 'Achievements' });
+  const published = achievements.locator('[data-family="published_libraries"]');
+  const adds = achievements.locator('[data-family="library_adds"]');
+  await expect(published.locator('[data-ui="achievement-progress"]')).toHaveText('1 / 5');
+  await expect(published.getByRole('list', { name: 'Published Libraries tiers' }).locator('[data-state="earned"]')).toHaveText(/^1/);
+  await expect(adds.locator('[data-ui="achievement-progress"]')).toHaveText('1 / 10');
+  await expect(adds.getByRole('progressbar', { name: 'Library adds by other Learners progress to 10' })).toHaveAttribute('aria-valuenow', '1');
+  await expect(adds.locator('[data-state="earned"]')).toHaveCount(1);
+  await expect(achievements).toContainText('Published Libraries includes hidden ones');
+
+  const unpublished = await client.rpc('unpublish_library', { p_library_id: libraryId });
+  if (unpublished.error) throw unpublished.error;
+  await page.reload();
+  await expect(published.locator('[data-ui="achievement-progress"]')).toHaveText('0 / 5');
+  await expect(published.locator('[data-state="earned"]')).toHaveCount(1);
+  await expect(adds.locator('[data-state="earned"]')).toHaveCount(1);
 });

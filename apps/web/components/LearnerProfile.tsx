@@ -157,7 +157,7 @@ function AchievementsSummary({ achievements }: { achievements: AchievementFamily
         <ul className="profile-achievement-list" aria-label="Achievement families">
           {achievements.map((family) => <AchievementFamilyRow family={family} key={family.family} />)}
         </ul>
-        <p className="profile-achievements-note">Each tier is earned once and never taken away. Own words counts the Vocabulary Entries in Libraries you built yourself, not Library Copies.</p>
+        <p className="profile-achievements-note">Each tier is earned once and never taken away. Own words counts the Vocabulary Entries in Libraries you built yourself, not Library Copies. Published Libraries includes hidden ones, and Library adds counts each other Learner once.</p>
       </>
       : <p className="profile-achievements-note">Your Achievements could not be loaded. Reload the page to try again.</p>}
   </section>;
