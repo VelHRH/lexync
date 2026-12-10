@@ -80,6 +80,14 @@ A measure of long-term effort with ascending tiers: Own words (10, 100, 500, 100
 
 The Achievement family counting the Vocabulary Entries a Learner currently holds in Libraries that are not Library Copies. Entries in a Library Copy never count, and a later drop in the count never removes an earned tier.
 
+## Completed Lessons Achievement
+
+The Achievement family counting the Lessons a Learner has completed, of either source, in any Learning Language. Discarded or unfinished Lessons never count.
+
+## Longest Daily Streak Achievement
+
+The Achievement family measuring the Learner's Longest Daily Streak. A broken Daily Streak never lowers it or removes an earned tier, and a tier reached before launch is dated by the first Lesson completed on the Active Day that reached it.
+
 ## Published Libraries Achievement
 
 The Achievement family counting the Libraries a Learner currently has published, including hidden ones. Unpublishing, hiding or deleting a Library lowers the count but never removes an earned tier.

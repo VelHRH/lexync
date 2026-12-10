@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, test, type Browser } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
@@ -65,6 +65,27 @@ async function profilePage(browser: Browser, account: Account, viewport?: { widt
   await expect(page).toHaveURL('/');
   await page.goto('/profile');
   return page;
+}
+
+async function completeOneLesson(page: Page) {
+  await page.goto('/lessons');
+  await page.locator('[data-ui="lesson-tile-vocabulary"]').click();
+  await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+  const question = page.getByRole('region', { name: 'Lesson question' });
+  await expect(question).toBeVisible();
+  const questionCount = await page.getByRole('main').getByRole('progressbar').first().evaluate((element) => (element as HTMLProgressElement).max);
+  const complete = page.getByRole('heading', { name: 'Lesson complete', exact: true });
+  for (let answered = 0; answered < questionCount && !(await complete.count()); answered += 1) {
+    const choice = question.getByRole('radio').first();
+    await expect(choice).toBeEnabled();
+    await choice.check();
+    await expect(page.getByRole('main').locator('.lesson-feedback')).toContainText(/Correct|Not quite/);
+    const advance = page.getByRole('main').getByRole('button', { name: 'Continue' });
+    await expect(advance).toBeEnabled();
+    await advance.click();
+    await expect(complete.or(question.getByRole('radio').first())).toBeVisible();
+  }
+  await expect(complete).toBeVisible();
 }
 
 test('the profile shows earned Own words tiers with dates and progress toward the next tier', async ({ browser }) => {
@@ -176,4 +197,27 @@ test('the author page explains when an author has no Library Achievements yet', 
   const achievements = page.locator('[data-ui="author-page"]').getByRole('region', { name: 'Achievements' });
   await expect(achievements).toContainText(`@${author.username} has not earned a Library Achievement yet.`);
   await expect(achievements).not.toContainText('Own words');
+});
+
+test('completing a Lesson earns the first Completed Lessons tier and starts the Longest Daily Streak', async ({ browser }) => {
+  const learner = credentials('lesson');
+  const { client, learningLanguageId } = await register(learner);
+  await capture(client, learningLanguageId, 'leccion', 4);
+
+  const page = await profilePage(browser, learner);
+  const achievements = page.getByRole('region', { name: 'Achievements' });
+  const lessons = achievements.locator('[data-family="completed_lessons"]');
+  const streak = achievements.locator('[data-family="longest_daily_streak"]');
+  await expect(lessons.locator('[data-ui="achievement-progress"]')).toHaveText('0 / 1');
+  await expect(streak.locator('[data-ui="achievement-progress"]')).toHaveText('0 / 3');
+
+  await completeOneLesson(page);
+  await page.goto('/profile');
+  await expect(lessons.locator('[data-ui="achievement-progress"]')).toHaveText('1 / 10');
+  await expect(lessons.getByRole('progressbar', { name: 'Completed Lessons progress to 10' })).toHaveAttribute('aria-valuenow', '1');
+  await expect(lessons.getByRole('list', { name: 'Completed Lessons tiers' }).locator('[data-state="earned"]')).toHaveText(/^1\s*Earned/);
+  await expect(lessons.locator('[data-state="locked"]')).toHaveCount(3);
+  await expect(streak.locator('[data-ui="achievement-progress"]')).toHaveText('1 / 3');
+  await expect(streak.getByRole('progressbar', { name: 'Longest Daily Streak progress to 3' })).toHaveAttribute('aria-valuenow', '1');
+  await expect(streak.locator('[data-state="earned"]')).toHaveCount(0);
 });
