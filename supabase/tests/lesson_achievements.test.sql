@@ -1,6 +1,6 @@
 begin;
 
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, email)
 values
@@ -111,6 +111,22 @@ select ok(
 
 reset role;
 
+insert into public.lessons (learner_id, learning_language_id, source, status, created_at, completed_at)
+select 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', 'e1000000-0000-0000-0000-000000000001', 'dynamic', 'completed', day, day
+from generate_series('2026-11-04T10:00:00Z'::timestamptz, '2026-11-09T10:00:00Z'::timestamptz, interval '1 day') as day;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', true);
+
+select ok(
+  (public.learner_achievements()->2->>'progress')::integer = 10
+    and (public.learner_achievements()->2->>'next_tier')::integer = 14
+    and (select jsonb_agg(tier->'tier') from jsonb_array_elements(public.learner_achievements()->2->'tiers') as tier where tier->>'earned_at' is not null) = '[3, 7]'::jsonb,
+  'filling the gap joins the runs into a 10-day Longest Daily Streak that earns the 7-day tier'
+);
+
+reset role;
+
 alter table public.lessons disable trigger award_completed_lessons_achievements;
 alter table public.active_days disable trigger award_longest_daily_streak_achievements;
 
@@ -155,7 +171,7 @@ select results_eq(
 
 select is(
   (select count(*)::integer from public.achievements where learner_id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'),
-  3,
+  4,
   'the backfill adds nothing to tiers already awarded'
 );
 
