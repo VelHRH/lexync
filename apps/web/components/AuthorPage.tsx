@@ -2,10 +2,34 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ACHIEVEMENT_FAMILY_NAMES, earnedDate, type EarnedAchievementFamily } from '../lib/achievements';
 import type { AddedLibrary } from '../lib/catalogue';
 import { fetchAuthorPage, type AuthorPage as AuthorPageData } from '../lib/reputation';
 import { CatalogueLibraryPreview } from './CatalogueLibraryPreview';
 import { CatalogueRow } from './LibraryCatalogue';
+
+function AuthorAchievements({ username, achievements }: { username: string; achievements: EarnedAchievementFamily[] }) {
+  return <section className="author-achievements" data-ui="author-achievements" aria-labelledby="author-achievements-heading">
+    <h2 id="author-achievements-heading">Achievements</h2>
+    {achievements.length === 0
+      ? <p className="author-achievements-empty">@{username} has not earned a Library Achievement yet.</p>
+      : <ul className="author-achievement-list" aria-label="Library Achievements">
+        {achievements.map((family) => {
+          const name = ACHIEVEMENT_FAMILY_NAMES[family.family];
+          const headingId = `author-achievement-${family.family}`;
+          return <li className="author-achievement" data-family={family.family} aria-labelledby={headingId} key={family.family}>
+            <h3 id={headingId}>{name}</h3>
+            <ul className="profile-achievement-tiers" aria-label={`${name} tiers`}>
+              {family.tiers.map((tier) => <li className="profile-achievement-tier" data-state="earned" key={tier.tier}>
+                <span className="profile-achievement-tier-value">{tier.tier}</span>
+                <time dateTime={tier.earnedAt}>{earnedDate(tier.earnedAt)}</time>
+              </li>)}
+            </ul>
+          </li>;
+        })}
+      </ul>}
+  </section>;
+}
 
 type AuthorState = { status: 'loading' } | { status: 'missing' } | { status: 'error'; message: string } | { status: 'ready'; author: AuthorPageData };
 
@@ -71,6 +95,7 @@ export function AuthorPage({ username, onLibraryAdded }: { username: string; onL
         </div>
       </dl>
     </header>
+    <AuthorAchievements username={author.username} achievements={author.achievements} />
     <section className="author-libraries" aria-labelledby="author-libraries-heading">
       <h2 id="author-libraries-heading">Published Libraries</h2>
       {author.libraries.length === 0

@@ -90,7 +90,7 @@ The Achievement family counting the distinct other Learners who added any of a L
 
 ## Author page
 
-The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress or private Libraries.
+The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank, earned Library Achievements (Published Libraries and Library adds, with the date each tier was earned) and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress, progress toward an Achievement tier, Own words, Completed Lessons or Longest Daily Streak Achievements, or private Libraries.
 
 ## Default Library
 

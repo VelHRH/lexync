@@ -5,6 +5,7 @@ import { supabase } from './supabase';
 export type AchievementFamilyKey = 'own_words' | 'completed_lessons' | 'longest_daily_streak' | 'published_libraries' | 'library_adds';
 export type AchievementTier = { tier: number; earnedAt: string | null };
 export type AchievementFamily = { family: AchievementFamilyKey; progress: number; nextTier: number | null; tiers: AchievementTier[] };
+export type EarnedAchievementFamily = { family: AchievementFamilyKey; tiers: { tier: number; earnedAt: string }[] };
 
 type Row = Record<string, unknown>;
 
@@ -40,6 +41,19 @@ export function parseAchievements(data: unknown): AchievementFamily[] {
         }))
         : [],
     }));
+}
+
+export function parseEarnedAchievements(data: unknown): EarnedAchievementFamily[] {
+  return parseAchievements(data)
+    .map(({ family, tiers }) => ({ family, tiers: tiers.flatMap(({ tier, earnedAt }) => earnedAt === null ? [] : [{ tier, earnedAt }]) }))
+    .filter((family) => family.tiers.length > 0);
+}
+
+const earnedDateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+export function earnedDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Earned' : `Earned ${earnedDateFormat.format(date)}`;
 }
 
 export async function fetchLearnerAchievements(): Promise<AchievementFamily[] | null> {
