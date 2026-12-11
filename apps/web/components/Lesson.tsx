@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { BrandMark } from './BrandArtwork';
 import { newlyExtendedStreak, readDailyStreak, reportLearnerTimezone, streakDays, type DailyStreak } from '../lib/dailyStreak';
 import { StreakFlame } from './DailyStreak';
+import { DriftingGround } from './DriftingGround';
 import { AudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 
@@ -478,6 +479,7 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
       </>}
       {!loading && !error && lesson && !isComplete && !question && <div className="lesson-state" role="status"><p>This Lesson has no available questions.</p><button className="secondary-button" type="button" onClick={onExit}>Back to Lessons</button></div>}
       {!loading && !error && lesson && isComplete && <section className="lesson-complete" aria-labelledby="lesson-complete-heading">
+        <DriftingGround />
         <h1 id="lesson-complete-heading">Lesson complete</h1>
         <p className="lesson-score">{lesson.correct_count ?? 0}/{total} · {percentage(lesson)}%</p>
         <div aria-atomic="true" className="lesson-streak-region" role="status">

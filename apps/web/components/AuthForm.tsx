@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BrandArtwork } from './BrandArtwork';
+import { DriftingGround } from './DriftingGround';
 import { supabase } from '../lib/supabase';
 import { usernameAvailable, usernameProblem } from '../lib/username';
 
@@ -87,6 +88,7 @@ export function AuthForm({ mode, nextPath = '/' }: { mode: AuthMode; nextPath?: 
 
   return (
     <main className="auth-page" data-design="auth-surface" data-ui="auth-surface">
+      {mode !== 'forgot-password' && <DriftingGround />}
       <aside className="auth-aside" data-ui="auth-fox-panel">
         <Link className="auth-aside-brand" href="/" aria-label="Lexync home"><BrandArtwork background="dark" /></Link>
         <div>
