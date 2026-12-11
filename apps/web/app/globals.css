@@ -55,15 +55,15 @@ html { scroll-behavior: smooth; }
 body { margin: 0; min-height: 100dvh; background: var(--web-ground-base); color: var(--web-ink); font-family: var(--lexync-type-family-body); -webkit-font-smoothing: antialiased; }
 body::before { position: fixed; z-index: -1; inset: 0; background: var(--web-ground); opacity: var(--web-ground-density); pointer-events: none; content: ''; }
 .drifting-ground { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
-.drifting-shape { position: absolute; display: block; border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; will-change: transform; animation: drifting-shape-a 28s var(--lexync-motion-easing-in-out) infinite alternate; }
+.drifting-shape { position: absolute; display: block; border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; will-change: transform; animation: drifting-shape-deep-drift 28s var(--lexync-motion-easing-in-out) infinite alternate; }
 .drifting-shape-deep { top: -12vmax; left: -10vmax; width: 52vmax; height: 46vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--lexync-color-brand-deep) 6%, transparent), transparent); }
-.drifting-shape-violet { right: -14vmax; bottom: -16vmax; width: 58vmax; height: 50vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--lexync-color-brand-primary) 9%, transparent), transparent); animation-name: drifting-shape-b; animation-duration: 36s; }
-.drifting-shape-ember { top: 38%; left: 46%; width: 34vmax; height: 30vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--lexync-color-ember-readable) 9%, transparent), transparent); animation-name: drifting-shape-c; animation-duration: 24s; }
-.drifting-shape-glass { top: 14%; right: 12%; width: 18vmax; height: 18vmax; border: var(--lexync-border-hairline) solid var(--web-glass-border); background: linear-gradient(150deg, color-mix(in srgb, var(--lexync-color-brand-primary) 10%, transparent), color-mix(in srgb, var(--lexync-color-brand-deep) 3%, transparent)); box-shadow: var(--web-glass-highlight); filter: blur(1px); animation-name: drifting-shape-d; animation-duration: 32s; }
-@keyframes drifting-shape-a { to { transform: translate3d(9vmax, 7vmax, 0) rotate(24deg) scale(1.08); } }
-@keyframes drifting-shape-b { to { transform: translate3d(-10vmax, -6vmax, 0) rotate(-30deg) scale(.94); } }
-@keyframes drifting-shape-c { to { transform: translate3d(-14vmax, 6vmax, 0) rotate(40deg) scale(1.12); } }
-@keyframes drifting-shape-d { to { transform: translate3d(-8vmax, 10vmax, 0) rotate(-18deg); } }
+.drifting-shape-violet { right: -14vmax; bottom: -16vmax; width: 58vmax; height: 50vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--lexync-color-brand-primary) 9%, transparent), transparent); animation-name: drifting-shape-violet-drift; animation-duration: 36s; }
+.drifting-shape-ember { top: 38%; left: 46%; width: 34vmax; height: 30vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--lexync-color-ember-readable) 9%, transparent), transparent); animation-name: drifting-shape-ember-drift; animation-duration: 24s; }
+.drifting-shape-glass { top: 14%; right: 12%; width: 18vmax; height: 18vmax; border: var(--lexync-border-hairline) solid var(--web-glass-border); background: linear-gradient(150deg, color-mix(in srgb, var(--lexync-color-brand-primary) 10%, transparent), color-mix(in srgb, var(--lexync-color-brand-deep) 3%, transparent)); box-shadow: var(--web-glass-highlight); animation-name: drifting-shape-glass-drift; animation-duration: 32s; }
+@keyframes drifting-shape-deep-drift { to { transform: translate3d(9vmax, 7vmax, 0) rotate(24deg) scale(1.08); } }
+@keyframes drifting-shape-violet-drift { to { transform: translate3d(-10vmax, -6vmax, 0) rotate(-30deg) scale(.94); } }
+@keyframes drifting-shape-ember-drift { to { transform: translate3d(-14vmax, 6vmax, 0) rotate(40deg) scale(1.12); } }
+@keyframes drifting-shape-glass-drift { to { transform: translate3d(-8vmax, 10vmax, 0) rotate(-18deg); } }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .drifting-ground { display: none; } }
 a { color: inherit; }
 h1, h2, h3, h4, p { overflow-wrap: anywhere; }
