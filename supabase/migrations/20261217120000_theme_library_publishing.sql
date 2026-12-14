@@ -1,4 +1,4 @@
-create or replace function public.refuse_theme_on_library_copy()
+create or replace function public.guard_theme_library_not_copy()
 returns trigger
 language plpgsql
 security definer
@@ -18,9 +18,9 @@ begin
 end;
 $$;
 
-revoke all on function public.refuse_theme_on_library_copy() from public, anon, authenticated;
+revoke all on function public.guard_theme_library_not_copy() from public, anon, authenticated;
 
-create trigger themes_refuse_library_copy
+create trigger guard_theme_library_not_copy
 before insert or update of library_id on public.themes
 for each row
-execute function public.refuse_theme_on_library_copy();
+execute function public.guard_theme_library_not_copy();
