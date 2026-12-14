@@ -50,7 +50,7 @@ Use a semantic state role together with its matching state surface. A disabled c
 
 ## Brand asset roles
 
-Use the supplied artwork under `public/brand` (web) or the extension's packaged `brand` directory. `mark-dark-on-light.png` is the compact identity for narrow headers and popup chrome. `wordmark-dark-on-light.png` is the primary identity for public, auth, and callback surfaces. Light-on-dark variants carry the identity on the dark theme and on the brand sweep. Do not recreate the fox artwork with text, CSS, or a different icon.
+Use the supplied artwork under `public/brand` (web) or the extension's packaged `brand` directory. `mark-dark-on-light.png` is the compact identity for narrow headers and popup chrome. `wordmark-dark-on-light.png` is the primary identity for public, auth, and callback surfaces. Light-on-dark variants carry the identity on the dark theme and on the brand sweep. Do not recreate the fox artwork with text, CSS, or a different icon. The only redrawn fox is the layered SVG in `apps/web/components/FoxLoader.tsx`, a simplified vector of the mark that animates during long waits.
 
 ## Themes
 

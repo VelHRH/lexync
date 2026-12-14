@@ -28,6 +28,7 @@ import { ThemeSwitcher } from './ThemeSwitcher';
 import { DefaultLibrarySettings } from './DefaultLibrarySettings';
 import { DailyStreakBadge } from './DailyStreak';
 import { DriftingGround } from './DriftingGround';
+import { FoxLoader } from './FoxLoader';
 import { LearnerProfile } from './LearnerProfile';
 import { UsernameForm, UsernameOnboarding } from './UsernameForm';
 import { fetchUsername, type LearnerUsername } from '../lib/username';
@@ -132,16 +133,7 @@ function AppLoadingShell({ section, message, alert = false, collapsed = false }:
         <h1 className="visually-hidden" id="app-heading">{activeSection}</h1>
         {alert ? <p className="form-notice error" role="alert">{message}</p> : <>
           <p className="visually-hidden" role="status">{message}</p>
-          <div className="page-skeleton" aria-hidden="true">
-            <div className="skeleton page-skeleton-title" />
-            <div className="skeleton page-skeleton-eyebrow" />
-            <div className="page-skeleton-rows">
-              <div className="skeleton page-skeleton-row" />
-              <div className="skeleton page-skeleton-row" />
-              <div className="skeleton page-skeleton-row" />
-              <div className="skeleton page-skeleton-row" />
-            </div>
-          </div>
+          <div className="app-loading-fox"><FoxLoader /></div>
         </>}
       </section>
     </div>

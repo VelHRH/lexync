@@ -228,7 +228,7 @@ The authenticated product has no header. Orientation lives in one sidebar that r
 
 ### Empty and Loading States
 
-Empty states are a soft tinted panel on the sky wash, not a line of grey text. They carry a short display-type sentence about what the learner is missing, one sentence of body copy naming what to do, and the action itself. Loading states preserve the final layout with rounded skeleton cards; they never replace the task with generic prose or a centered spinner.
+Empty states are a soft tinted panel on the sky wash, not a line of grey text. They carry a short display-type sentence about what the learner is missing, one sentence of body copy naming what to do, and the action itself. Loading states preserve the final layout with rounded skeleton cards; they never replace the task with generic prose or a centered spinner. The one exception is a real wait with no layout to preserve yet — the first authenticated app load, dynamic Lesson generation, and a capture save — where the animated fox loader appears once the wait passes about 300 ms.
 
 ## Do's and Don'ts
 

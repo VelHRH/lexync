@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { FoxLoader } from './FoxLoader';
 import { LessonInProgressActions } from './LessonInProgressActions';
 
 type DynamicLessonResponse = { lesson?: { id: string; source: string; status: string }; insufficientMaterial?: boolean; answerLanguageRequired?: boolean; error?: unknown; retryable?: boolean };
@@ -89,7 +90,7 @@ export function DynamicLessonRequest({ accessToken, learningLanguageId, readyMat
       <LessonInProgressActions lessonId={activeLessonId} onDiscard={() => onDiscardLesson(activeLessonId)} />
     </div>
     : submitting ? <div className="dynamic-lesson-building" data-ui="dynamic-lesson-building">
-      <span className="dynamic-lesson-spinner" aria-hidden="true" />
+      <FoxLoader />
       <p className="dynamic-lesson-generating" role="status" aria-live="polite">Building your Lesson from your Learning Materials…</p>
       <p className="composer-help">This takes a few seconds. Keep this page open.</p>
       {practiceRequest.trim() && <p className="dynamic-lesson-building-request">{practiceRequest.trim()}</p>}

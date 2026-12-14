@@ -132,6 +132,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-fox-loader',
+      testMatch: /web-fox-loader\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-fox-loader-mobile',
+      testMatch: /web-fox-loader\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-daily-streak',
       testMatch: /web-daily-streak\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
