@@ -142,7 +142,7 @@ A Learner's rendering of one Example's sentence in exactly one Answer Language. 
 
 ## Audio Clip
 
-Optional audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced. It is private unless it belongs to a Published Library. A Vocabulary Entry has at most one Audio Clip, and may have none. The Learner may replace or remove it at any time; apart from a Library Copy following its author's clips, nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
+Optional audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced. It is private unless it belongs to a Published Library. A Vocabulary Entry has at most one Audio Clip, and may have none. Vocabulary Entries generated for a Theme receive a synthesised Audio Clip when they have none; a clip that cannot be synthesised is simply missing. The Learner may replace or remove it at any time; apart from a Library Copy following its author's clips and a Theme's synthesised clips, nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
 
 ## Card
 
