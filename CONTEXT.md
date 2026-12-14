@@ -44,6 +44,22 @@ A word or phrase in a Learning Language. Capitalization, Unicode representation,
 
 A named, Learner-owned partition of vocabulary within one Learning Language. A Learner's own Libraries are presented together as My library. It declares one Answer Language and may carry a description. Every Vocabulary Entry and every Collection belongs to exactly one Library. A Learner may keep several Libraries for the same Language Pair. A Library is private, visible only to its owner, until its owner publishes it. A Learner can delete a Library together with its Vocabulary Entries and Collections, but never their last Library in a Learning Language.
 
+## Theme
+
+A paid way to learn a Learning Language through something the Learner loves, such as a sports team or a general topic like travel. A Theme belongs to one Learner and one Learning Language and owns exactly one Library, created with it, named after it, and declaring the Preferred Answer Language. Lexync fills that Library with generated Vocabulary Entries, Senses, Translations and Examples that are ordinary Learner-owned rows the Learner can edit. Deleting the Theme's Library deletes the Theme. A Premium Lesson is a Vocabulary Lesson scoped to the Theme's Library, preceded by a step that generates new Senses.
+
+## Theme Source
+
+What a Theme advances through: a kind from a closed list together with its resolved identity. Lexync resolves the Learner's free-text Theme description to a Theme Source kind and shows it in a plan the Learner confirms, edits, or cancels before anything is created. The general topic kind is the fallback and explores one subtopic after another.
+
+## Source Position
+
+How far generation has reached in a Theme Source, such as the current subtopic of a general topic. It is recorded together with the content generated from it, so a failed generation never moves it.
+
+## Theme Access
+
+The per-account flag that allows a Learner to create Themes and generate content for them. The owner sets it directly; there is no payment flow. A Learner without Theme Access sees that Themes are a paid feature.
+
 ## Published Library
 
 A Library its owner has made available to other Learners. Publishing needs at least 10 Vocabulary Entries, and the owner can unpublish at any time. It always shows its author's Username. It shares Expressions, Senses with Translations in the Library's Answer Language, Examples with Example Translations in that language, Collections, and Audio Clips. Learning progress, Learning Materials, Translations in other Answer Languages, and the owner's email never leave the account.

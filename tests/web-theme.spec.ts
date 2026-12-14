@@ -1,0 +1,122 @@
+import { expect, test, type Page } from '@playwright/test';
+import { planTheme, registerThemeLearner, signIn, themeCreator, themePlan, themeState } from './support/themes';
+
+function lessonQuestion(page: Page) {
+  return page.getByRole('region', { name: 'Lesson question' });
+}
+
+async function completeLesson(page: Page) {
+  let answered = 0;
+  while (await lessonQuestion(page).count()) {
+    await lessonQuestion(page).getByRole('radio').first().check();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await page.getByRole('main').getByRole('button', { name: 'Continue' }).click();
+    answered += 1;
+    await expect.poll(async () => await page.getByRole('heading', { name: 'Lesson complete', exact: true }).count() > 0
+      || await lessonQuestion(page).getByRole('radio', { disabled: false }).count() > 0, { timeout: 20_000 }).toBe(true);
+  }
+  await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible();
+  return answered;
+}
+
+test.describe('web Theme', () => {
+  test('creates a Theme from free text and completes its first Lesson in the Theme Library', async ({ page }) => {
+    test.setTimeout(90_000);
+    const learner = await registerThemeLearner('theme-create', { access: true });
+    await signIn(page, learner.account);
+    await page.goto('/lessons');
+    await page.locator('[data-ui="lesson-tile-theme"]').click();
+    await expect(page).toHaveURL('/lessons/theme');
+
+    await themeCreator(page).getByLabel('Describe your Theme').fill('travelling by train');
+    await themeCreator(page).getByRole('button', { name: 'Plan Theme' }).click();
+
+    await expect(themePlan(page)).toBeVisible();
+    await expect(themePlan(page).getByText('Theme Source General topic')).toBeVisible();
+    await expect(themePlan(page).getByLabel('Theme name')).toHaveValue('Travelling by train');
+    await themePlan(page).getByLabel('Theme name').fill('Trains');
+    expect((await themeState(learner.client)).themes).toEqual([]);
+
+    await themePlan(page).getByRole('button', { name: 'Start first Lesson' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(lessonQuestion(page)).toBeVisible();
+    await expect(page.locator('.lesson-scope')).toHaveText('Library · Trains');
+
+    const state = await themeState(learner.client);
+    expect(state.themes).toHaveLength(1);
+    const [theme] = state.themes;
+    expect(theme).toMatchObject({ name: 'Trains', source_kind: 'general_topic', source_position: { subtopic: 'Travelling by train: first steps', step: 1 } });
+    expect(state.libraries.find((library) => library.id === theme.library_id)).toMatchObject({ name: 'Trains', answer_language_tag: 'en' });
+    expect(state.lessons).toEqual([expect.objectContaining({ status: 'active', library_id: theme.library_id })]);
+
+    const answered = await completeLesson(page);
+    expect(answered).toBeGreaterThanOrEqual(8);
+    expect(answered).toBeLessThanOrEqual(12);
+    expect((await themeState(learner.client)).lessons).toEqual([expect.objectContaining({ status: 'completed', library_id: theme.library_id })]);
+  });
+
+  test('cancelling the plan creates nothing', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-cancel', { access: true });
+    await signIn(page, learner.account);
+    await planTheme(page, 'cooking at home');
+    await expect(themePlan(page)).toBeVisible();
+    await themePlan(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(themePlan(page)).toHaveCount(0);
+    await expect(themeCreator(page).getByLabel('Describe your Theme')).toHaveValue('');
+    const state = await themeState(learner.client);
+    expect(state.themes).toEqual([]);
+    expect(state.libraries.map((library) => library.name)).toEqual(['My Library']);
+    expect(state.lessons).toEqual([]);
+  });
+
+  test('changing the description returns to the request with its text kept', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-edit', { access: true });
+    await signIn(page, learner.account);
+    await planTheme(page, 'football in Dortmund');
+    await themePlan(page).getByRole('button', { name: 'Change description' }).click();
+    await expect(themeCreator(page).getByLabel('Describe your Theme')).toHaveValue('football in Dortmund');
+    await themeCreator(page).getByLabel('Describe your Theme').fill('football in Madrid');
+    await themeCreator(page).getByRole('button', { name: 'Plan Theme' }).click();
+    await expect(themePlan(page).getByLabel('Theme name')).toHaveValue('Football in Madrid');
+  });
+
+  test('shows a Learner without Theme Access that Themes are a paid feature', async ({ page, request }) => {
+    const learner = await registerThemeLearner('theme-no-access', { access: false });
+    await signIn(page, learner.account);
+    await page.goto('/lessons/theme');
+    await expect(themeCreator(page).getByRole('heading', { name: 'Themes are a paid feature' })).toBeVisible();
+    await expect(themeCreator(page).getByLabel('Describe your Theme')).toHaveCount(0);
+
+    const { data: session } = await learner.client.auth.getSession();
+    const response = await request.post('/api/themes', {
+      headers: { Authorization: `Bearer ${session.session?.access_token}` },
+      data: { learningLanguageId: learner.learningLanguageId, description: 'travel', plan: { sourceKind: 'general_topic', name: 'Travel', firstSubtopic: 'Airports' } },
+    });
+    expect(response.status()).toBe(403);
+    expect(await response.json()).toEqual({ error: 'Themes are a paid feature. Theme Access is required.', themeAccessRequired: true });
+    expect((await themeState(learner.client)).themes).toEqual([]);
+  });
+
+  test('asks to finish the Lesson in progress before starting a Theme', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-busy', { access: true });
+    for (const [expression, translation] of [['perro', 'dog'], ['gato', 'cat']]) {
+      const { error } = await learner.client.rpc('capture_learning_language_entry', { p_answer_language_tag: 'en', p_expression: expression, p_learning_language_id: learner.learningLanguageId, p_translation: translation });
+      if (error) throw error;
+    }
+    const { error } = await learner.client.rpc('start_or_resume_vocabulary_lesson', { p_learning_language_id: learner.learningLanguageId });
+    if (error) throw error;
+    await signIn(page, learner.account);
+    await page.goto('/lessons/theme');
+    await expect(themeCreator(page).getByRole('heading', { name: 'Finish your Lesson first' })).toBeVisible();
+    await expect(themeCreator(page).getByRole('link', { name: 'Resume Lesson' })).toBeVisible();
+  });
+
+  test('keeps the plan free of horizontal overflow on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const learner = await registerThemeLearner('theme-mobile', { access: true });
+    await signIn(page, learner.account);
+    await planTheme(page, 'a very long description of learning Spanish through the football clubs of the Ruhr valley and their supporters');
+    await expect(themePlan(page)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  });
+});

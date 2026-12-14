@@ -20,6 +20,7 @@ import { ExtensionRecommendation } from './ExtensionRecommendation';
 import { LessonHistory } from './LessonHistory';
 import { LearningMaterials } from './LearningMaterials';
 import { DynamicLessonRequest } from './DynamicLessonRequest';
+import { ThemeCreator } from './ThemeCreator';
 import { VocabularyProgressPlaque } from './VocabularyProgressPlaque';
 import { VocabularyProgressSurface } from './VocabularyProgressSurface';
 import { LessonInProgressActions } from './LessonInProgressActions';
@@ -85,6 +86,7 @@ function sectionLabel(section: string) {
   const normalized = section.toLowerCase();
   if (normalized === 'lessons') return 'Lessons';
   if (normalized === 'dynamic') return 'Dynamic Lesson';
+  if (normalized === 'theme') return 'Theme';
   if (normalized === 'history') return 'Lesson history';
   if (normalized === 'materials') return 'Learning Materials';
   if (normalized === 'profile') return 'Profile';
@@ -451,8 +453,8 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
         </div>
       </AppSidebar>
       <div className="app-main">
-        <section className={`app-content app-content-canvas${activeSection === 'Dynamic Lesson' ? ' app-content-focused' : ''}`} aria-labelledby="app-heading">
-          {activeSection === 'Author' ? null : activeSection === 'Dynamic Lesson' || activeSection === 'My library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
+        <section className={`app-content app-content-canvas${activeSection === 'Dynamic Lesson' || activeSection === 'Theme' ? ' app-content-focused' : ''}`} aria-labelledby="app-heading">
+          {activeSection === 'Author' ? null : activeSection === 'Dynamic Lesson' || activeSection === 'Theme' || activeSection === 'My library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
             <div className="page-heading-text">
               <h1 id="app-heading">{activeSection}</h1>
               <p className="eyebrow">{activeSection === 'Profile' ? 'Your learning across every Learning Language' : languageLabel}</p>
@@ -463,6 +465,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
             <ExtensionRecommendation extensionId={extensionId} />
           </>}
+          {activeSection === 'Theme' && <ThemeCreator key={`theme-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} activeLessonId={activeLesson?.id ?? null} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />}
           {activeSection === 'Lessons' && activeLesson && <section className="lesson-progress-banner" data-ui="lesson-in-progress" aria-labelledby="lesson-in-progress-heading">
             <div className="lesson-progress-banner-text">
               <h2 id="lesson-in-progress-heading">Lesson in progress</h2>
@@ -481,6 +484,11 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               <h2>Vocabulary Lesson</h2>
               <p>Practise the Senses you have already captured in this Learning Language.</p>
               <p className="lesson-tile-state">{vocabularyTileState}</p>
+            </Link>
+            <Link className="lesson-tile" data-ui="lesson-tile-theme" href="/lessons/theme" aria-disabled={lessonInProgress || undefined} tabIndex={lessonInProgress ? -1 : undefined}>
+              <h2>Theme</h2>
+              <p>Learn through something you love. Lexync builds a Library for it and a first Lesson of new words.</p>
+              <p className="lesson-tile-state">{lessonInProgress ? 'Finish the Lesson in progress first' : 'Start a Theme'}</p>
             </Link>
             <Link className="lesson-tile" data-ui="lesson-tile-history" href="/lessons/history">
               <h2>History</h2>
@@ -539,7 +547,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               </div>
             </div>
           </section>}
-          {!['Dynamic Lesson', 'Lesson history', 'Lessons', 'Learning Materials', 'My library', 'Catalogue', 'Author', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
+          {!['Dynamic Lesson', 'Theme', 'Lesson history', 'Lessons', 'Learning Materials', 'My library', 'Catalogue', 'Author', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
         </section>
       </div>
     </main>

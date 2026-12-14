@@ -287,6 +287,22 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:3001' },
     },
     {
+      name: 'web-theme',
+      testMatch: /web-theme\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-theme-mobile',
+      testMatch: /web-theme\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
+      name: 'web-theme-recovery',
+      testMatch: /web-theme-recovery\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:3001' },
+      dependencies: ['api-response-security'],
+    },
+    {
       name: 'web-toasts',
       testMatch: /web-toasts\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
