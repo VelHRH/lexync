@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AUDIO_CLIP_BUCKET, audioClipPath } from '../audioClip';
+import { logThemeFailure } from './server';
 import type { SpeechProvider } from './speech';
 
 export type ThemeAudioClipsRequest = {
@@ -14,10 +15,6 @@ export type ThemeAudioClipsRequest = {
 
 type StoredClip = { entryId: string; path: string; durationMs: number };
 
-function logAudioFailure(step: string, cause: unknown) {
-  console.error(`Theme Audio Clip failed at ${step}`, cause instanceof Error ? { message: cause.message, cause: cause.cause } : cause);
-}
-
 async function storeClip(request: ThemeAudioClipsRequest, entry: { id: string; expression: string }): Promise<StoredClip | null> {
   try {
     const speech = await request.provider.synthesize({ text: entry.expression, languageTag: request.learningLanguageTag });
@@ -26,7 +23,7 @@ async function storeClip(request: ThemeAudioClipsRequest, entry: { id: string; e
     if (error) throw error;
     return { entryId: entry.id, path, durationMs: speech.durationMs };
   } catch (error) {
-    logAudioFailure('synthesis', error);
+    logThemeFailure('Audio Clip synthesis', error);
     return null;
   }
 }
@@ -48,7 +45,7 @@ export async function attachThemeAudioClips(request: ThemeAudioClipsRequest): Pr
     }
     return typeof attached === 'number' ? attached : 0;
   } catch (error) {
-    logAudioFailure('attachment', error);
+    logThemeFailure('Audio Clip attachment', error);
     return 0;
   }
 }
