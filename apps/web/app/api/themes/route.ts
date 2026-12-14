@@ -1,5 +1,6 @@
 import { createGenerationProvider, type ThemeSenseCandidate } from '../../../lib/dynamic-lessons/generation';
 import { authenticatedClient } from '../../../lib/learning-materials/server';
+import { attachThemeAudioClips } from '../../../lib/themes/audio';
 import {
   FIRST_THEME_LESSON_MAX_SENSES,
   FIRST_THEME_LESSON_MIN_SENSES,
@@ -17,6 +18,7 @@ import {
   themePlanFieldsError,
   themeRequestError,
 } from '../../../lib/themes/server';
+import { createSpeechProvider } from '../../../lib/themes/speech';
 import { trimmedText, validateThemeSenses } from '../../../lib/themes/validation';
 
 export async function POST(request: Request) {
@@ -89,5 +91,18 @@ export async function POST(request: Request) {
   }
 
   const created = data as { theme: { id: string; name: string; libraryId: string }; lesson: { id: string; source: string; status: string } };
+  try {
+    await attachThemeAudioClips({
+      client,
+      learnerId: user.id,
+      learningLanguageId,
+      learningLanguageTag: context.learningLanguageTag,
+      themeId: created.theme.id,
+      libraryId: created.theme.libraryId,
+      provider: createSpeechProvider(),
+    });
+  } catch (error) {
+    logThemeFailure('Audio Clips', error);
+  }
   return Response.json({ theme: { id: created.theme.id, name: created.theme.name, libraryId: created.theme.libraryId }, lesson: created.lesson });
 }

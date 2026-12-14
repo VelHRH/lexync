@@ -55,6 +55,44 @@ test.describe('web Theme', () => {
     expect((await themeState(learner.client)).lessons).toEqual([expect.objectContaining({ status: 'completed', library_id: theme.library_id })]);
   });
 
+  test('gives every generated Vocabulary Entry a synthesised pronunciation that plays in Listening questions', async ({ page }) => {
+    test.setTimeout(90_000);
+    const learner = await registerThemeLearner('theme-audio', { access: true });
+    await signIn(page, learner.account);
+    await planTheme(page, 'travelling by train');
+    await themePlan(page).getByRole('button', { name: 'Start first Lesson' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+
+    const [theme] = (await themeState(learner.client)).themes;
+    const { data: entries, error } = await learner.client.from('learning_vocabulary_entries').select('audio_clip_path,audio_clip_duration_ms').eq('library_id', theme.library_id);
+    if (error) throw error;
+    expect(entries.length).toBeGreaterThanOrEqual(8);
+    for (const entry of entries) {
+      expect(entry.audio_clip_path).toMatch(/\.wav$/);
+      expect(entry.audio_clip_duration_ms).toBeGreaterThan(0);
+    }
+
+    let listening: { lessonId: string } | null = null;
+    for (let attempt = 0; attempt < 60 && !listening; attempt += 1) {
+      const [active] = (await themeState(learner.client)).lessons.filter((lesson) => lesson.status === 'active');
+      if (active) {
+        const { error: discardError } = await learner.client.rpc('discard_lesson', { p_lesson_id: active.id });
+        if (discardError) throw discardError;
+      }
+      const { data, error: startError } = await learner.client.rpc('start_or_resume_vocabulary_lesson', { p_learning_language_id: learner.learningLanguageId, p_collection_id: null, p_library_id: theme.library_id });
+      if (startError) throw startError;
+      const lesson = data as { id: string; questions: { ordinal: number; question_type: string }[] };
+      const first = [...lesson.questions].sort((left, right) => left.ordinal - right.ordinal)[0];
+      if (first?.question_type === 'listening') listening = { lessonId: lesson.id };
+    }
+    if (!listening) throw new Error('No Premium Lesson opened with a Listening question.');
+
+    await page.goto(`/lessons/${listening.lessonId}`);
+    await expect(lessonQuestion(page).locator('.lesson-direction')).toHaveText('Listening · en');
+    await lessonQuestion(page).getByRole('button', { name: /^(Play|Replay) the Expression$/ }).click();
+    await expect(lessonQuestion(page).getByRole('button', { name: 'Replay the Expression' })).toBeVisible();
+  });
+
   test('cancelling the plan creates nothing', async ({ page }) => {
     const learner = await registerThemeLearner('theme-cancel', { access: true });
     await signIn(page, learner.account);

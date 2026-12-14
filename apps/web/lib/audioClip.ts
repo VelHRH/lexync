@@ -3,6 +3,7 @@ export const AUDIO_CLIP_BUCKET = 'vocabulary-audio-clips';
 export function audioClipExtension(mimeType: string) {
   if (mimeType.startsWith('audio/ogg')) return 'ogg';
   if (mimeType.startsWith('audio/mp4')) return 'm4a';
+  if (mimeType.startsWith('audio/wav')) return 'wav';
   return 'webm';
 }
 
