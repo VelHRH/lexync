@@ -62,11 +62,11 @@ The per-account flag that allows a Learner to create Themes and generate content
 
 ## Published Library
 
-A Library its owner has made available to other Learners. Publishing needs at least 10 Vocabulary Entries, and the owner can unpublish at any time. It always shows its author's Username. It shares Expressions, Senses with Translations in the Library's Answer Language, Examples with Example Translations in that language, Collections, and Audio Clips. Learning progress, Learning Materials, Translations in other Answer Languages, and the owner's email never leave the account.
+A Library its owner has made available to other Learners. Publishing needs at least 10 Vocabulary Entries, and the owner can unpublish at any time. It always shows its author's Username. It shares Expressions, Senses with Translations in the Library's Answer Language, Examples with Example Translations in that language, Collections, and Audio Clips. Learning progress, Learning Materials, Translations in other Answer Languages, a Theme with its Theme Source and Source Position, and the owner's email never leave the account.
 
 ## Library Copy
 
-A Library a Learner added from another Learner's Published Library. It holds its own Vocabulary Entries and progress, keeps only what the Published Library shares (no progress or Lesson history), remembers its source and author, and survives the source being unpublished or deleted. Its Vocabulary Entries play the author's Audio Clips rather than copies of them: a clip the author replaces or removes is replaced or removed in the Library Copy too, and the clips are unavailable while the source is unpublished or hidden and gone once it is deleted. Recording or removing a clip on a Library Copy's Vocabulary Entry stops it following the author's. A Learner adds a given Published Library at most once, never their own, and a Library Copy can never be published itself.
+A Library a Learner added from another Learner's Published Library. It holds its own Vocabulary Entries and progress, keeps only what the Published Library shares (no progress or Lesson history), remembers its source and author, and survives the source being unpublished or deleted. Its Vocabulary Entries play the author's Audio Clips rather than copies of them: a clip the author replaces or removes is replaced or removed in the Library Copy too, and the clips are unavailable while the source is unpublished or hidden and gone once it is deleted. Recording or removing a clip on a Library Copy's Vocabulary Entry stops it following the author's. A Learner adds a given Published Library at most once, never their own, and a Library Copy can never be published itself or become a Theme.
 
 ## Catalogue
 
