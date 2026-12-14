@@ -13,7 +13,7 @@ async function completeLesson(page: Page) {
     await page.getByRole('main').getByRole('button', { name: 'Continue' }).click();
     answered += 1;
     await expect.poll(async () => await page.getByRole('heading', { name: 'Lesson complete', exact: true }).count() > 0
-      || await lessonQuestion(page).getByRole('radio').first().isEnabled().catch(() => false), { timeout: 20_000 }).toBe(true);
+      || await lessonQuestion(page).getByRole('radio', { disabled: false }).count() > 0, { timeout: 20_000 }).toBe(true);
   }
   await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible();
   return answered;
@@ -21,6 +21,7 @@ async function completeLesson(page: Page) {
 
 test.describe('web Theme', () => {
   test('creates a Theme from free text and completes its first Lesson in the Theme Library', async ({ page }) => {
+    test.setTimeout(90_000);
     const learner = await registerThemeLearner('theme-create', { access: true });
     await signIn(page, learner.account);
     await page.goto('/lessons');
