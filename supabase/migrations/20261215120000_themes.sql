@@ -135,7 +135,7 @@ begin
   end if;
 
   if p_entries is null or jsonb_typeof(p_entries) <> 'array' then
-    raise exception 'A first Theme Lesson needs between 8 and 12 new Senses.';
+    raise exception 'A first Premium Lesson needs between 8 and 12 new Senses.';
   end if;
 
   select
@@ -147,7 +147,7 @@ begin
   from jsonb_array_elements(p_entries) as entry;
 
   if entry_count <> distinct_expression_count or entry_count < 8 or entry_count > 12 then
-    raise exception 'A first Theme Lesson needs between 8 and 12 new Senses.';
+    raise exception 'A first Premium Lesson needs between 8 and 12 new Senses.';
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(

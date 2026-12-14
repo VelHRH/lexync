@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { armGenerationFault, clearGenerationFault } from './support/generation-faults';
 import { planTheme, registerThemeLearner, signIn, themeCreator, themePlan, themeState } from './support/themes';
 
-const FIRST_LESSON_RETRY_MESSAGE = 'Lexync could not build your first Theme Lesson just now. Please try again.';
+const FIRST_LESSON_RETRY_MESSAGE = 'Lexync could not build your first Premium Lesson just now. Please try again.';
 const PLAN_RETRY_MESSAGE = 'Lexync could not plan that Theme just now. Please try again.';
 
 function themeFailure(page: Parameters<typeof themeCreator>[0]) {

@@ -8,7 +8,7 @@ export const themeDescriptionError = 'Describe the Theme you want to learn throu
 export const themePlanFieldsError = 'Give the Theme a name and a first subtopic.';
 export const themeLessonInProgressError = 'Finish the Lesson in progress before starting a Theme.';
 export const themePlanRetryError = 'Lexync could not plan that Theme just now. Please try again.';
-export const themeFirstLessonRetryError = 'Lexync could not build your first Theme Lesson just now. Please try again.';
+export const themeFirstLessonRetryError = 'Lexync could not build your first Premium Lesson just now. Please try again.';
 export const themeRequestError = 'A Theme could not be created right now. Please try again.';
 
 export const MAX_THEME_DESCRIPTION_LENGTH = 500;

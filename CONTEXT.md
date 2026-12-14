@@ -46,7 +46,7 @@ A named, Learner-owned partition of vocabulary within one Learning Language. A L
 
 ## Theme
 
-A paid way to learn a Learning Language through something the Learner loves, such as a sports team or a general topic like travel. A Theme belongs to one Learner and one Learning Language and owns exactly one Library, created with it, named after it, and declaring the Preferred Answer Language. Lexync fills that Library with generated Vocabulary Entries, Senses, Translations and Examples that are ordinary Learner-owned rows the Learner can edit. Deleting the Theme's Library deletes the Theme. A Theme Lesson is a Vocabulary Lesson scoped to the Theme's Library, preceded by a step that generates new Senses.
+A paid way to learn a Learning Language through something the Learner loves, such as a sports team or a general topic like travel. A Theme belongs to one Learner and one Learning Language and owns exactly one Library, created with it, named after it, and declaring the Preferred Answer Language. Lexync fills that Library with generated Vocabulary Entries, Senses, Translations and Examples that are ordinary Learner-owned rows the Learner can edit. Deleting the Theme's Library deletes the Theme. A Premium Lesson is a Vocabulary Lesson scoped to the Theme's Library, preceded by a step that generates new Senses.
 
 ## Theme Source
 
