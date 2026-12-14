@@ -27,6 +27,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { DefaultLibrarySettings } from './DefaultLibrarySettings';
 import { DailyStreakBadge } from './DailyStreak';
+import { DriftingGround } from './DriftingGround';
 import { LearnerProfile } from './LearnerProfile';
 import { UsernameForm, UsernameOnboarding } from './UsernameForm';
 import { fetchUsername, type LearnerUsername } from '../lib/username';
@@ -446,6 +447,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
 
   return (
     <main className="app-shell" data-design="app-shell" data-ui="product-shell">
+      {activeSection === 'Profile' && <DriftingGround />}
       <AppSidebar activeSection={activeSection} collapsed={navigationCollapsed} onToggle={toggleNavigation}>
         <DailyStreakBadge key={session.user.id} />
         <LanguageSwitcher languages={languages.filter((language) => !isOptimisticId(language.id))} value={displayedLanguage.id} onChange={(languageId) => void setActiveLanguage(languageId)} />

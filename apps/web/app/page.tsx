@@ -2,12 +2,14 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { AuthenticatedApp } from '../components/AuthenticatedApp';
 import { BrandArtwork } from '../components/BrandArtwork';
+import { DriftingGround } from '../components/DriftingGround';
 import { getChromeExtensionId } from '../lib/extensionRecommendation';
 import { readNavigationCollapsed } from '../lib/navigationPreference';
 
 function PublicHome() {
   return (
     <main data-design="private-reading-desk" data-ui="public-front-door">
+      <DriftingGround />
       <header className="site-header">
         <a className="brand" href="#top" aria-label="Lexync home">
           <BrandArtwork background="light" />

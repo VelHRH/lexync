@@ -122,6 +122,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-drifting-ground',
+      testMatch: /web-drifting-ground\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-drifting-ground-mobile',
+      testMatch: /web-drifting-ground\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-daily-streak',
       testMatch: /web-daily-streak\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
