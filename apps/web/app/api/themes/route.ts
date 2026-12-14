@@ -17,11 +17,7 @@ import {
   themePlanFieldsError,
   themeRequestError,
 } from '../../../lib/themes/server';
-import { validateThemeSenses } from '../../../lib/themes/validation';
-
-function text(value: unknown) {
-  return typeof value === 'string' ? value.trim() : '';
-}
+import { trimmedText, validateThemeSenses } from '../../../lib/themes/validation';
 
 export async function POST(request: Request) {
   let authenticated: Awaited<ReturnType<typeof authenticatedClient>> = null;
@@ -36,10 +32,10 @@ export async function POST(request: Request) {
   const payload = await readThemeRequest(request);
   if (!payload) return Response.json({ error: themeRequestError }, { status: 400 });
   const plan = payload.plan && typeof payload.plan === 'object' ? payload.plan as Record<string, unknown> : {};
-  const learningLanguageId = text(payload.learningLanguageId);
-  const description = text(payload.description);
-  const name = text(plan.name);
-  const firstSubtopic = text(plan.firstSubtopic);
+  const learningLanguageId = trimmedText(payload.learningLanguageId);
+  const description = trimmedText(payload.description);
+  const name = trimmedText(plan.name);
+  const firstSubtopic = trimmedText(plan.firstSubtopic);
   if (!learningLanguageId || plan.sourceKind !== 'general_topic') return Response.json({ error: themeRequestError }, { status: 400 });
   if (!description || description.length > MAX_THEME_DESCRIPTION_LENGTH) return Response.json({ error: themeDescriptionError }, { status: 400 });
   if (!name || name.length > MAX_THEME_NAME_LENGTH || !firstSubtopic || firstSubtopic.length > MAX_THEME_DESCRIPTION_LENGTH) {

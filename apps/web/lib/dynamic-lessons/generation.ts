@@ -140,16 +140,16 @@ function pickDistractors(tokens: TokenCandidate[], correctIndex: number): [strin
   return [first, second];
 }
 
-const THEME_NAME_MAX_LENGTH = 60;
+const THEME_PLAN_NAME_TARGET_LENGTH = 60;
 const DETERMINISTIC_THEME_SENSE_COUNT = 10;
 const DETERMINISTIC_SYLLABLES = ['ba', 'ce', 'di', 'fo', 'gu', 'la', 'me', 'ni', 'po', 'ru', 'sa', 'te', 'vi', 'zo'];
 
 function deterministicThemeName(description: string): string {
   const collapsed = description.trim().replace(/\s+/g, ' ');
   const words = collapsed.split(' ');
-  let name = words[0].slice(0, THEME_NAME_MAX_LENGTH);
+  let name = words[0].slice(0, THEME_PLAN_NAME_TARGET_LENGTH);
   for (const word of words.slice(1)) {
-    if (name.length + 1 + word.length > THEME_NAME_MAX_LENGTH) break;
+    if (name.length + 1 + word.length > THEME_PLAN_NAME_TARGET_LENGTH) break;
     name = `${name} ${word}`;
   }
   return name.charAt(0).toLocaleUpperCase() + name.slice(1);
@@ -322,7 +322,7 @@ function buildThemePlanPrompt(request: ThemePlanRequest): string {
     [
       'Rules:',
       '- sourceKind is exactly "general_topic".',
-      `- name is a short title for the Theme of at most ${THEME_NAME_MAX_LENGTH} characters, written in the language of the Theme request.`,
+      `- name is a short title for the Theme of at most ${THEME_PLAN_NAME_TARGET_LENGTH} characters, written in the language of the Theme request.`,
       '- firstSubtopic is the first concrete subtopic the Theme explores, written in the language of the Theme request.',
       '- summary is one sentence, in the language of the Theme request, telling the Learner what the Theme covers and where it starts.',
     ].join('\n'),

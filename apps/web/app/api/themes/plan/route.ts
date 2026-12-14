@@ -11,7 +11,7 @@ import {
   themePlanRetryError,
   themeRequestError,
 } from '../../../../lib/themes/server';
-import { validateThemePlan } from '../../../../lib/themes/validation';
+import { trimmedText, validateThemePlan } from '../../../../lib/themes/validation';
 
 export async function POST(request: Request) {
   let authenticated: Awaited<ReturnType<typeof authenticatedClient>> = null;
@@ -25,8 +25,8 @@ export async function POST(request: Request) {
 
   const payload = await readThemeRequest(request);
   if (!payload) return Response.json({ error: themeRequestError }, { status: 400 });
-  const learningLanguageId = typeof payload.learningLanguageId === 'string' ? payload.learningLanguageId : '';
-  const description = typeof payload.description === 'string' ? payload.description.trim() : '';
+  const learningLanguageId = trimmedText(payload.learningLanguageId);
+  const description = trimmedText(payload.description);
   if (!learningLanguageId) return Response.json({ error: themeRequestError }, { status: 400 });
   if (!description || description.length > MAX_THEME_DESCRIPTION_LENGTH) return Response.json({ error: themeDescriptionError }, { status: 400 });
 
