@@ -23,9 +23,44 @@ export type DynamicLessonGenerationRequest = {
   passages: readonly { id: string; text: string }[];
 };
 
+export type ThemeSourceKind = 'general_topic';
+
+export type ThemePlanRequest = {
+  description: string;
+  learningLanguageTag: string;
+  answerLanguageTag: string;
+};
+
+export type ThemePlanCandidate = {
+  sourceKind: ThemeSourceKind;
+  name: string;
+  firstSubtopic: string;
+  summary: string;
+};
+
+export type ThemeSensesRequest = {
+  description: string;
+  name: string;
+  sourceKind: ThemeSourceKind;
+  subtopic: string;
+  learningLanguageTag: string;
+  answerLanguageTag: string;
+  minSenses: number;
+  maxSenses: number;
+};
+
+export type ThemeSenseCandidate = {
+  expression: string;
+  translation: string;
+  example: string;
+  exampleTranslation: string;
+};
+
 export type GenerationProvider = {
   readonly model: string;
   generateLessonQuestions(request: DynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]>;
+  planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate>;
+  generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]>;
 };
 
 export type GenerationFailureKind = 'timeout' | 'quota' | 'transport' | 'provider' | 'invalid_output';
@@ -105,6 +140,44 @@ function pickDistractors(tokens: TokenCandidate[], correctIndex: number): [strin
   return [first, second];
 }
 
+const THEME_NAME_MAX_LENGTH = 60;
+const DETERMINISTIC_THEME_SENSE_COUNT = 10;
+const DETERMINISTIC_SYLLABLES = ['ba', 'ce', 'di', 'fo', 'gu', 'la', 'me', 'ni', 'po', 'ru', 'sa', 'te', 'vi', 'zo'];
+
+function deterministicThemeName(description: string): string {
+  const collapsed = description.trim().replace(/\s+/g, ' ');
+  const words = collapsed.split(' ');
+  let name = words[0].slice(0, THEME_NAME_MAX_LENGTH);
+  for (const word of words.slice(1)) {
+    if (name.length + 1 + word.length > THEME_NAME_MAX_LENGTH) break;
+    name = `${name} ${word}`;
+  }
+  return name.charAt(0).toLocaleUpperCase() + name.slice(1);
+}
+
+function seedFrom(value: string): number {
+  let hash = 2166136261;
+  for (const character of value) {
+    hash ^= character.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash;
+}
+
+function deterministicThemeWords(seedText: string, count: number): string[] {
+  const words = new Set<string>();
+  let state = seedFrom(seedText);
+  while (words.size < count) {
+    let word = '';
+    for (let syllable = 0; syllable < 4; syllable += 1) {
+      state = Math.imul(state ^ (state >>> 15), 2246822519) >>> 0;
+      word += DETERMINISTIC_SYLLABLES[state % DETERMINISTIC_SYLLABLES.length];
+    }
+    words.add(word);
+  }
+  return [...words];
+}
+
 export class DeterministicGenerationProvider implements GenerationProvider {
   readonly model = 'lexync-deterministic-generation-v1';
 
@@ -168,6 +241,22 @@ export class DeterministicGenerationProvider implements GenerationProvider {
 
     return questions;
   }
+
+  async planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate> {
+    const name = deterministicThemeName(request.description);
+    const firstSubtopic = `${name}: first steps`;
+    return { sourceKind: 'general_topic', name, firstSubtopic, summary: `A general topic Theme about ${name}, starting with ${firstSubtopic}.` };
+  }
+
+  async generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]> {
+    const count = Math.max(request.minSenses, Math.min(request.maxSenses, DETERMINISTIC_THEME_SENSE_COUNT));
+    return deterministicThemeWords(`${request.name}|${request.subtopic}`, count).map((expression) => ({
+      expression,
+      translation: `${expression} (${request.answerLanguageTag})`,
+      example: `${request.subtopic}: ${expression}.`,
+      exampleTranslation: `${request.subtopic}: ${expression} (${request.answerLanguageTag}).`,
+    }));
+  }
 }
 
 const RESPONSE_JSON_SCHEMA = {
@@ -192,6 +281,76 @@ const RESPONSE_JSON_SCHEMA = {
   },
   required: ['questions'],
 } as const;
+
+const THEME_PLAN_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    sourceKind: { type: 'string', format: 'enum', enum: ['general_topic'] },
+    name: { type: 'string' },
+    firstSubtopic: { type: 'string' },
+    summary: { type: 'string' },
+  },
+  required: ['sourceKind', 'name', 'firstSubtopic', 'summary'],
+} as const;
+
+const THEME_SENSES_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    senses: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          expression: { type: 'string' },
+          translation: { type: 'string' },
+          example: { type: 'string' },
+          exampleTranslation: { type: 'string' },
+        },
+        required: ['expression', 'translation', 'example', 'exampleTranslation'],
+      },
+    },
+  },
+  required: ['senses'],
+} as const;
+
+function buildThemePlanPrompt(request: ThemePlanRequest): string {
+  const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
+  return [
+    `Learning Language: ${learningLanguage}`,
+    `Theme request: ${request.description}`,
+    'A Learner wants to learn vocabulary through a Theme they love. Resolve the request into a Theme plan.',
+    [
+      'Rules:',
+      '- sourceKind is exactly "general_topic".',
+      `- name is a short title for the Theme of at most ${THEME_NAME_MAX_LENGTH} characters, written in the language of the Theme request.`,
+      '- firstSubtopic is the first concrete subtopic the Theme explores, written in the language of the Theme request.',
+      '- summary is one sentence, in the language of the Theme request, telling the Learner what the Theme covers and where it starts.',
+    ].join('\n'),
+  ].join('\n\n');
+}
+
+function buildThemeSensesPrompt(request: ThemeSensesRequest): string {
+  const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
+  const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
+  return [
+    `Learning Language: ${learningLanguage}`,
+    `Answer Language: ${answerLanguage}`,
+    `Theme: ${request.name}`,
+    `Theme request: ${request.description}`,
+    `Theme Source kind: ${request.sourceKind}`,
+    `Current subtopic: ${request.subtopic}`,
+    `Produce between ${request.minSenses} and ${request.maxSenses} useful vocabulary items for the current subtopic of this Theme.`,
+    [
+      'Rules every item must satisfy:',
+      `- expression is a word or short phrase in ${learningLanguage}, in its dictionary form.`,
+      `- translation is its meaning in ${answerLanguage}.`,
+      `- example is one natural sentence in ${learningLanguage} that contains expression exactly as written.`,
+      `- exampleTranslation translates example into ${answerLanguage}.`,
+      '- expression is unique across the items you return.',
+      '- Never quote song lyrics, poems or other copyrighted text; write original sentences.',
+    ].join('\n'),
+  ].join('\n\n');
+}
 
 function buildGenerationPrompt(request: DynamicLessonGenerationRequest): string {
   const passagesBlock = request.passages
@@ -251,6 +410,25 @@ export class GeminiGenerationProvider implements GenerationProvider {
       throw new GenerationProviderError(classifyGenerationFailure(error), 'The Lesson generation provider could not produce Lesson Questions.', { cause: error });
     }
   }
+
+  async planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate> {
+    try {
+      const structured = this.chatModel.withStructuredOutput(THEME_PLAN_JSON_SCHEMA, { name: 'theme_plan' });
+      return await structured.invoke(buildThemePlanPrompt(request)) as ThemePlanCandidate;
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not plan the Theme.', { cause: error });
+    }
+  }
+
+  async generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]> {
+    try {
+      const structured = this.chatModel.withStructuredOutput(THEME_SENSES_JSON_SCHEMA, { name: 'theme_senses' });
+      const result = await structured.invoke(buildThemeSensesPrompt(request)) as { senses?: ThemeSenseCandidate[] };
+      return result?.senses as ThemeSenseCandidate[];
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not produce Theme Senses.', { cause: error });
+    }
+  }
 }
 
 export type GenerationFault = {
@@ -303,6 +481,19 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
       return applyInvalidFault(candidates, fault.invalid);
     }
     return this.inner.generateLessonQuestions(request);
+  }
+
+  async planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not plan the Theme.');
+    return this.inner.planTheme(request);
+  }
+
+  async generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not produce Theme Senses.');
+    const senses = await this.inner.generateThemeSenses(request);
+    return fault?.invalid === 'too-few-questions' ? senses.slice(0, 1) : senses;
   }
 
   private readFault(): GenerationFault | null {

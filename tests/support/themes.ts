@@ -1,0 +1,65 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { expect, type Page } from '@playwright/test';
+import { grantThemeAccess } from './database';
+
+const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
+const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
+
+export type ThemeLearner = {
+  account: { email: string; password: string };
+  client: SupabaseClient;
+  learningLanguageId: string;
+  userId: string;
+};
+
+export async function registerThemeLearner(prefix: string, { access }: { access: boolean }): Promise<ThemeLearner> {
+  if (!supabasePublishableKey) throw new Error('LEXYNC_SUPABASE_PUBLISHABLE_KEY is required.');
+  const account = { email: `${prefix}-${Date.now()}-${crypto.randomUUID()}@example.test`, password: `Lexync-${crypto.randomUUID()}-test` };
+  const client = createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: false } });
+  const { data, error } = await client.auth.signUp({ email: account.email, password: account.password });
+  if (error || !data.session || !data.user) throw error ?? new Error('The local learner session is missing.');
+  const { data: language, error: languageError } = await client.rpc('create_learning_language', { p_language_tag: 'es' });
+  if (languageError) throw languageError;
+  const learningLanguageId = (language as { id: string }).id;
+  const { error: captureError } = await client.rpc('capture_learning_language_entry', {
+    p_answer_language_tag: 'en',
+    p_expression: 'casa',
+    p_learning_language_id: learningLanguageId,
+    p_translation: 'house',
+  });
+  if (captureError) throw captureError;
+  if (access) grantThemeAccess(data.user.id);
+  return { account, client, learningLanguageId, userId: data.user.id };
+}
+
+export async function signIn(page: Page, account: { email: string; password: string }) {
+  await page.goto('/auth/sign-in');
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByLabel('Password').press('Enter');
+  await expect(page).toHaveURL('/');
+}
+
+export function themeCreator(page: Page) {
+  return page.locator('[data-ui="theme-creator"]');
+}
+
+export function themePlan(page: Page) {
+  return page.getByRole('form', { name: 'Theme plan' });
+}
+
+export async function planTheme(page: Page, description: string) {
+  await page.goto('/lessons/theme');
+  await themeCreator(page).getByLabel('Describe your Theme').fill(description);
+  await themeCreator(page).getByRole('button', { name: 'Plan Theme' }).click();
+}
+
+export async function themeState(client: SupabaseClient) {
+  const [{ data: themes, error: themeError }, { data: libraries, error: libraryError }, { data: lessons, error: lessonError }] = await Promise.all([
+    client.from('themes').select('id,name,library_id,source_kind,source_position'),
+    client.from('libraries').select('id,name,answer_language_tag'),
+    client.from('lessons').select('id,status,library_id'),
+  ]);
+  if (themeError || libraryError || lessonError) throw themeError ?? libraryError ?? lessonError;
+  return { themes: themes ?? [], libraries: libraries ?? [], lessons: lessons ?? [] };
+}
