@@ -425,6 +425,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           {shownLibrary ? <LibrarySwitcher libraries={libraries} value={shownLibrary.id} onChange={selectLibrary} /> : <div className="skeleton library-identity-skeleton" aria-hidden="true" />}
           <p className="library-meta" data-ui="library-meta">
             <span>{languageLabel}</span>
+            {shownLibrary?.isTheme && <span>Theme</span>}
             {shownLibrary?.published && <span>Published</span>}
             {shownLibrary && shownLibrary.addCount > 0 && <span>{shownLibrary.addCount} {shownLibrary.addCount === 1 ? 'Learner' : 'Learners'} added</span>}
             {shownLibrary?.sourceAuthorUsername && <span>Added from @{shownLibrary.sourceAuthorUsername}</span>}
@@ -456,7 +457,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           />}
           {shownLibrary && !selectedCollection && <PractiseButton
             id="practise-library"
-            label={<>Practise<span className="practise-library-noun"> Library</span></>}
+            label={shownLibrary.isTheme ? <>Continue<span className="practise-library-noun"> Theme</span></> : <>Practise<span className="practise-library-noun"> Library</span></>}
             className="secondary-button"
             locked={shownLibrary.entryCount < minimumEntries}
             minimumEntries={minimumEntries}

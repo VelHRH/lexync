@@ -20,6 +20,7 @@ import { ExtensionRecommendation } from './ExtensionRecommendation';
 import { LessonHistory } from './LessonHistory';
 import { LearningMaterials } from './LearningMaterials';
 import { DynamicLessonRequest } from './DynamicLessonRequest';
+import { ThemeContinueCard } from './ThemeContinueCard';
 import { ThemeCreator } from './ThemeCreator';
 import { VocabularyProgressPlaque } from './VocabularyProgressPlaque';
 import { VocabularyProgressSurface } from './VocabularyProgressSurface';
@@ -462,6 +463,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             {activeSection === 'Profile' && <Link className="secondary-button" href="/settings">Settings</Link>}
           </div>}
           {activeSection === 'Dynamic Lesson' && <>
+            <ThemeContinueCard key={`theme-continue-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} activeLessonId={lessonLoading ? null : activeLesson?.id ?? null} />
             <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
             <ExtensionRecommendation extensionId={extensionId} />
           </>}
