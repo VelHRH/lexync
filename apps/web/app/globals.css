@@ -362,6 +362,12 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .progress-collection-list { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
 .progress-collection { display: grid; gap: .9rem; padding: 1.15rem 1.25rem; border: var(--lexync-border-hairline) solid var(--web-line); border-radius: var(--lexync-radius-lg); background: var(--web-surface); box-shadow: var(--web-lift-low); }
 
+.theme-continue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; width: min(100%, 44rem); margin: 0 auto 2rem; padding: 1.25rem 1.5rem; border: var(--lexync-border-hairline) solid var(--web-glass-border); border-radius: var(--lexync-radius-xl); background: var(--web-surface); box-shadow: var(--web-lift-low), var(--web-glass-highlight); }
+.theme-continue-text { display: grid; flex: 1 1 16rem; gap: .3rem; min-width: 0; }
+.theme-continue h2 { margin: 0; font-family: var(--lexync-type-family-display); font-size: var(--lexync-type-size-xl); font-weight: var(--lexync-type-weight-bold); letter-spacing: var(--lexync-type-tracking-tight); overflow-wrap: anywhere; text-wrap: balance; }
+.theme-continue p { margin: 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); overflow-wrap: anywhere; }
+.theme-continue .primary-button { flex: 0 0 auto; min-width: 9rem; }
+.theme-continue .theme-continue-error { flex-basis: 100%; }
 .dynamic-lesson-request { display: grid; gap: 1.25rem; width: min(100%, 44rem); margin: 0 auto; }
 .dynamic-lesson-request-heading { display: grid; gap: .6rem; text-align: center; }
 .dynamic-lesson-request-heading h2 { margin: 0; font-family: var(--lexync-type-family-display); font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: var(--lexync-type-weight-bold); letter-spacing: var(--lexync-type-tracking-tight); line-height: 1.1; }
@@ -850,6 +856,7 @@ html:has(.lesson-footer) { scroll-padding-bottom: 7rem; }
 @media (max-width: 44rem) {
   .composer-footer { align-items: stretch; flex-direction: column; }
   .composer-footer .primary-button { width: 100%; }
+  .theme-continue .primary-button { flex: 1 1 100%; }
   .panel-header { align-items: flex-start; flex-direction: column; }
   .panel-actions > * { flex: 1 1 auto; }
 }

@@ -297,6 +297,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-theme-continue',
+      testMatch: /web-theme-continue\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-theme-continue-mobile',
+      testMatch: /web-theme-continue\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-theme-recovery',
       testMatch: /web-theme-recovery\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:3001' },
