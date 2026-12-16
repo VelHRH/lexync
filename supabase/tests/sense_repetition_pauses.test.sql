@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(11);
 
 select set_config('app.lesson_min_questions', '2', true);
 select set_config('app.lesson_max_questions', '2', true);
@@ -80,7 +80,7 @@ create temporary table started_lessons (
 ) on commit drop;
 grant select, insert on started_lessons to authenticated;
 
-create function pg_temp.start_and_discard(p_learner text, p_position integer, p_collection_id uuid default null)
+create function pg_temp.start_and_discard(p_learner text, p_position integer, p_collection_id uuid default null, p_library_id uuid default null)
 returns text[]
 language plpgsql
 as $$
@@ -90,7 +90,8 @@ declare
 begin
   started_lesson_id := (public.start_or_resume_vocabulary_lesson(
     (select id from public.learning_languages where learner_id = auth.uid()),
-    p_collection_id
+    p_collection_id,
+    p_library_id
   ) ->> 'id')::uuid;
   started_expressions := pg_temp.lesson_expressions(started_lesson_id);
   insert into started_lessons (learner, position, expressions) values (p_learner, p_position, started_expressions);
@@ -201,6 +202,21 @@ select is(
   pg_temp.shown('practice', array[2]),
   'a Sense in practice shown in Lesson k is unpaused from Lesson k+2'
 );
+
+select public.capture_learning_language_entry((select id from public.learning_languages where learner_id = auth.uid()), 'en', expression, 'gloss ' || expression)
+from unnest(array['cinco', 'seis', 'siete', 'ocho']) as expression;
+
+select set_config('app.lesson_sense_pause_in_practice', '3', true);
+
+select ok(
+  not (
+    pg_temp.start_and_discard('practice', 5, null, (select id from public.libraries where learner_id = auth.uid() and is_default))
+    && array['cuatro', 'dos', 'tres', 'uno']
+  ),
+  'the in-practice pause length is read from database settings and applies to a Library Lesson'
+);
+
+select set_config('app.lesson_sense_pause_in_practice', '', true);
 
 select set_config('request.jwt.claim.sub', '31800000-0000-0000-0000-000000000001', true);
 
