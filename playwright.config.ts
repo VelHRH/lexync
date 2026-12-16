@@ -338,6 +338,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-include-learned-words',
+      testMatch: /web-include-learned-words\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-include-learned-words-mobile',
+      testMatch: /web-include-learned-words\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-library-pages',
       testMatch: /web-library-pages\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

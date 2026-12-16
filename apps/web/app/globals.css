@@ -907,6 +907,18 @@ h1, h2, h3, h4,
 .theme-switcher-label { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
 .panel .theme-switcher-option { min-height: 2.75rem; padding: 0 .9rem; }
 .panel .theme-switcher-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; }
+.setting-switch-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--lexync-space-4); }
+.setting-switch-text { display: grid; gap: .35rem; min-width: 0; }
+.setting-switch-label { color: var(--web-ink); font-family: var(--lexync-type-family-body); font-size: var(--lexync-type-size-md); font-weight: var(--lexync-type-weight-bold); }
+.setting-switch { position: relative; flex: 0 0 auto; width: 3.25rem; height: 2rem; margin-top: .1rem; padding: 0; border: var(--lexync-border-regular) solid var(--web-muted); border-radius: var(--web-control-radius); background: var(--web-quiet); cursor: pointer; transition: background var(--web-state), border-color var(--web-state); }
+.setting-switch::before { content: ''; position: absolute; inset: -.4rem; }
+.setting-switch-thumb { position: absolute; top: 50%; left: .2rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--web-surface); box-shadow: var(--web-lift-low); transform: translateY(-50%); transition: transform var(--web-state); }
+.setting-switch:hover { border-color: var(--web-primary); }
+.setting-switch[aria-checked='true'] { border-color: var(--web-primary); background: var(--web-primary); }
+.setting-switch[aria-checked='true']:hover { background: var(--web-primary-hover); }
+.setting-switch[aria-checked='true'] .setting-switch-thumb { transform: translate(1.2rem, -50%); }
+.setting-switch:disabled { cursor: not-allowed; opacity: .55; }
+.setting-switch-skeleton { flex: 0 0 auto; width: 3.25rem; height: 2rem; border-radius: var(--web-control-radius); }
 .panel-lede { max-width: 62ch; margin: 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); line-height: var(--lexync-type-line-relaxed); }
 
 

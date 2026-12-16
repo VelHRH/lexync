@@ -23,6 +23,8 @@ export type LibrarySnapshot = {
   collections: Collection[];
   memberships: Membership[];
   minimumEntries: number;
+  requiredSenseCount: number;
+  includesLearnedSenses: boolean;
   totalCount: number;
   matchingCount: number;
   unfiledCount: number;
@@ -44,6 +46,8 @@ export const EMPTY_LIBRARY_SNAPSHOT: LibrarySnapshot = Object.freeze({
   collections: [],
   memberships: [],
   minimumEntries: 8,
+  requiredSenseCount: 2,
+  includesLearnedSenses: true,
   totalCount: 0,
   matchingCount: 0,
   unfiledCount: 0,
@@ -287,9 +291,11 @@ async function fetchPage(languageId: string, filter: LibraryFilter, cursor: stri
   };
 }
 
-function parseReadiness(value: unknown): { minimumEntries: number; byCollectionId: Map<string, { entryCount: number; eligibleSenseCount: number; canPractise: boolean }> } {
+function parseReadiness(value: unknown): { minimumEntries: number; requiredSenseCount: number; includesLearnedSenses: boolean; byCollectionId: Map<string, { entryCount: number; eligibleSenseCount: number; canPractise: boolean }> } {
   const record = isRecord(value) ? value : {};
   const minimumEntries = typeof record.minimum_entries === 'number' ? record.minimum_entries : 8;
+  const requiredSenseCount = typeof record.required_sense_count === 'number' ? record.required_sense_count : 2;
+  const includesLearnedSenses = record.includes_learned_senses !== false;
   const byCollectionId = new Map<string, { entryCount: number; eligibleSenseCount: number; canPractise: boolean }>();
   for (const row of records(record.collections)) {
     if (typeof row.collection_id !== 'string') continue;
@@ -299,7 +305,7 @@ function parseReadiness(value: unknown): { minimumEntries: number; byCollectionI
       canPractise: row.can_practise === true,
     });
   }
-  return { minimumEntries, byCollectionId };
+  return { minimumEntries, requiredSenseCount, includesLearnedSenses, byCollectionId };
 }
 
 type LibraryCollection = Collection & { libraryId: string };
@@ -328,14 +334,14 @@ export async function fetchLibraries(languageId: string): Promise<{ libraries: L
   return { libraries: parseLibraries(data) };
 }
 
-async function fetchCollections(languageId: string): Promise<{ collections: LibraryCollection[]; minimumEntries: number } | { error: string }> {
+async function fetchCollections(languageId: string): Promise<{ collections: LibraryCollection[]; minimumEntries: number; requiredSenseCount: number; includesLearnedSenses: boolean } | { error: string }> {
   const [{ data: collectionData, error: collectionError }, { data: readinessData, error: readinessError }] = await Promise.all([
     supabase.from('collections').select('id,name,library_id').eq('learning_language_id', languageId).order('created_at'),
     supabase.rpc('collection_practice_readiness', { p_learning_language_id: languageId }),
   ]);
   if (collectionError) return { error: collectionError.message };
   if (readinessError) return { error: readinessError.message };
-  const { minimumEntries, byCollectionId } = parseReadiness(readinessData);
+  const { minimumEntries, requiredSenseCount, includesLearnedSenses, byCollectionId } = parseReadiness(readinessData);
   const collections = ((collectionData ?? []) as { id: string; name: string; library_id: string }[]).map((collection) => {
     const readiness = byCollectionId.get(collection.id);
     return {
@@ -347,7 +353,7 @@ async function fetchCollections(languageId: string): Promise<{ collections: Libr
       canPractise: readiness?.canPractise ?? false,
     };
   });
-  return { collections, minimumEntries };
+  return { collections, minimumEntries, requiredSenseCount, includesLearnedSenses };
 }
 
 function storedSnapshot(languageId: string, filter: LibraryFilter) {
@@ -374,7 +380,7 @@ async function fetchLibrary(languageId: string, filter: LibraryFilter, version: 
   }
   layers.set(languageId, (layers.get(languageId) ?? []).filter((layer) => layer.settledAt === null || layer.settledAt > version));
   const shownCollections = collections.collections.filter((collection) => collection.libraryId === page.libraryId).map(({ id, name, entryCount, eligibleSenseCount, canPractise }) => ({ id, name, entryCount, eligibleSenseCount, canPractise }));
-  setSnapshot(languageId, filter, { ...page, ...libraries, minimumEntries: collections.minimumEntries, collections: shownCollections, loadedAt: Date.now(), loading: false, refreshing: false, loadingMore: false, error: '' });
+  setSnapshot(languageId, filter, { ...page, ...libraries, minimumEntries: collections.minimumEntries, requiredSenseCount: collections.requiredSenseCount, includesLearnedSenses: collections.includesLearnedSenses, collections: shownCollections, loadedAt: Date.now(), loading: false, refreshing: false, loadingMore: false, error: '' });
 }
 
 export async function loadLibrary(languageId: string, filter: LibraryFilter = ALL_LIBRARY_ENTRIES, options: { force?: boolean } = {}): Promise<void> {
