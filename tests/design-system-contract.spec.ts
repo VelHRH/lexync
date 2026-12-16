@@ -37,9 +37,9 @@ test.describe('Lexync semantic design contract', () => {
 
     expect(provenance).toContain('https://github.com/VelHRH/landline');
     expect(provenance).toContain('e1d86a34640c17e8678244ea57375a1f1f3db211');
-    expect(provenance).toContain('.claude/skills/impeccable');
     expect(provenance).toContain('.claude/skills/design-taste-frontend');
-    expect(impeccable).toMatch(/^version:\s*3\.9\.1/m);
+    expect(provenance).toContain('`4.13.16`');
+    expect(impeccable).toMatch(/^\s*version:\s*4\.13\.16$/m);
     expect(impeccable).toContain('name: impeccable');
     expect(designTaste).toContain('name: design-taste-frontend');
   });
