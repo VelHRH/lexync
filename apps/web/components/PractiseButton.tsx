@@ -2,12 +2,12 @@
 
 import { useState, type ReactNode } from 'react';
 
-export function PractiseButton({ id, label, className, locked, minimumEntries, disabled, describedBy, starting, onPractise }: {
+export function PractiseButton({ id, label, className, locked, lockMessage, disabled, describedBy, starting, onPractise }: {
   id: string;
   label: ReactNode;
   className: string;
   locked: boolean;
-  minimumEntries: number;
+  lockMessage: string;
   disabled: boolean;
   describedBy: string | undefined;
   starting: boolean;
@@ -31,7 +31,7 @@ export function PractiseButton({ id, label, className, locked, minimumEntries, d
         onKeyDown={(event) => { if (event.key === 'Escape' && lockShown) { event.stopPropagation(); setLockShown(false); } }}
         onClick={() => { if (!locked) onPractise(); }}
       >{starting ? 'Opening Lesson…' : label}</button>
-      {locked && <span className="library-scope-lock" role="tooltip" id={lockId} hidden={!lockShown}>Practice unlocks at {minimumEntries} entries</span>}
+      {locked && <span className="library-scope-lock" role="tooltip" id={lockId} hidden={!lockShown}>{lockMessage}</span>}
     </span>
   );
 }

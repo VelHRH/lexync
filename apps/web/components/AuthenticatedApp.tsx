@@ -32,6 +32,7 @@ import { DailyStreakBadge } from './DailyStreak';
 import { DriftingGround } from './DriftingGround';
 import { FoxLoader } from './FoxLoader';
 import { LearnerProfile } from './LearnerProfile';
+import { LessonPreferenceSettings } from './LessonPreferenceSettings';
 import { UsernameForm, UsernameOnboarding } from './UsernameForm';
 import { fetchUsername, type LearnerUsername } from '../lib/username';
 import { isOptimisticId, optimisticId } from '../lib/libraryChanges';
@@ -174,6 +175,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const [languageError, setLanguageError] = useState('');
   const toast = useToast();
   const [eligibleSenseCount, setEligibleSenseCount] = useState(0);
+  const [lessonReadiness, setLessonReadiness] = useState({ requiredSenseCount: 2, includesLearnedSenses: true });
   const [activeLesson, setActiveLesson] = useState<ActiveLesson | null>(null);
   const [lessonLoading, setLessonLoading] = useState(true);
   const [lessonError, setLessonError] = useState('');
@@ -238,7 +240,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     }
     setLessonLoading(true);
     const [{ data: eligibleData, error: eligibleError }, { data: lessonData, error: lessonError }] = await Promise.all([
-      supabase.rpc('vocabulary_lesson_eligible_sense_count', { p_learning_language_id: learningLanguageId }),
+      supabase.rpc('vocabulary_lesson_readiness', { p_learning_language_id: learningLanguageId }),
       supabase.rpc('lesson_overview', { p_learning_language_id: learningLanguageId }),
     ]);
     if (requestId !== lessonRequestId.current) return;
@@ -250,8 +252,14 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       return;
     }
     setLessonError('');
-    const parsedEligibleSenseCount = typeof eligibleData === 'number' ? eligibleData : Number(eligibleData);
+    const readiness = eligibleData && typeof eligibleData === 'object' && !Array.isArray(eligibleData) ? eligibleData as { eligible_sense_count?: unknown; required_sense_count?: unknown; includes_learned_senses?: unknown } : {};
+    const parsedEligibleSenseCount = Number(readiness.eligible_sense_count);
+    const parsedRequiredSenseCount = Number(readiness.required_sense_count);
     setEligibleSenseCount(Number.isFinite(parsedEligibleSenseCount) ? parsedEligibleSenseCount : 0);
+    setLessonReadiness({
+      requiredSenseCount: Number.isFinite(parsedRequiredSenseCount) && parsedRequiredSenseCount >= 2 ? parsedRequiredSenseCount : 2,
+      includesLearnedSenses: readiness.includes_learned_senses !== false,
+    });
     const lessonPayload = lessonData && typeof lessonData === 'object' && !Array.isArray(lessonData) ? lessonData as { id?: unknown; source?: unknown; status?: unknown } : null;
     setActiveLesson(lessonPayload?.status === 'active' && typeof lessonPayload.id === 'string'
       ? { id: lessonPayload.id, source: typeof lessonPayload.source === 'string' ? lessonPayload.source : '' }
@@ -334,7 +342,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const activeLanguage = languages.find((language) => language.id === activeLanguageId) ?? languages[0];
   const displayedLanguage = activeLanguage;
   const languageLabel = `${languageName(displayedLanguage.languageTag)} · ${displayedLanguage.languageTag}`;
-  const lessonAvailable = eligibleSenseCount >= 2;
+  const lessonAvailable = eligibleSenseCount >= lessonReadiness.requiredSenseCount;
   const lessonInProgress = activeLesson !== null;
   const vocabularyTileBlocked = lessonInProgress || (!lessonLoading && !lessonAvailable);
   const dynamicTileBlocked = lessonInProgress || readyMaterialCount === 0;
@@ -342,7 +350,8 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
     ? 'Checking availability…'
     : lessonInProgress ? 'Finish the Lesson in progress first'
     : lessonAvailable ? `${eligibleSenseCount} Senses ready`
-    : 'Needs at least two eligible Senses';
+    : lessonReadiness.includesLearnedSenses ? 'Needs at least two eligible Senses'
+    : `Not enough words for a Lesson of at least ${lessonReadiness.requiredSenseCount} questions`;
   const dynamicTileState = readyMaterialCount === null
     ? 'Checking your Learning Materials…'
     : lessonInProgress ? 'Finish the Lesson in progress first'
@@ -527,6 +536,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             </div>
           </section>}
           {activeSection === 'Settings' && <DefaultLibrarySettings key={activeLanguage.id} language={activeLanguage} />}
+          {activeSection === 'Settings' && <LessonPreferenceSettings languageIds={languages.map((language) => language.id)} />}
           {activeSection === 'Settings' && <section className="panel" aria-labelledby="appearance-heading">
             <div className="panel-header"><h2 id="appearance-heading">Appearance</h2></div>
             <div className="panel-body">

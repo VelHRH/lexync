@@ -65,7 +65,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const searchParams = useSearchParams();
   const router = useRouter();
   const snapshot = useSyncExternalStore(subscribeLibrary, () => librarySnapshot(language.id), () => EMPTY_LIBRARY_SNAPSHOT);
-  const { entries, collections, memberships, minimumEntries, totalCount, matchingCount, unfiledCount, libraries } = snapshot;
+  const { entries, collections, memberships, minimumEntries, requiredSenseCount, includesLearnedSenses, totalCount, matchingCount, unfiledCount, libraries } = snapshot;
   const [showForm, setShowForm] = useState(false);
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState<EntryDraft | null>(null);
@@ -460,7 +460,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
             label={shownLibrary.isTheme ? <>Continue<span className="practise-library-noun"> Theme</span></> : <>Practise<span className="practise-library-noun"> Library</span></>}
             className="secondary-button"
             locked={shownLibrary.entryCount < minimumEntries}
-            minimumEntries={minimumEntries}
+            lockMessage={`Practice unlocks at ${minimumEntries} entries`}
             disabled={!online || lessonInProgress}
             describedBy={offlineReason}
             starting={practiceStarting}
@@ -529,6 +529,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
       {selectedCollection && <LibraryScopeBanner
         collection={selectedCollection}
         minimumEntries={minimumEntries}
+        requiredSenseCount={requiredSenseCount}
+        includesLearnedSenses={includesLearnedSenses}
         practiceReason={practiceReason}
         practiceDescribedBy={practiceDescribedBy}
         practiceStarting={practiceStarting}

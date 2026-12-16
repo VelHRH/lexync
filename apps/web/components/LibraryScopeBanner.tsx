@@ -5,9 +5,11 @@ import { PractiseButton } from './PractiseButton';
 
 export const PRACTICE_REASON_ID = 'library-collection-practice-reason';
 
-export function LibraryScopeBanner({ collection, minimumEntries, practiceReason, practiceDescribedBy, practiceStarting, lessonInProgress, online, onPractise, onClear }: {
+export function LibraryScopeBanner({ collection, minimumEntries, requiredSenseCount, includesLearnedSenses, practiceReason, practiceDescribedBy, practiceStarting, lessonInProgress, online, onPractise, onClear }: {
   collection: Collection;
   minimumEntries: number;
+  requiredSenseCount: number;
+  includesLearnedSenses: boolean;
   practiceReason: string;
   practiceDescribedBy: string | undefined;
   practiceStarting: boolean;
@@ -28,7 +30,9 @@ export function LibraryScopeBanner({ collection, minimumEntries, practiceReason,
           label="Practise"
           className="primary-button"
           locked={!collection.canPractise}
-          minimumEntries={minimumEntries}
+          lockMessage={collection.entryCount >= minimumEntries && !includesLearnedSenses && collection.eligibleSenseCount < requiredSenseCount
+            ? `Not enough words for a Lesson of at least ${requiredSenseCount} questions. Learned words are excluded in Settings.`
+            : `Practice unlocks at ${minimumEntries} entries`}
           disabled={!online || lessonInProgress}
           describedBy={practiceDescribedBy}
           starting={practiceStarting}
