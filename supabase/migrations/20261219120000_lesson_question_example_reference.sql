@@ -7,11 +7,10 @@ add constraint lesson_questions_revealed_example_id_learner_id_fkey
 add constraint lesson_questions_cloze_example_id_learner_id_fkey
   foreign key (cloze_example_id, learner_id)
   references public.examples(id, learner_id) on delete set null (cloze_example_id),
-add constraint lesson_questions_example_reference_check
-  check (
-    (revealed_example_id is null or revealed_example is not null)
-    and (cloze_example_id is null or question_type = 'cloze')
-  );
+add constraint lesson_questions_revealed_example_id_check
+  check (revealed_example_id is null or revealed_example is not null),
+add constraint lesson_questions_cloze_example_id_check
+  check (cloze_example_id is null or question_type = 'cloze');
 
 create index lesson_questions_revealed_example_idx on public.lesson_questions (revealed_example_id);
 create index lesson_questions_cloze_example_idx on public.lesson_questions (cloze_example_id);
