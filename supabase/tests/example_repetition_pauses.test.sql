@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(11);
 
 select set_config('app.lesson_min_questions', '2', true);
 select set_config('app.lesson_max_questions', '2', true);
@@ -14,7 +14,8 @@ create temporary table started_lessons (
   learner text not null,
   position integer not null,
   expression text not null,
-  example text
+  example text,
+  is_cloze boolean not null
 ) on commit drop;
 grant select, insert on started_lessons to authenticated;
 
@@ -29,11 +30,11 @@ begin
     (select id from public.learning_languages where learner_id = auth.uid())
   ) ->> 'id')::uuid;
 
-  insert into started_lessons (learner, position, expression, example)
-  select p_learner, p_position, entries.expression, examples.text
+  insert into started_lessons (learner, position, expression, example, is_cloze)
+  select p_learner, p_position, entries.expression, examples.text, questions.cloze_example_id is not null
   from public.lesson_questions as questions
   join public.vocabulary_entries as entries on entries.id = questions.vocabulary_entry_id and entries.learner_id = questions.learner_id
-  left join public.examples on examples.id = questions.revealed_example_id and examples.learner_id = questions.learner_id
+  left join public.examples on examples.id = coalesce(questions.cloze_example_id, questions.revealed_example_id) and examples.learner_id = questions.learner_id
   where questions.lesson_id = started_lesson_id;
 
   perform public.discard_lesson(started_lesson_id);
@@ -83,6 +84,12 @@ select pg_temp.start_and_discard('rotation', 1);
 select pg_temp.start_and_discard('rotation', 2);
 select pg_temp.start_and_discard('rotation', 3);
 select pg_temp.start_and_discard('rotation', 4);
+
+select is(
+  (select count(*) from started_lessons where learner = 'rotation' and is_cloze),
+  4::bigint,
+  'each Lesson shows one of the paused-aware Examples as a cloze sentence'
+);
 
 select is(
   pg_temp.shown('rotation', 2, 'perro'),
