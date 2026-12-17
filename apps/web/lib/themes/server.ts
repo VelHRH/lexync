@@ -10,6 +10,10 @@ export const themeLessonInProgressError = 'Finish the Lesson in progress before 
 export const themePlanRetryError = 'Lexync could not plan that Theme just now. Please try again.';
 export const themeFirstLessonRetryError = 'Lexync could not build your first Premium Lesson just now. Please try again.';
 export const themeRequestError = 'A Theme could not be created right now. Please try again.';
+export const themeContinueAuthError = 'Please sign in to continue a Theme.';
+export const themeUnavailableError = 'Theme is unavailable.';
+export const themeContinueRequestError = 'This Theme could not be continued right now. Please try again.';
+export const themeNextLessonRetryError = 'Lexync could not prepare your next Premium Lesson just now. Please try again.';
 
 export const MAX_THEME_DESCRIPTION_LENGTH = 500;
 export const MAX_THEME_NAME_LENGTH = 80;

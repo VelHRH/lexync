@@ -56,11 +56,30 @@ export type ThemeSenseCandidate = {
   exampleTranslation: string;
 };
 
+export type ThemeTopUpRequest = {
+  description: string;
+  name: string;
+  sourceKind: ThemeSourceKind;
+  previousSubtopic: string;
+  step: number;
+  learningLanguageTag: string;
+  answerLanguageTag: string;
+  minSenses: number;
+  maxSenses: number;
+  avoidExpressions: readonly string[];
+};
+
+export type ThemeTopUpCandidate = {
+  subtopic: string;
+  senses: ThemeSenseCandidate[];
+};
+
 export type GenerationProvider = {
   readonly model: string;
   generateLessonQuestions(request: DynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]>;
   planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate>;
   generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]>;
+  generateThemeTopUp(request: ThemeTopUpRequest): Promise<ThemeTopUpCandidate>;
 };
 
 export type GenerationFailureKind = 'timeout' | 'quota' | 'transport' | 'provider' | 'invalid_output';
@@ -257,6 +276,23 @@ export class DeterministicGenerationProvider implements GenerationProvider {
       exampleTranslation: `${request.subtopic}: ${expression} (${request.answerLanguageTag}).`,
     }));
   }
+
+  async generateThemeTopUp(request: ThemeTopUpRequest): Promise<ThemeTopUpCandidate> {
+    const subtopic = `${request.name}: part ${request.step}`;
+    const avoided = new Set(request.avoidExpressions.map((expression) => expression.normalize('NFC').toLocaleLowerCase()));
+    const expressions = deterministicThemeWords(`${request.name}|${subtopic}`, request.maxSenses + avoided.size)
+      .filter((expression) => !avoided.has(expression))
+      .slice(0, request.maxSenses);
+    return {
+      subtopic,
+      senses: expressions.map((expression) => ({
+        expression,
+        translation: `${expression} (${request.answerLanguageTag})`,
+        example: `${subtopic}: ${expression}.`,
+        exampleTranslation: `${subtopic}: ${expression} (${request.answerLanguageTag}).`,
+      })),
+    };
+  }
 }
 
 const RESPONSE_JSON_SCHEMA = {
@@ -291,6 +327,27 @@ const THEME_PLAN_JSON_SCHEMA = {
     summary: { type: 'string' },
   },
   required: ['sourceKind', 'name', 'firstSubtopic', 'summary'],
+} as const;
+
+const THEME_TOP_UP_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    subtopic: { type: 'string' },
+    senses: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          expression: { type: 'string' },
+          translation: { type: 'string' },
+          example: { type: 'string' },
+          exampleTranslation: { type: 'string' },
+        },
+        required: ['expression', 'translation', 'example', 'exampleTranslation'],
+      },
+    },
+  },
+  required: ['subtopic', 'senses'],
 } as const;
 
 const THEME_SENSES_JSON_SCHEMA = {
@@ -349,6 +406,35 @@ function buildThemeSensesPrompt(request: ThemeSensesRequest): string {
       '- expression is unique across the items you return.',
       '- Never quote song lyrics, poems or other copyrighted text; write original sentences.',
     ].join('\n'),
+  ].join('\n\n');
+}
+
+const THEME_TOP_UP_AVOID_LIMIT = 400;
+
+function buildThemeTopUpPrompt(request: ThemeTopUpRequest): string {
+  const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
+  const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
+  const avoided = request.avoidExpressions.slice(0, THEME_TOP_UP_AVOID_LIMIT);
+  return [
+    `Learning Language: ${learningLanguage}`,
+    `Answer Language: ${answerLanguage}`,
+    `Theme: ${request.name}`,
+    `Theme request: ${request.description}`,
+    `Theme Source kind: ${request.sourceKind}`,
+    `Previous subtopic: ${request.previousSubtopic}`,
+    `Choose the next concrete subtopic this Theme explores after the previous subtopic, then produce between ${request.minSenses} and ${request.maxSenses} useful vocabulary items for it.`,
+    [
+      'Rules:',
+      '- subtopic is new, differs from the previous subtopic, and is written in the language of the Theme request.',
+      `- expression is a word or short phrase in ${learningLanguage}, in its dictionary form.`,
+      `- translation is its meaning in ${answerLanguage}.`,
+      `- example is one natural sentence in ${learningLanguage} that contains expression exactly as written.`,
+      `- exampleTranslation translates example into ${answerLanguage}.`,
+      '- expression is unique across the items you return.',
+      '- expression is none of the known expressions listed below.',
+      '- Never quote song lyrics, poems or other copyrighted text; write original sentences.',
+    ].join('\n'),
+    `Known expressions: ${avoided.length ? avoided.join(', ') : 'none'}`,
   ].join('\n\n');
 }
 
@@ -429,6 +515,15 @@ export class GeminiGenerationProvider implements GenerationProvider {
       throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not produce Theme Senses.', { cause: error });
     }
   }
+
+  async generateThemeTopUp(request: ThemeTopUpRequest): Promise<ThemeTopUpCandidate> {
+    try {
+      const structured = this.chatModel.withStructuredOutput(THEME_TOP_UP_JSON_SCHEMA, { name: 'theme_top_up' });
+      return await structured.invoke(buildThemeTopUpPrompt(request)) as ThemeTopUpCandidate;
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not top up the Theme.', { cause: error });
+    }
+  }
 }
 
 export type GenerationFault = {
@@ -494,6 +589,13 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
     if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not produce Theme Senses.');
     const senses = await this.inner.generateThemeSenses(request);
     return fault?.invalid === 'too-few-questions' ? senses.slice(0, 1) : senses;
+  }
+
+  async generateThemeTopUp(request: ThemeTopUpRequest): Promise<ThemeTopUpCandidate> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not top up the Theme.');
+    const topUp = await this.inner.generateThemeTopUp(request);
+    return fault?.invalid === 'too-few-questions' ? { ...topUp, senses: topUp.senses.slice(0, 1) } : topUp;
   }
 
   private readFault(): GenerationFault | null {

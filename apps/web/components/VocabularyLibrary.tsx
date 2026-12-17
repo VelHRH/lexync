@@ -25,6 +25,7 @@ import { ActionsMenu } from './ActionsMenu';
 import { LibraryDeleteDialog, LibraryDialog, type LibraryDialogRequest } from './LibraryDialogs';
 import { LibraryPublishDialog } from './LibraryPublishDialog';
 import { LibrarySwitcher } from './LibrarySwitcher';
+import { continueThemeLesson } from '../lib/themes/continue';
 import { VocabularyEntryMoveDialog, entriesNoun } from './VocabularyEntryMoveDialog';
 
 type LearningLanguage = { id: string; languageTag: string };
@@ -381,8 +382,18 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
     else saving.dismiss();
   }
 
-  async function practise(scope: { kind: 'Collection'; id: string } | { kind: 'Library'; id: string }) {
+  async function practise(scope: { kind: 'Collection'; id: string } | { kind: 'Library'; id: string; isTheme?: boolean }) {
     setPracticeStarting(true);
+    if (scope.kind === 'Library' && scope.isTheme) {
+      const result = await continueThemeLesson({ libraryId: scope.id });
+      if ('error' in result) {
+        setPracticeStarting(false);
+        toast.error(`This Theme could not be continued. ${result.error}`);
+        return;
+      }
+      router.push(result.path);
+      return;
+    }
     const { data, error } = await supabase.rpc('start_or_resume_vocabulary_lesson', {
       ...(scope.kind === 'Collection' ? { p_collection_id: scope.id } : { p_library_id: scope.id }),
       p_learning_language_id: language.id,
@@ -464,7 +475,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
             disabled={!online || lessonInProgress}
             describedBy={offlineReason}
             starting={practiceStarting}
-            onPractise={() => void practise({ kind: 'Library', id: shownLibrary.id })}
+            onPractise={() => void practise({ kind: 'Library', id: shownLibrary.id, isTheme: shownLibrary.isTheme })}
           />}
           <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
         </div>
