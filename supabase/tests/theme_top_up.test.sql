@@ -1,6 +1,6 @@
 begin;
 
-select plan(26);
+select plan(31);
 
 select set_config('app.lesson_min_questions', '8', true);
 select set_config('app.lesson_max_questions', '8', true);
@@ -150,6 +150,23 @@ select is(
   'a refused top-up leaves the Source Position unchanged'
 );
 
+select throws_ok(
+  format(
+    $$select public.continue_theme(%L, '{"subtopic":"Hotels","step":2}', %L)$$,
+    (select value #>> '{}' from state where key = 'theme'),
+    pg_temp.words(array['hotel'])
+  ),
+  'P0001',
+  'A Premium Lesson needs at least 8 unpaused Senses.',
+  'a top-up that still leaves too few unpaused Senses is refused'
+);
+
+select is(
+  (select count(*) from public.learning_vocabulary_entries where expression = 'hotel'),
+  0::bigint,
+  'a refused top-up leaves none of its generated content behind'
+);
+
 insert into state values ('other lesson', public.start_or_resume_vocabulary_lesson((select value #>> '{}' from state where key = 'language')::uuid));
 
 select throws_ok(
@@ -257,6 +274,52 @@ select is(
 select set_config('app.theme_lesson_new_senses_min', '', true);
 select set_config('app.theme_lesson_new_senses_max', '', true);
 
+reset role;
+select pg_temp.seed_lesson('32100000-0000-0000-0000-000000000001', 'maleta') from generate_series(1, 5);
+set local role authenticated;
+
+select public.set_include_learned_senses(false);
+select set_config('app.lesson_min_questions', '20', true);
+select set_config('app.lesson_max_questions', '20', true);
+
+select is(
+  (select jsonb_build_array(plan -> 'availableSenseCount', plan -> 'newSenseMinimum', plan -> 'newSenseMaximum')
+   from public.theme_top_up_plan((select value #>> '{}' from state where key = 'theme')::uuid) as plan),
+  '[15, 5, 5]'::jsonb,
+  'with Learned words excluded a Theme generates more new Senses to fill the Lesson'
+);
+
+insert into state values ('without learned', public.continue_theme(
+  (select value #>> '{}' from state where key = 'theme')::uuid,
+  '{"subtopic":"Stations","step":3}',
+  pg_temp.words(array['tren', 'vía', 'estación', 'taquilla', 'revisor'])
+));
+
+select is(
+  (select total_count from public.lessons where id = (select value -> 'lesson' ->> 'id' from state where key = 'without learned')::uuid),
+  20,
+  'a Premium Lesson starts with Learned words excluded instead of refusing'
+);
+
+select is(
+  (
+    select count(*)
+    from public.lesson_questions as questions
+    join public.senses on senses.id = questions.sense_id
+    join public.vocabulary_entries as bridge on bridge.id = senses.vocabulary_entry_id
+    join public.learning_vocabulary_entries as entries on entries.id = bridge.learning_vocabulary_entry_id
+    where questions.lesson_id = (select value -> 'lesson' ->> 'id' from state where key = 'without learned')::uuid
+      and entries.expression = 'maleta'
+  ),
+  0::bigint,
+  'a Premium Lesson with Learned words excluded never asks a Learned Sense'
+);
+
+select public.discard_lesson((select value -> 'lesson' ->> 'id' from state where key = 'without learned')::uuid);
+select public.set_include_learned_senses(true);
+select set_config('app.lesson_min_questions', '8', true);
+select set_config('app.lesson_max_questions', '8', true);
+
 insert into state values ('review only', public.continue_theme((select value #>> '{}' from state where key = 'theme')::uuid, null, null));
 
 select is(
@@ -273,7 +336,7 @@ select is(
 
 select is(
   (select source_position from public.themes where id = (select value #>> '{}' from state where key = 'theme')::uuid),
-  '{"subtopic":"Hotels","step":2}'::jsonb,
+  '{"subtopic":"Stations","step":3}'::jsonb,
   'a review-only Premium Lesson leaves the Source Position unchanged'
 );
 
@@ -296,7 +359,7 @@ set local role authenticated;
 
 insert into state values ('third', public.continue_theme(
   (select value #>> '{}' from state where key = 'theme')::uuid,
-  '{"subtopic":"Beaches","step":3}',
+  '{"subtopic":"Beaches","step":4}',
   pg_temp.words(array['playa', 'arena', 'ola'])
 ));
 
