@@ -1,34 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { registerThemeLearner, signIn, themeState, type ThemeLearner } from './support/themes';
-
-const entries = [
-  ['maleta', 'suitcase'],
-  ['vuelo', 'flight'],
-  ['billete', 'ticket'],
-  ['frontera', 'border'],
-  ['equipaje', 'luggage'],
-  ['aduana', 'customs'],
-  ['pasaporte', 'passport'],
-  ['andén', 'platform'],
-].map(([expression, translation]) => ({ expression, translation, example: `Busco ${expression} aquí.` }));
-
-async function createTheme(learner: ThemeLearner, name: string, subtopic: string) {
-  const { data, error } = await learner.client.rpc('create_theme', {
-    p_learning_language_id: learner.learningLanguageId,
-    p_description: name,
-    p_name: name,
-    p_source_kind: 'general_topic',
-    p_source_position: { subtopic, step: 1 },
-    p_entries: entries,
-  });
-  if (error) throw error;
-  return data as { theme: { id: string; libraryId: string }; lesson: { id: string } };
-}
-
-async function discardLesson(learner: ThemeLearner, lessonId: string) {
-  const { error } = await learner.client.rpc('discard_lesson', { p_lesson_id: lessonId });
-  if (error) throw error;
-}
+import { createTheme, discardLesson, registerThemeLearner, signIn, themeState } from './support/themes';
 
 function continueCard(page: Page) {
   return page.locator('[data-ui="theme-continue"]');
@@ -52,9 +23,28 @@ test.describe('web Theme continuation', () => {
     await page.goto('/');
     await continueCard(page).getByRole('button', { name: 'Continue' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
-    await expect(page.locator('.lesson-scope')).toHaveText('Library · Trains');
+    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Trains', 'Subtopic · Trains: part 2']);
     const { lessons } = await themeState(learner.client);
     expect(lessons).toEqual([expect.objectContaining({ status: 'active', library_id: created.theme.libraryId })]);
+  });
+
+  test('a second Premium Lesson brings new words and shows where the Theme is', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-continue-top-up', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    await discardLesson(learner, created.lesson.id);
+    await signIn(page, learner.account);
+
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('region', { name: 'Lesson question' })).toBeVisible();
+    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText('Subtopic · Trains: part 2');
+    await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveCount(0);
+
+    const { themes, lessons } = await themeState(learner.client);
+    expect(themes[0].source_position).toEqual({ subtopic: 'Trains: part 2', step: 2 });
+    expect(lessons.filter((lesson) => lesson.status === 'active')).toEqual([expect.objectContaining({ library_id: created.theme.libraryId })]);
+    const { count } = await learner.client.from('learning_vocabulary_entries').select('id', { count: 'exact', head: true }).eq('library_id', created.theme.libraryId);
+    expect(count).toBeGreaterThan(8);
   });
 
   test('the home page shows no Continue card without a Theme', async ({ page }) => {
@@ -84,6 +74,6 @@ test.describe('web Theme continuation', () => {
     await expect(page.locator('[data-ui="library-meta"]')).toContainText('Theme');
     await page.getByRole('button', { name: 'Continue Theme' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
-    await expect(page.locator('.lesson-scope')).toHaveText('Library · Trains');
+    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Trains', 'Subtopic · Trains: part 2']);
   });
 });

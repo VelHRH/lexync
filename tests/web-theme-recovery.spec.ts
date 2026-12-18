@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { armGenerationFault, clearGenerationFault } from './support/generation-faults';
-import { planTheme, registerThemeLearner, signIn, themeCreator, themePlan, themeState } from './support/themes';
+import { createTheme, discardLesson, planTheme, registerThemeLearner, signIn, themeCreator, themePlan, themeState } from './support/themes';
 
 const FIRST_LESSON_RETRY_MESSAGE = 'Lexync could not build your first Premium Lesson just now. Please try again.';
 const PLAN_RETRY_MESSAGE = 'Lexync could not plan that Theme just now. Please try again.';
@@ -51,6 +51,24 @@ test.describe('web Theme recovery', () => {
     await themePlan(page).getByRole('button', { name: 'Start first Lesson' }).click();
     await expect(themeFailure(page).getByRole('alert')).toHaveText(FIRST_LESSON_RETRY_MESSAGE);
     expect((await themeState(learner.client)).themes).toEqual([]);
+  });
+
+  test('a failed top-up starts a review-only Premium Lesson and keeps the Source Position', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-recovery-top-up', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    await discardLesson(learner, created.lesson.id);
+    await signIn(page, learner.account);
+
+    armGenerationFault({ kind: 'transport' });
+    await page.locator('[data-ui="theme-continue"]').getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}\?notice=review-only$/);
+    await expect(page.getByRole('region', { name: 'Lesson question' })).toBeVisible();
+    await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveText('New words are unavailable right now. This Lesson reviews words you already have.');
+    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText('Subtopic · Night trains');
+
+    const { themes, lessons } = await themeState(learner.client);
+    expect(themes[0].source_position).toEqual({ subtopic: 'Night trains', step: 1 });
+    expect(lessons.filter((lesson) => lesson.status === 'active')).toEqual([expect.objectContaining({ library_id: created.theme.libraryId })]);
   });
 
   test('a failed plan keeps the description and offers a retry', async ({ page }) => {

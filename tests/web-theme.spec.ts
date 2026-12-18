@@ -40,7 +40,7 @@ test.describe('web Theme', () => {
     await themePlan(page).getByRole('button', { name: 'Start first Lesson' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
     await expect(lessonQuestion(page)).toBeVisible();
-    await expect(page.locator('.lesson-scope')).toHaveText('Library · Trains');
+    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Trains', 'Subtopic · Travelling by train: first steps']);
 
     const state = await themeState(learner.client);
     expect(state.themes).toHaveLength(1);

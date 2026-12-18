@@ -7,7 +7,7 @@ import { Lesson } from './Lesson';
 
 type LanguageRow = { id: string; language_tag: string };
 
-export function LessonRunner({ lessonId }: { lessonId: string }) {
+export function LessonRunner({ lessonId, reviewOnly = false }: { lessonId: string; reviewOnly?: boolean }) {
   const router = useRouter();
   const [languages, setLanguages] = useState<LanguageRow[] | null>(null);
 
@@ -52,6 +52,7 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
   return <Lesson
     languages={languages}
     lessonId={lessonId}
+    reviewOnly={reviewOnly}
     onExit={() => router.push('/lessons')}
     onPractiseSomethingElse={() => router.push('/')}
     onLessonStarted={(startedLessonId) => router.replace(`/lessons/${startedLessonId}`)}

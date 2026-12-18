@@ -4,15 +4,17 @@ import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { continueThemeLesson } from '../lib/themes/continue';
 
-type ThemeContinuation = { name: string; libraryId: string; nextPosition: string; activeLessonId: string | null };
+type ThemeContinuation = { id: string; name: string; libraryId: string; nextPosition: string; activeLessonId: string | null };
 
 function parseContinuation(value: unknown): ThemeContinuation | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const item = value as Record<string, unknown>;
-  if (typeof item.name !== 'string' || typeof item.libraryId !== 'string') return null;
+  if (typeof item.id !== 'string' || typeof item.name !== 'string' || typeof item.libraryId !== 'string') return null;
   const position = item.sourcePosition && typeof item.sourcePosition === 'object' ? item.sourcePosition as Record<string, unknown> : {};
   return {
+    id: item.id,
     name: item.name,
     libraryId: item.libraryId,
     nextPosition: typeof position.subtopic === 'string' ? position.subtopic : '',
@@ -46,14 +48,13 @@ export function ThemeContinueCard({ learningLanguageId, activeLessonId }: { lear
     if (!theme || starting || blocked) return;
     setStarting(true);
     setError('');
-    const { data, error: startError } = await supabase.rpc('start_or_resume_vocabulary_lesson', { p_learning_language_id: learningLanguageId, p_library_id: theme.libraryId });
-    const lessonId = data && typeof data === 'object' && 'id' in data && typeof (data as { id: unknown }).id === 'string' ? (data as { id: string }).id : '';
-    if (startError || !lessonId) {
+    const result = await continueThemeLesson({ id: theme.id });
+    if ('error' in result) {
       setStarting(false);
-      setError(`“${theme.name}” could not be continued. ${startError?.message ?? 'A Lesson could not be opened right now.'}`);
+      setError(`“${theme.name}” could not be continued. ${result.error}`);
       return;
     }
-    router.push(`/lessons/${lessonId}`);
+    router.push(result.path);
   }
 
   return <section className="theme-continue" data-ui="theme-continue" aria-labelledby={headingId}>

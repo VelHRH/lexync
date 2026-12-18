@@ -167,8 +167,9 @@ function captureBlockText(block: Element) {
   return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, onLessonStarted }: { lessonId: string; languages: { id: string; language_tag: string }[]; onExit: () => void; onPractiseSomethingElse: () => void; onLessonStarted: (startedLessonId: string) => void }) {
+export function Lesson({ lessonId, languages, reviewOnly = false, onExit, onPractiseSomethingElse, onLessonStarted }: { lessonId: string; languages: { id: string; language_tag: string }[]; reviewOnly?: boolean; onExit: () => void; onPractiseSomethingElse: () => void; onLessonStarted: (startedLessonId: string) => void }) {
   const [lesson, setLesson] = useState<LessonState | null>(null);
+  const [themeSubtopic, setThemeSubtopic] = useState('');
   const [questionId, setQuestionId] = useState<string | null>(null);
   const [selectedChoice, setSelectedChoice] = useState('');
   const [loading, setLoading] = useState(true);
@@ -190,6 +191,17 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
   const justCapturedRef = useRef(false);
   const pendingCaptureFocusRef = useRef<'save' | 'region' | null>(null);
   const online = useOnlineStatus();
+  const lessonLibraryId = lesson?.library_id ?? null;
+
+  useEffect(() => {
+    if (!lessonLibraryId) return;
+    let active = true;
+    void supabase.from('themes').select('source_position').eq('library_id', lessonLibraryId).maybeSingle().then(({ data }) => {
+      const position = data?.source_position as { subtopic?: unknown } | null | undefined;
+      if (active) setThemeSubtopic(typeof position?.subtopic === 'string' ? position.subtopic : '');
+    });
+    return () => { active = false; };
+  }, [lessonLibraryId]);
 
   useEffect(() => {
     if (captureDialogOpen) return;
@@ -434,6 +446,8 @@ export function Lesson({ lessonId, languages, onExit, onPractiseSomethingElse, o
         <div className="lesson-progress-block">
           {lesson.collection_name && <p className="lesson-scope">Collection · {lesson.collection_name}</p>}
           {lesson.library_name && <p className="lesson-scope">Library · {lesson.library_name}</p>}
+          {lesson.library_id && themeSubtopic && <p className="lesson-scope" data-ui="lesson-source-position">Subtopic · {themeSubtopic}</p>}
+          {reviewOnly && lesson.library_id && <p className="form-notice lesson-review-only" role="status" data-ui="lesson-review-only">New words are unavailable right now. This Lesson reviews words you already have.</p>}
           <div className="lesson-progress-row">
             <span>Lesson question {questionPosition} of {total}</span>
             <progress aria-label="Lesson progress" max={total} value={progress} />

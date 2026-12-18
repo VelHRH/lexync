@@ -63,3 +63,32 @@ export async function themeState(client: SupabaseClient) {
   if (themeError || libraryError || lessonError) throw themeError ?? libraryError ?? lessonError;
   return { themes: themes ?? [], libraries: libraries ?? [], lessons: lessons ?? [] };
 }
+
+const themeEntries = [
+  ['maleta', 'suitcase'],
+  ['vuelo', 'flight'],
+  ['billete', 'ticket'],
+  ['frontera', 'border'],
+  ['equipaje', 'luggage'],
+  ['aduana', 'customs'],
+  ['pasaporte', 'passport'],
+  ['andén', 'platform'],
+].map(([expression, translation]) => ({ expression, translation, example: `Busco ${expression} aquí.` }));
+
+export async function createTheme(learner: ThemeLearner, name: string, subtopic: string) {
+  const { data, error } = await learner.client.rpc('create_theme', {
+    p_learning_language_id: learner.learningLanguageId,
+    p_description: name,
+    p_name: name,
+    p_source_kind: 'general_topic',
+    p_source_position: { subtopic, step: 1 },
+    p_entries: themeEntries,
+  });
+  if (error) throw error;
+  return data as { theme: { id: string; libraryId: string }; lesson: { id: string } };
+}
+
+export async function discardLesson(learner: ThemeLearner, lessonId: string) {
+  const { error } = await learner.client.rpc('discard_lesson', { p_lesson_id: lessonId });
+  if (error) throw error;
+}

@@ -1,4 +1,4 @@
-import type { ThemePlanCandidate, ThemeSenseCandidate, ThemeSensesRequest } from '../dynamic-lessons/generation';
+import type { ThemePlanCandidate, ThemeSenseCandidate, ThemeSensesRequest, ThemeTopUpCandidate, ThemeTopUpRequest } from '../dynamic-lessons/generation';
 
 export class ThemeGenerationError extends Error {
   readonly reason: string;
@@ -11,6 +11,10 @@ export class ThemeGenerationError extends Error {
 
 function fail(reason: string): never {
   throw new ThemeGenerationError(reason);
+}
+
+function expressionKey(expression: string) {
+  return expression.normalize('NFC').toLocaleLowerCase();
 }
 
 export function trimmedText(value: unknown) {
@@ -44,9 +48,20 @@ export function validateThemeSenses(candidates: readonly ThemeSenseCandidate[], 
     if (!expression) fail(`${at} has no Expression`);
     if (!translation) fail(`${at} has no Translation`);
     if (!example) fail(`${at} has no Example`);
-    const key = expression.normalize('NFC').toLocaleLowerCase();
+    const key = expressionKey(expression);
     if (expressionKeys.has(key)) fail(`${at} repeats an earlier Expression`);
     expressionKeys.add(key);
     return { expression, translation, example, exampleTranslation };
   });
+}
+
+export function validateThemeTopUp(candidate: ThemeTopUpCandidate, request: Pick<ThemeTopUpRequest, 'minSenses' | 'maxSenses' | 'avoidExpressions'>): ThemeTopUpCandidate {
+  if (!candidate || typeof candidate !== 'object') fail('the provider did not return a top-up');
+  const subtopic = trimmedText(candidate.subtopic);
+  if (!subtopic) fail('the top-up has no subtopic');
+  if (!Array.isArray(candidate.senses)) fail('the provider did not return an array of Senses');
+  const avoided = new Set(request.avoidExpressions.map(expressionKey));
+  const fresh = candidate.senses.filter((sense) => !avoided.has(expressionKey(trimmedText(sense?.expression))));
+  const senses = validateThemeSenses(fresh.slice(0, request.maxSenses), { minSenses: request.minSenses, maxSenses: request.maxSenses });
+  return { subtopic, senses };
 }
