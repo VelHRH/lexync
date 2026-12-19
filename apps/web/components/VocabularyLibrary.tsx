@@ -25,7 +25,8 @@ import { ActionsMenu } from './ActionsMenu';
 import { LibraryDeleteDialog, LibraryDialog, type LibraryDialogRequest } from './LibraryDialogs';
 import { LibraryPublishDialog } from './LibraryPublishDialog';
 import { LibrarySwitcher } from './LibrarySwitcher';
-import { continueThemeLesson } from '../lib/themes/continue';
+import { continueThemeLesson, type ThemeArtistProposal } from '../lib/themes/continue';
+import { ThemeProposal } from './ThemeProposal';
 import { VocabularyEntryMoveDialog, entriesNoun } from './VocabularyEntryMoveDialog';
 
 type LearningLanguage = { id: string; languageTag: string };
@@ -78,6 +79,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const [entryToDelete, setEntryToDelete] = useState<LibraryEntry | null>(null);
   const [entryToAddId, setEntryToAddId] = useState('');
   const [practiceStarting, setPracticeStarting] = useState(false);
+  const [themeProposal, setThemeProposal] = useState<ThemeArtistProposal | null>(null);
   const [showAllCollections, setShowAllCollections] = useState(false);
   const [libraryRequest, setLibraryRequest] = useState<LibraryDialogRequest | null>(null);
   const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
@@ -391,6 +393,11 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         toast.error(`This Theme could not be continued. ${result.error}`);
         return;
       }
+      if ('proposal' in result) {
+        setPracticeStarting(false);
+        setThemeProposal(result.proposal);
+        return;
+      }
       router.push(result.path);
       return;
     }
@@ -480,6 +487,7 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
           <button className="primary-button" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => { setNotice(''); setDraft(null); setShowForm(true); }}>Add vocabulary</button>
         </div>
       </div>
+      {themeProposal && shownLibrary?.isTheme && <ThemeProposal proposal={themeProposal} onProposal={setThemeProposal} />}
       {libraryRequest && <LibraryDialog
         key={libraryRequest.kind === 'rename' ? libraryRequest.library.id : 'create'}
         languageId={language.id}

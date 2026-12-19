@@ -1,0 +1,219 @@
+export type MusicAlbumTrack = { id: string; name: string; discNumber: number; trackNumber: number };
+
+export type MusicAlbum = { id: string; name: string; releaseDate: string; tracks: MusicAlbumTrack[] };
+
+export type MusicTrack = { id: string; name: string; album: string; releaseDate: string };
+
+function songKey(name: string) {
+  return name.normalize('NFC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+export function orderArtistTracks(albums: readonly MusicAlbum[]): MusicTrack[] {
+  const seen = new Set<string>();
+  const ordered: MusicTrack[] = [];
+  const byRelease = [...albums].sort((left, right) => left.releaseDate.localeCompare(right.releaseDate) || left.id.localeCompare(right.id));
+  for (const album of byRelease) {
+    const tracks = [...album.tracks].sort((left, right) => left.discNumber - right.discNumber || left.trackNumber - right.trackNumber);
+    for (const track of tracks) {
+      const key = songKey(track.name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      ordered.push({ id: track.id, name: track.name, album: album.name, releaseDate: album.releaseDate });
+    }
+  }
+  return ordered;
+}
+
+export const MUSIC_LINES_PER_TRACK = 3;
+
+export type MusicPoint = { trackIndex: number; line: number };
+
+export type MusicSourcePosition = MusicPoint & { step: number; track: string; album: string; next: { track: string; line: number } | null };
+
+export function nextMusicPoint(trackCount: number, current: MusicPoint | null): MusicPoint | null {
+  if (!current || current.trackIndex < 0) return trackCount > 0 ? { trackIndex: 0, line: 1 } : null;
+  if (current.line < MUSIC_LINES_PER_TRACK) return { trackIndex: current.trackIndex, line: current.line + 1 };
+  return current.trackIndex + 1 < trackCount ? { trackIndex: current.trackIndex + 1, line: 1 } : null;
+}
+
+export function musicSourcePosition(tracks: readonly MusicTrack[], point: MusicPoint, step: number): MusicSourcePosition {
+  const track = tracks[point.trackIndex];
+  const next = nextMusicPoint(tracks.length, point);
+  return {
+    step,
+    trackIndex: point.trackIndex,
+    track: track.name,
+    album: track.album,
+    line: point.line,
+    next: next ? { track: tracks[next.trackIndex].name, line: next.line } : null,
+  };
+}
+
+export type MusicArtist = { id: string; name: string };
+
+export type MusicCatalog = {
+  findArtist(name: string): Promise<MusicArtist | null>;
+  artistTracks(artistId: string): Promise<MusicTrack[]>;
+};
+
+export const MAX_THEME_TRACKS = 200;
+
+const DETERMINISTIC_ALBUMS = [
+  { name: 'Ciudad', releaseDate: '2022-05-20', songs: ['Ventana', 'Camino de vuelta', 'Luz'] },
+  { name: 'Primera', releaseDate: '2017-02-03', songs: ['Primera vez'] },
+  { name: 'Mar', releaseDate: '2019-10', songs: ['Orilla', 'Primera vez', 'Marea'] },
+];
+
+export class DeterministicMusicCatalog implements MusicCatalog {
+  async findArtist(name: string): Promise<MusicArtist | null> {
+    const clean = name.trim().replace(/\s+/g, ' ');
+    if (!clean) return null;
+    return { id: `deterministic-${encodeURIComponent(clean.toLocaleLowerCase())}`, name: clean };
+  }
+
+  async artistTracks(artistId: string): Promise<MusicTrack[]> {
+    return orderArtistTracks(DETERMINISTIC_ALBUMS.map((album, albumIndex) => ({
+      id: `${artistId}-album-${albumIndex}`,
+      name: album.name,
+      releaseDate: album.releaseDate,
+      tracks: album.songs.map((song, songIndex) => ({ id: `${artistId}-album-${albumIndex}-track-${songIndex}`, name: song, discNumber: 1, trackNumber: songIndex + 1 })),
+    })));
+  }
+}
+
+const SPOTIFY_API = 'https://api.spotify.com/v1';
+const SPOTIFY_ALBUM_PAGE = 10;
+const SPOTIFY_MAX_ALBUMS = 40;
+const SPOTIFY_TRACK_PAGE = 50;
+const SPOTIFY_CONCURRENCY = 5;
+
+type SpotifyPage<T> = { items?: T[]; next?: string | null };
+type SpotifyAlbum = { id: string; name: string; release_date: string };
+type SpotifyTrack = { id: string; name: string; disc_number: number; track_number: number };
+
+export class SpotifyMusicCatalog implements MusicCatalog {
+  private readonly clientId: string;
+  private readonly clientSecret: string;
+  private readonly market: string;
+  private token: { value: string; expiresAt: number } | null = null;
+
+  constructor(clientId: string, clientSecret: string, market: string) {
+    this.clientId = clientId;
+    this.clientSecret = clientSecret;
+    this.market = market;
+  }
+
+  async findArtist(name: string): Promise<MusicArtist | null> {
+    const clean = name.trim();
+    if (!clean) return null;
+    const params = new URLSearchParams({ q: clean, type: 'artist', market: this.market, limit: '5' });
+    const body = await this.get<{ artists?: SpotifyPage<{ id: string; name: string }> }>(`${SPOTIFY_API}/search?${params}`);
+    const artists = body.artists?.items ?? [];
+    const wanted = clean.normalize('NFC').toLocaleLowerCase();
+    const artist = artists.find((item) => item.name.normalize('NFC').toLocaleLowerCase() === wanted) ?? artists[0];
+    return artist ? { id: artist.id, name: artist.name } : null;
+  }
+
+  async artistTracks(artistId: string): Promise<MusicTrack[]> {
+    const albums: SpotifyAlbum[] = [];
+    let next: string | null = `${SPOTIFY_API}/artists/${encodeURIComponent(artistId)}/albums?${new URLSearchParams({ include_groups: 'album,single', market: this.market, limit: String(SPOTIFY_ALBUM_PAGE) })}`;
+    while (next && albums.length < SPOTIFY_MAX_ALBUMS) {
+      const page: SpotifyPage<SpotifyAlbum> = await this.get<SpotifyPage<SpotifyAlbum>>(next);
+      albums.push(...(page.items ?? []));
+      next = page.next ?? null;
+    }
+    const ordered = albums.slice(0, SPOTIFY_MAX_ALBUMS).sort((left, right) => left.release_date.localeCompare(right.release_date) || left.id.localeCompare(right.id));
+    const withTracks: MusicAlbum[] = [];
+    for (let start = 0; start < ordered.length; start += SPOTIFY_CONCURRENCY) {
+      withTracks.push(...await Promise.all(ordered.slice(start, start + SPOTIFY_CONCURRENCY).map(async (album) => ({
+        id: album.id,
+        name: album.name,
+        releaseDate: album.release_date,
+        tracks: (await this.albumTracks(album.id)).map((track) => ({ id: track.id, name: track.name, discNumber: track.disc_number, trackNumber: track.track_number })),
+      }))));
+      if (orderArtistTracks(withTracks).length >= MAX_THEME_TRACKS) break;
+    }
+    return orderArtistTracks(withTracks).slice(0, MAX_THEME_TRACKS);
+  }
+
+  private async albumTracks(albumId: string): Promise<SpotifyTrack[]> {
+    const tracks: SpotifyTrack[] = [];
+    let next: string | null = `${SPOTIFY_API}/albums/${encodeURIComponent(albumId)}/tracks?${new URLSearchParams({ market: this.market, limit: String(SPOTIFY_TRACK_PAGE) })}`;
+    while (next) {
+      const page: SpotifyPage<SpotifyTrack> = await this.get<SpotifyPage<SpotifyTrack>>(next);
+      tracks.push(...(page.items ?? []));
+      next = page.next ?? null;
+    }
+    return tracks;
+  }
+
+  private async get<T>(url: string): Promise<T> {
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${await this.accessToken()}` }, signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error(`The music catalog answered ${response.status}.`);
+    return await response.json() as T;
+  }
+
+  private async accessToken(): Promise<string> {
+    if (this.token && this.token.expiresAt > Date.now()) return this.token.value;
+    const response = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${this.clientId}:${this.clientSecret}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ grant_type: 'client_credentials' }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = await response.json() as { access_token?: string; expires_in?: number; error?: string };
+    if (!response.ok || !body.access_token) throw new Error(`The music catalog refused a token: ${body.error ?? response.status}.`);
+    this.token = { value: body.access_token, expiresAt: Date.now() + Math.max(0, (body.expires_in ?? 3600) - 60) * 1000 };
+    return this.token.value;
+  }
+}
+
+export function createMusicCatalog(): MusicCatalog | null {
+  const provider = process.env.LEXYNC_GENERATION_PROVIDER;
+  if (provider === 'deterministic') return new DeterministicMusicCatalog();
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+  if (provider !== 'gemini' || !clientId || !clientSecret) return null;
+  return new SpotifyMusicCatalog(clientId, clientSecret, process.env.SPOTIFY_MARKET || 'US');
+}
+
+export type MusicThemeSource = {
+  artist: MusicArtist;
+  tracks: MusicTrack[];
+  previousArtists: string[];
+  proposal?: MusicArtist;
+  declined?: boolean;
+};
+
+function isArtist(value: unknown): value is MusicArtist {
+  return Boolean(value) && typeof (value as MusicArtist).id === 'string' && typeof (value as MusicArtist).name === 'string';
+}
+
+export function parseMusicThemeSource(value: unknown): MusicThemeSource | null {
+  if (!value || typeof value !== 'object') return null;
+  const source = value as Record<string, unknown>;
+  if (!isArtist(source.artist) || !Array.isArray(source.tracks)) return null;
+  const tracks = source.tracks.filter((track): track is MusicTrack => Boolean(track) && typeof track.name === 'string' && typeof track.album === 'string');
+  if (!tracks.length) return null;
+  return {
+    artist: source.artist,
+    tracks,
+    previousArtists: Array.isArray(source.previousArtists) ? source.previousArtists.filter((name): name is string => typeof name === 'string') : [],
+    ...(isArtist(source.proposal) ? { proposal: source.proposal } : {}),
+    ...(source.declined === true ? { declined: true } : {}),
+  };
+}
+
+export function musicPointFrom(position: unknown): MusicPoint | null {
+  if (!position || typeof position !== 'object') return null;
+  const { trackIndex, line } = position as Record<string, unknown>;
+  if (typeof trackIndex !== 'number' || typeof line !== 'number' || trackIndex < 0) return null;
+  return { trackIndex, line };
+}
+
+export function musicStartPosition(tracks: readonly MusicTrack[], step: number) {
+  return { step, trackIndex: -1, track: '', album: '', line: 0, next: tracks.length ? { track: tracks[0].name, line: 1 } : null };
+}

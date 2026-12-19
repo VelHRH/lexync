@@ -55,6 +55,38 @@ test.describe('web Theme', () => {
     expect((await themeState(learner.client)).lessons).toEqual([expect.objectContaining({ status: 'completed', library_id: theme.library_id })]);
   });
 
+  test('plans a music artist Theme with its first song and moves line by line through it', async ({ page }) => {
+    test.setTimeout(120_000);
+    const learner = await registerThemeLearner('theme-music', { access: true });
+    await signIn(page, learner.account);
+    await planTheme(page, 'Spanish through the songs of Rosalía');
+
+    await expect(themePlan(page)).toBeVisible();
+    await expect(themePlan(page).getByText('Theme Source Music artist · Rosalía')).toBeVisible();
+    await expect(themePlan(page).locator('[data-ui="theme-plan-first-song"]')).toContainText('Primera vez from Primera');
+    await expect(themePlan(page).getByLabel('Theme name')).toHaveValue('Rosalía');
+
+    await themePlan(page).getByRole('button', { name: 'Start first Lesson' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(lessonQuestion(page)).toBeVisible();
+    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Rosalía', 'Song · Primera vez · line 1']);
+
+    const [theme] = (await themeState(learner.client)).themes;
+    expect(theme).toMatchObject({ source_kind: 'music_artist', source_position: { track: 'Primera vez', album: 'Primera', line: 1, next: { track: 'Primera vez', line: 2 } } });
+    const { data: examples, error } = await learner.client.from('learning_vocabulary_entries').select('id').eq('library_id', theme.library_id);
+    if (error) throw error;
+    expect(examples.length).toBeGreaterThanOrEqual(8);
+
+    await completeLesson(page);
+    await page.goto('/');
+    const card = page.locator('[data-ui="theme-continue"]');
+    await expect(card.getByRole('heading', { name: 'Continue: Rosalía' })).toBeVisible();
+    await expect(card.getByText('Next: Primera vez, line 2')).toBeVisible();
+    await card.getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText('Song · Primera vez · line 2');
+  });
+
   test('gives every generated Vocabulary Entry a synthesised pronunciation that plays in Listening questions', async ({ page }) => {
     test.setTimeout(90_000);
     const learner = await registerThemeLearner('theme-audio', { access: true });

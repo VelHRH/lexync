@@ -50,11 +50,11 @@ A paid way to learn a Learning Language through something the Learner loves, suc
 
 ## Theme Source
 
-What a Theme advances through: a kind from a closed list together with its resolved identity. Lexync resolves the Learner's free-text Theme description to a Theme Source kind and shows it in a plan the Learner confirms, edits, or cancels before anything is created. The general topic kind is the fallback and explores one subtopic after another.
+What a Theme advances through: a kind from a closed list together with its resolved identity. Lexync resolves the Learner's free-text Theme description to a Theme Source kind and shows it in a plan the Learner confirms, edits, or cancels before anything is created. The general topic kind is the fallback and explores one subtopic after another. The music artist kind resolves to one artist and their songs, taken album by album from the oldest release to the newest, each album in track order, with a song that appears on more than one release taken once. Its Examples name the song and never quote its lyrics. After the last song, the Theme proposes a similar artist; confirming continues the same Theme and Library with that artist's songs, and declining stops new words so later Premium Lessons are review only.
 
 ## Source Position
 
-How far generation has reached in a Theme Source, such as the current subtopic of a general topic. It is recorded together with the content generated from it, so a failed generation never moves it.
+How far generation has reached in a Theme Source, such as the current subtopic of a general topic, or the song and line of a music artist. A music artist Theme moves through three lines of a song before the next song. It is recorded together with the content generated from it, so a failed generation never moves it.
 
 ## Theme Access
 

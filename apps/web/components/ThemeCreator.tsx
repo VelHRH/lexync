@@ -8,12 +8,12 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { FoxLoader } from './FoxLoader';
 import { LessonInProgressActions } from './LessonInProgressActions';
 
-type ThemePlan = { sourceKind: 'general_topic'; name: string; firstSubtopic: string; summary: string };
+type ThemePlan = { sourceKind: 'general_topic' | 'music_artist'; name: string; firstSubtopic: string; summary: string; artist?: { id: string; name: string }; firstSong?: { name: string; album: string } };
 type ThemeResponse = { plan?: ThemePlan; lesson?: { id: string }; error?: unknown; retryable?: boolean; themeAccessRequired?: boolean; lessonInProgress?: boolean };
 type Step = 'describe' | 'planning' | 'plan' | 'building';
 type Failure = { message: string; retry: 'plan' | 'confirm' | null };
 
-const sourceKindLabels: Record<ThemePlan['sourceKind'], string> = { general_topic: 'General topic' };
+const sourceKindLabels: Record<ThemePlan['sourceKind'], string> = { general_topic: 'General topic', music_artist: 'Music artist' };
 const fallbackError = 'A Theme could not be created right now. Please try again.';
 
 export function ThemeCreator({ accessToken, learningLanguageId, activeLessonId, onLessonCreated, onDiscardLesson }: { accessToken: string; learningLanguageId: string; activeLessonId: string | null; onLessonCreated: () => void; onDiscardLesson: (lessonId: string) => void }) {
@@ -152,7 +152,7 @@ export function ThemeCreator({ accessToken, learningLanguageId, activeLessonId, 
       <p className="dynamic-lesson-building-request">{step === 'building' && plan ? plan.name : description.trim()}</p>
     </div>
     : step === 'plan' && plan ? <form className="theme-plan" data-ui="theme-plan" aria-label="Theme plan" onSubmit={submitPlan}>
-      <p className="theme-plan-kind"><span className="theme-plan-kind-label">Theme Source</span> {sourceKindLabels[plan.sourceKind]}</p>
+      <p className="theme-plan-kind"><span className="theme-plan-kind-label">Theme Source</span> {sourceKindLabels[plan.sourceKind]}{plan.artist && ` · ${plan.artist.name}`}</p>
       <p className="theme-plan-summary">{plan.summary}</p>
       <div className="theme-plan-fields">
         <div className="theme-plan-field">
@@ -160,11 +160,15 @@ export function ThemeCreator({ accessToken, learningLanguageId, activeLessonId, 
           <input id={`${fieldId}-name`} value={plan.name} maxLength={80} onChange={(event) => setPlan({ ...plan, name: event.target.value })} disabled={!online} />
           <p className="theme-plan-hint">Your new Library is named after it.</p>
         </div>
-        <div className="theme-plan-field">
+        {plan.sourceKind === 'music_artist' && plan.firstSong ? <div className="theme-plan-field" data-ui="theme-plan-first-song">
+          <p className="theme-plan-field-label">First song</p>
+          <p className="theme-plan-value">{plan.firstSong.name} <span className="theme-plan-value-detail">from {plan.firstSong.album}</span></p>
+          <p className="theme-plan-hint">The first Lesson brings eight to twelve new words around this song. Songs follow release order, oldest first.</p>
+        </div> : <div className="theme-plan-field">
           <label htmlFor={`${fieldId}-subtopic`}>Start with</label>
           <input id={`${fieldId}-subtopic`} value={plan.firstSubtopic} maxLength={500} onChange={(event) => setPlan({ ...plan, firstSubtopic: event.target.value })} disabled={!online} />
           <p className="theme-plan-hint">The first Lesson brings eight to twelve new words from here.</p>
-        </div>
+        </div>}
       </div>
       <div className="theme-plan-actions">
         <button className="primary-button" type="submit" data-ui="theme-confirm" disabled={!online || !plan.name.trim() || !plan.firstSubtopic.trim()}>Start first Lesson</button>
