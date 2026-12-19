@@ -11,6 +11,7 @@ import {
   themePlanRetryError,
   themeRequestError,
 } from '../../../../lib/themes/server';
+import { createMusicCatalog } from '../../../../lib/themes/music';
 import { trimmedText, validateThemePlan } from '../../../../lib/themes/validation';
 
 export async function POST(request: Request) {
@@ -34,10 +35,32 @@ export async function POST(request: Request) {
   const context = await themeLanguageContext(client, user.id, learningLanguageId);
   if (context instanceof Response) return context;
 
+  let plan;
   try {
-    const plan = validateThemePlan(await createGenerationProvider().planTheme({ description, ...context }));
-    return Response.json({ plan });
+    plan = validateThemePlan(await createGenerationProvider().planTheme({ description, ...context }));
   } catch (error) {
     return themeGenerationFailed('Theme plan', error, themePlanRetryError);
+  }
+
+  const generalTopic = { sourceKind: 'general_topic' as const, name: plan.name, firstSubtopic: plan.firstSubtopic, summary: plan.summary };
+  const catalog = plan.sourceKind === 'music_artist' ? createMusicCatalog() : null;
+  if (!catalog || !plan.artistName) return Response.json({ plan: generalTopic });
+  try {
+    const artist = await catalog.findArtist(plan.artistName);
+    const tracks = artist ? await catalog.artistTracks(artist.id) : [];
+    if (!artist || !tracks.length) return Response.json({ plan: generalTopic });
+    return Response.json({
+      plan: {
+        sourceKind: 'music_artist',
+        name: plan.name,
+        firstSubtopic: tracks[0].name,
+        summary: plan.summary,
+        artist,
+        firstSong: { name: tracks[0].name, album: tracks[0].album },
+      },
+    });
+  } catch (error) {
+    logThemeFailure('music catalog', error);
+    return Response.json({ error: themePlanRetryError, retryable: true }, { status: 502 });
   }
 }

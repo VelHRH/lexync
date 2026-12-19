@@ -63,6 +63,14 @@ GEMINI_API_KEY=your-key
 
 Each provider variable also accepts a keyless value for tests — `deterministic` for embeddings and generation, `script` for language detection.
 
+Music artist Themes read an artist's albums from the Spotify Web API with the client credentials flow. Without these variables a request about an artist is planned as a general topic. `SPOTIFY_MARKET` is optional and defaults to `US`; the deterministic generation provider uses a built-in catalogue instead.
+
+```text
+SPOTIFY_CLIENT_ID=your-client-id
+SPOTIFY_CLIENT_SECRET=your-client-secret
+SPOTIFY_MARKET=US
+```
+
 ## Android
 
 The native Kotlin and Jetpack Compose application is in `apps/android`. Configure its browser-safe Supabase connection in `~/.gradle/gradle.properties`:

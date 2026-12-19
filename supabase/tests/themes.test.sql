@@ -46,10 +46,10 @@ select is(public.has_theme_access(), true, 'a Learner granted Theme Access has i
 select is(public.theme_answer_language((select id from spanish)), 'uk', 'a Theme answers in the Preferred Answer Language');
 
 select throws_ok(
-  format($$select public.create_theme(%L, 'travel', 'Travel', 'music_artist', '{"subtopic":"Airports"}', %L)$$, (select id from spanish), (select entries from theme_entries)),
+  format($$select public.create_theme(%L, 'travel', 'Travel', 'sports_team', '{"subtopic":"Airports"}', %L)$$, (select id from spanish), (select entries from theme_entries)),
   'P0001',
   'Theme Source kind is unsupported.',
-  'only the general topic Theme Source kind is supported'
+  'a Theme Source kind outside the closed list is refused'
 );
 
 select throws_ok(

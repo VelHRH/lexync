@@ -23,7 +23,7 @@ export type DynamicLessonGenerationRequest = {
   passages: readonly { id: string; text: string }[];
 };
 
-export type ThemeSourceKind = 'general_topic';
+export type ThemeSourceKind = 'general_topic' | 'music_artist';
 
 export type ThemePlanRequest = {
   description: string;
@@ -36,6 +36,14 @@ export type ThemePlanCandidate = {
   name: string;
   firstSubtopic: string;
   summary: string;
+  artistName?: string;
+};
+
+export type ThemeSong = {
+  artist: string;
+  track: string;
+  album: string;
+  line: number;
 };
 
 export type ThemeSensesRequest = {
@@ -43,10 +51,12 @@ export type ThemeSensesRequest = {
   name: string;
   sourceKind: ThemeSourceKind;
   subtopic: string;
+  song?: ThemeSong;
   learningLanguageTag: string;
   answerLanguageTag: string;
   minSenses: number;
   maxSenses: number;
+  avoidExpressions?: readonly string[];
 };
 
 export type ThemeSenseCandidate = {
@@ -74,12 +84,23 @@ export type ThemeTopUpCandidate = {
   senses: ThemeSenseCandidate[];
 };
 
+export type SimilarArtistRequest = {
+  artistName: string;
+  excludeArtists: readonly string[];
+  learningLanguageTag: string;
+};
+
+export type SimilarArtistCandidate = {
+  artistName: string;
+};
+
 export type GenerationProvider = {
   readonly model: string;
   generateLessonQuestions(request: DynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]>;
   planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate>;
   generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]>;
   generateThemeTopUp(request: ThemeTopUpRequest): Promise<ThemeTopUpCandidate>;
+  proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate>;
 };
 
 export type GenerationFailureKind = 'timeout' | 'quota' | 'transport' | 'provider' | 'invalid_output';
@@ -174,6 +195,8 @@ function deterministicThemeName(description: string): string {
   return name.charAt(0).toLocaleUpperCase() + name.slice(1);
 }
 
+const DETERMINISTIC_MUSIC_REQUEST = /\bsongs?\s+(?:of|by)\s+(.+)$/i;
+
 function seedFrom(value: string): number {
   let hash = 2166136261;
   for (const character of value) {
@@ -262,6 +285,10 @@ export class DeterministicGenerationProvider implements GenerationProvider {
   }
 
   async planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate> {
+    const artistName = DETERMINISTIC_MUSIC_REQUEST.exec(request.description.trim())?.[1]?.trim();
+    if (artistName) {
+      return { sourceKind: 'music_artist', name: artistName, artistName, firstSubtopic: `${artistName}: first songs`, summary: `A Theme through the songs of ${artistName}, from the oldest release on.` };
+    }
     const name = deterministicThemeName(request.description);
     const firstSubtopic = `${name}: first steps`;
     return { sourceKind: 'general_topic', name, firstSubtopic, summary: `A general topic Theme about ${name}, starting with ${firstSubtopic}.` };
@@ -269,12 +296,17 @@ export class DeterministicGenerationProvider implements GenerationProvider {
 
   async generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]> {
     const count = Math.max(request.minSenses, Math.min(request.maxSenses, DETERMINISTIC_THEME_SENSE_COUNT));
-    return deterministicThemeWords(`${request.name}|${request.subtopic}`, count).map((expression) => ({
-      expression,
-      translation: `${expression} (${request.answerLanguageTag})`,
-      example: `${request.subtopic}: ${expression}.`,
-      exampleTranslation: `${request.subtopic}: ${expression} (${request.answerLanguageTag}).`,
-    }));
+    const avoided = new Set((request.avoidExpressions ?? []).map((expression) => expression.normalize('NFC').toLocaleLowerCase()));
+    const label = request.song ? `«${request.song.track}», line ${request.song.line}` : request.subtopic;
+    return deterministicThemeWords(`${request.name}|${label}`, count + avoided.size)
+      .filter((expression) => !avoided.has(expression))
+      .slice(0, count)
+      .map((expression) => ({
+        expression,
+        translation: `${expression} (${request.answerLanguageTag})`,
+        example: `${label}: ${expression}.`,
+        exampleTranslation: `${label}: ${expression} (${request.answerLanguageTag}).`,
+      }));
   }
 
   async generateThemeTopUp(request: ThemeTopUpRequest): Promise<ThemeTopUpCandidate> {
@@ -292,6 +324,10 @@ export class DeterministicGenerationProvider implements GenerationProvider {
         exampleTranslation: `${subtopic}: ${expression} (${request.answerLanguageTag}).`,
       })),
     };
+  }
+
+  async proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate> {
+    return { artistName: `${request.artistName} Revival` };
   }
 }
 
@@ -321,12 +357,21 @@ const RESPONSE_JSON_SCHEMA = {
 const THEME_PLAN_JSON_SCHEMA = {
   type: 'object',
   properties: {
-    sourceKind: { type: 'string', format: 'enum', enum: ['general_topic'] },
+    sourceKind: { type: 'string', format: 'enum', enum: ['general_topic', 'music_artist'] },
     name: { type: 'string' },
     firstSubtopic: { type: 'string' },
     summary: { type: 'string' },
+    artistName: { type: 'string' },
   },
-  required: ['sourceKind', 'name', 'firstSubtopic', 'summary'],
+  required: ['sourceKind', 'name', 'firstSubtopic', 'summary', 'artistName'],
+} as const;
+
+const SIMILAR_ARTIST_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    artistName: { type: 'string' },
+  },
+  required: ['artistName'],
 } as const;
 
 const THEME_TOP_UP_JSON_SCHEMA = {
@@ -378,15 +423,58 @@ function buildThemePlanPrompt(request: ThemePlanRequest): string {
     'A Learner wants to learn vocabulary through a Theme they love. Resolve the request into a Theme plan.',
     [
       'Rules:',
-      '- sourceKind is exactly "general_topic".',
+      '- sourceKind is "music_artist" when the request is about one music artist or band and their songs; otherwise it is "general_topic".',
+      '- artistName is the artist or band as it is credited on streaming services when sourceKind is "music_artist"; otherwise it is an empty string.',
       `- name is a short title for the Theme of at most ${THEME_PLAN_NAME_TARGET_LENGTH} characters, written in the language of the Theme request.`,
-      '- firstSubtopic is the first concrete subtopic the Theme explores, written in the language of the Theme request.',
+      '- firstSubtopic is the first concrete subtopic the Theme explores, written in the language of the Theme request. For a music artist it describes the artist\'s early songs.',
       '- summary is one sentence, in the language of the Theme request, telling the Learner what the Theme covers and where it starts.',
     ].join('\n'),
   ].join('\n\n');
 }
 
+function buildThemeSongSensesPrompt(request: ThemeSensesRequest & { song: ThemeSong }): string {
+  const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
+  const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
+  const avoided = (request.avoidExpressions ?? []).slice(0, THEME_TOP_UP_AVOID_LIMIT);
+  return [
+    `Learning Language: ${learningLanguage}`,
+    `Answer Language: ${answerLanguage}`,
+    `Theme: ${request.name}`,
+    `Theme request: ${request.description}`,
+    `Artist: ${request.song.artist}`,
+    `Song: ${request.song.track} (from ${request.song.album})`,
+    `Part of the song: line ${request.song.line}`,
+    `Produce between ${request.minSenses} and ${request.maxSenses} useful vocabulary items a Learner would meet around this part of the song: its themes, imagery and mood.`,
+    [
+      'Rules every item must satisfy:',
+      `- expression is a word or short phrase in ${learningLanguage}, in its dictionary form.`,
+      `- translation is its meaning in ${answerLanguage}.`,
+      `- example is one original sentence in ${learningLanguage} that names the song "${request.song.track}" exactly as written and contains expression exactly as written.`,
+      `- exampleTranslation translates example into ${answerLanguage}.`,
+      '- expression is unique across the items you return.',
+      '- expression is none of the known expressions listed below.',
+      '- Never quote or paraphrase lyric lines of the song or any other copyrighted text.',
+    ].join('\n'),
+    `Known expressions: ${avoided.length ? avoided.join(', ') : 'none'}`,
+  ].join('\n\n');
+}
+
+function buildSimilarArtistPrompt(request: SimilarArtistRequest): string {
+  return [
+    `Learning Language: ${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`,
+    `Artist: ${request.artistName}`,
+    `Suggest one other music artist or band, similar in style to the artist, who sings mostly in the Learning Language.`,
+    [
+      'Rules:',
+      '- artistName is credited exactly as on streaming services.',
+      '- artistName is none of the artists listed below.',
+    ].join('\n'),
+    `Already explored: ${[request.artistName, ...request.excludeArtists].join(', ')}`,
+  ].join('\n\n');
+}
+
 function buildThemeSensesPrompt(request: ThemeSensesRequest): string {
+  if (request.song) return buildThemeSongSensesPrompt({ ...request, song: request.song });
   const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
   const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
   return [
@@ -524,6 +612,15 @@ export class GeminiGenerationProvider implements GenerationProvider {
       throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not top up the Theme.', { cause: error });
     }
   }
+
+  async proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate> {
+    try {
+      const structured = this.chatModel.withStructuredOutput(SIMILAR_ARTIST_JSON_SCHEMA, { name: 'similar_artist' });
+      return await structured.invoke(buildSimilarArtistPrompt(request)) as SimilarArtistCandidate;
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not suggest a similar artist.', { cause: error });
+    }
+  }
 }
 
 export type GenerationFault = {
@@ -596,6 +693,12 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
     if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not top up the Theme.');
     const topUp = await this.inner.generateThemeTopUp(request);
     return fault?.invalid === 'too-few-questions' ? { ...topUp, senses: topUp.senses.slice(0, 1) } : topUp;
+  }
+
+  async proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not suggest a similar artist.');
+    return this.inner.proposeSimilarArtist(request);
   }
 
   private readFault(): GenerationFault | null {

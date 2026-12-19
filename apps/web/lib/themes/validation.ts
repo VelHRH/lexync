@@ -23,13 +23,18 @@ export function trimmedText(value: unknown) {
 
 export function validateThemePlan(candidate: ThemePlanCandidate): ThemePlanCandidate {
   if (!candidate || typeof candidate !== 'object') fail('the provider did not return a plan');
-  if (candidate.sourceKind !== 'general_topic') fail(`the Theme Source kind ${JSON.stringify(candidate.sourceKind)} is unsupported`);
+  if (candidate.sourceKind !== 'general_topic' && candidate.sourceKind !== 'music_artist') fail(`the Theme Source kind ${JSON.stringify(candidate.sourceKind)} is unsupported`);
   const name = trimmedText(candidate.name);
   const firstSubtopic = trimmedText(candidate.firstSubtopic);
   const summary = trimmedText(candidate.summary);
+  const artistName = trimmedText(candidate.artistName);
   if (!name) fail('the plan has no Theme name');
   if (!firstSubtopic) fail('the plan has no first subtopic');
   if (!summary) fail('the plan has no summary');
+  if (candidate.sourceKind === 'music_artist') {
+    if (!artistName) fail('the music artist plan names no artist');
+    return { sourceKind: candidate.sourceKind, name, firstSubtopic, summary, artistName };
+  }
   return { sourceKind: candidate.sourceKind, name, firstSubtopic, summary };
 }
 
@@ -64,4 +69,13 @@ export function validateThemeTopUp(candidate: ThemeTopUpCandidate, request: Pick
   const fresh = candidate.senses.filter((sense) => !avoided.has(expressionKey(trimmedText(sense?.expression))));
   const senses = validateThemeSenses(fresh.slice(0, request.maxSenses), { minSenses: request.minSenses, maxSenses: request.maxSenses });
   return { subtopic, senses };
+}
+
+export function validateMusicSenses(candidates: readonly ThemeSenseCandidate[], request: Pick<ThemeSensesRequest, 'minSenses' | 'maxSenses' | 'avoidExpressions' | 'song'>): ThemeSenseCandidate[] {
+  if (!Array.isArray(candidates)) fail('the provider did not return an array of Senses');
+  if (!request.song) fail('the song is missing');
+  const song = expressionKey(request.song.track);
+  const avoided = new Set((request.avoidExpressions ?? []).map(expressionKey));
+  const naming = candidates.filter((sense) => expressionKey(trimmedText(sense?.example)).includes(song) && !avoided.has(expressionKey(trimmedText(sense?.expression))));
+  return validateThemeSenses(naming.slice(0, request.maxSenses), { minSenses: request.minSenses, maxSenses: request.maxSenses });
 }

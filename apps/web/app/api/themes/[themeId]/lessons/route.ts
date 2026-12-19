@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createGenerationProvider, type ThemeTopUpCandidate, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
+import { createGenerationProvider, type ThemeSenseCandidate, type ThemeSensesRequest, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
 import { authenticatedClient } from '../../../../../lib/learning-materials/server';
 import { attachThemeAudioClips } from '../../../../../lib/themes/audio';
 import {
@@ -12,8 +12,17 @@ import {
   themeNextLessonRetryError,
   themeUnavailableError,
 } from '../../../../../lib/themes/server';
+import {
+  createMusicCatalog,
+  musicPointFrom,
+  musicSourcePosition,
+  nextMusicPoint,
+  parseMusicThemeSource,
+  type MusicArtist,
+  type MusicThemeSource,
+} from '../../../../../lib/themes/music';
 import { createSpeechProvider } from '../../../../../lib/themes/speech';
-import { validateThemeTopUp } from '../../../../../lib/themes/validation';
+import { validateMusicSenses, validateThemeTopUp } from '../../../../../lib/themes/validation';
 
 type RouteContext = { params: Promise<{ themeId: string }> };
 
@@ -23,7 +32,8 @@ type TopUpPlan = {
   description: string;
   learningLanguageId: string;
   libraryId: string;
-  sourceKind: 'general_topic';
+  sourceKind: 'general_topic' | 'music_artist';
+  source: unknown;
   sourcePosition: { subtopic?: unknown; step?: unknown };
   activeLessonId: string | null;
   activeLessonInTheme: boolean;
@@ -41,12 +51,32 @@ function continuationFailure(error: { message?: string } | null) {
   return null;
 }
 
-async function continueTheme(client: SupabaseClient, themeId: string, topUp: ThemeTopUpCandidate | null, step: number) {
+type PreparedTopUp = { sourcePosition: Record<string, unknown>; senses: ThemeSenseCandidate[] };
+
+async function continueTheme(client: SupabaseClient, themeId: string, topUp: PreparedTopUp | null) {
   return client.rpc('continue_theme', {
     p_theme_id: themeId,
-    p_source_position: topUp ? { subtopic: topUp.subtopic, step } : null,
+    p_source_position: topUp ? topUp.sourcePosition : null,
     p_entries: topUp ? topUp.senses : null,
   });
+}
+
+async function proposeSimilarArtist(client: SupabaseClient, themeId: string, source: MusicThemeSource, learningLanguageTag: string): Promise<MusicArtist | null> {
+  if (source.proposal) return source.proposal;
+  const catalog = createMusicCatalog();
+  if (!catalog) return null;
+  try {
+    const candidate = await createGenerationProvider().proposeSimilarArtist({ artistName: source.artist.name, excludeArtists: source.previousArtists, learningLanguageTag });
+    const artist = await catalog.findArtist(typeof candidate?.artistName === 'string' ? candidate.artistName : '');
+    const explored = new Set([source.artist.name, ...source.previousArtists].map((name) => name.toLocaleLowerCase()));
+    if (!artist || artist.id === source.artist.id || explored.has(artist.name.toLocaleLowerCase())) return null;
+    const { error } = await client.rpc('update_theme_source', { p_theme_id: themeId, p_source: { ...source, proposal: artist }, p_source_position: null });
+    if (error) throw error;
+    return artist;
+  } catch (error) {
+    logThemeFailure('similar artist proposal', error);
+    return null;
+  }
 }
 
 export async function POST(request: Request, context: RouteContext) {
@@ -80,22 +110,49 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const previousStep = typeof plan.sourcePosition.step === 'number' ? plan.sourcePosition.step : 1;
-  const topUpRequest: ThemeTopUpRequest = {
-    description: plan.description,
-    name: plan.name,
-    sourceKind: plan.sourceKind,
-    previousSubtopic: typeof plan.sourcePosition.subtopic === 'string' ? plan.sourcePosition.subtopic : '',
-    step: previousStep + 1,
-    ...languageContext,
-    minSenses: plan.newSenseMinimum,
-    maxSenses: plan.newSenseMaximum,
-    avoidExpressions: plan.avoidExpressions,
-  };
+  const step = previousStep + 1;
+  const music = plan.sourceKind === 'music_artist' ? parseMusicThemeSource(plan.source) : null;
+  const musicPoint = music && !music.declined ? nextMusicPoint(music.tracks.length, musicPointFrom(plan.sourcePosition)) : null;
+  if (music && !music.declined && !musicPoint) {
+    const proposal = await proposeSimilarArtist(client, themeId, music, languageContext.learningLanguageTag);
+    if (proposal) return Response.json({ proposal: { artistName: proposal.name, previousArtistName: music.artist.name } });
+  }
 
   let continued: ContinuedTheme | null = null;
-  try {
-    const topUp = validateThemeTopUp(await createGenerationProvider().generateThemeTopUp(topUpRequest), topUpRequest);
-    const { data, error } = await continueTheme(client, themeId, topUp, topUpRequest.step);
+  if (!music?.declined) try {
+    let topUp: PreparedTopUp;
+    if (plan.sourceKind === 'music_artist') {
+      if (!music || !musicPoint) throw new Error('the Theme Source has no next song');
+      const track = music.tracks[musicPoint.trackIndex];
+      const sensesRequest: ThemeSensesRequest = {
+        description: plan.description,
+        name: plan.name,
+        sourceKind: plan.sourceKind,
+        subtopic: track.name,
+        song: { artist: music.artist.name, track: track.name, album: track.album, line: musicPoint.line },
+        ...languageContext,
+        minSenses: plan.newSenseMinimum,
+        maxSenses: plan.newSenseMaximum,
+        avoidExpressions: plan.avoidExpressions,
+      };
+      const senses = validateMusicSenses(await createGenerationProvider().generateThemeSenses(sensesRequest), sensesRequest);
+      topUp = { sourcePosition: musicSourcePosition(music.tracks, musicPoint, step), senses };
+    } else {
+      const topUpRequest: ThemeTopUpRequest = {
+        description: plan.description,
+        name: plan.name,
+        sourceKind: plan.sourceKind,
+        previousSubtopic: typeof plan.sourcePosition.subtopic === 'string' ? plan.sourcePosition.subtopic : '',
+        step,
+        ...languageContext,
+        minSenses: plan.newSenseMinimum,
+        maxSenses: plan.newSenseMaximum,
+        avoidExpressions: plan.avoidExpressions,
+      };
+      const candidate = validateThemeTopUp(await createGenerationProvider().generateThemeTopUp(topUpRequest), topUpRequest);
+      topUp = { sourcePosition: { subtopic: candidate.subtopic, step }, senses: candidate.senses };
+    }
+    const { data, error } = await continueTheme(client, themeId, topUp);
     if (error || !data) {
       const failure = continuationFailure(error);
       if (failure) return failure;
@@ -107,14 +164,14 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   if (!continued) {
-    const { data, error } = await continueTheme(client, themeId, null, previousStep);
+    const { data, error } = await continueTheme(client, themeId, null);
     if (error || !data) {
       const failure = continuationFailure(error);
       if (failure) return failure;
       logThemeFailure('review-only Premium Lesson', error ?? 'no Lesson returned');
       return Response.json({ error: themeNextLessonRetryError, retryable: true }, { status: 502 });
     }
-    return Response.json({ lesson: (data as ContinuedTheme).lesson, reviewOnly: true });
+    return Response.json({ lesson: (data as ContinuedTheme).lesson, reviewOnly: true, sourceFinished: music?.declined === true });
   }
 
   try {
