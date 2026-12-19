@@ -4,6 +4,8 @@ export type ReviewNotice =
   | { kind: 'theme-access' }
   | { kind: 'daily-limit'; newWordsReturnAt: string };
 
+export const themeDailyLimitError = 'You reached today’s limit for new Theme words.';
+
 const reviewing = 'This Lesson reviews words you already have.';
 
 export function parseReviewNotice(notice: unknown, returns: unknown): ReviewNotice | null {
@@ -32,6 +34,6 @@ export function newWordsReturnText(newWordsReturnAt: string) {
 export function reviewNoticeText(notice: ReviewNotice) {
   if (notice.kind === 'source-finished') return `You finished every song in this Theme. ${reviewing}`;
   if (notice.kind === 'theme-access') return `New words need Theme Access. ${reviewing}`;
-  if (notice.kind === 'daily-limit') return `You reached today’s limit for new Theme words. ${newWordsReturnText(notice.newWordsReturnAt)} ${reviewing}`;
+  if (notice.kind === 'daily-limit') return `${themeDailyLimitError} ${newWordsReturnText(notice.newWordsReturnAt)} ${reviewing}`;
   return `New words are unavailable right now. ${reviewing}`;
 }

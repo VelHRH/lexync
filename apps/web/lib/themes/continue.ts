@@ -12,7 +12,9 @@ async function authorization() {
   return `Bearer ${sessionData.session?.access_token ?? ''}`;
 }
 
-function reviewNoticeFrom(payload: { reviewOnly?: unknown; sourceFinished?: unknown; themeAccessRequired?: unknown; newWordsReturnAt?: unknown }): ReviewNotice | null {
+type ThemeLessonPayload = { lesson?: { id?: unknown }; reviewOnly?: unknown; sourceFinished?: unknown; themeAccessRequired?: unknown; newWordsReturnAt?: unknown; proposal?: { artistName?: unknown; previousArtistName?: unknown }; error?: unknown };
+
+function reviewNoticeFrom(payload: ThemeLessonPayload): ReviewNotice | null {
   if (payload.reviewOnly !== true) return null;
   if (payload.sourceFinished === true) return { kind: 'source-finished' };
   if (payload.themeAccessRequired === true) return { kind: 'theme-access' };
@@ -32,7 +34,7 @@ export async function continueThemeLesson(theme: { id: string } | { libraryId: s
       method: 'POST',
       headers: { Authorization: await authorization() },
     });
-    const payload = await response.json() as { lesson?: { id?: unknown }; reviewOnly?: unknown; sourceFinished?: unknown; themeAccessRequired?: unknown; newWordsReturnAt?: unknown; proposal?: { artistName?: unknown; previousArtistName?: unknown }; error?: unknown };
+    const payload = await response.json() as ThemeLessonPayload;
     if (typeof payload.proposal?.artistName === 'string' && payload.proposal.artistName) {
       return { proposal: { themeId, artistName: payload.proposal.artistName, previousArtistName: typeof payload.proposal.previousArtistName === 'string' ? payload.proposal.previousArtistName : '' } };
     }

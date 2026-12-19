@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { GenerationProviderError } from '../dynamic-lessons/generation';
 import { safeGenerationBusyError } from '../dynamic-lessons/server';
+import { themeDailyLimitError } from './notice';
 
 export const safeThemeAuthError = 'Please sign in to create a Theme.';
 export const themeAccessRequiredError = 'Themes are a paid feature. Theme Access is required.';
@@ -14,7 +15,6 @@ export const themeContinueAuthError = 'Please sign in to continue a Theme.';
 export const themeUnavailableError = 'Theme is unavailable.';
 export const themeContinueRequestError = 'This Theme could not be continued right now. Please try again.';
 export const themeNextLessonRetryError = 'Lexync could not prepare your next Premium Lesson just now. Please try again.';
-export const themeDailyLimitError = 'You reached today’s limit for new Theme words.';
 
 export const MAX_THEME_DESCRIPTION_LENGTH = 500;
 export const MAX_THEME_NAME_LENGTH = 80;
