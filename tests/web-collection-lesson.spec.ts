@@ -221,6 +221,10 @@ function practiseButton(page: Page) {
   return collectionFilter(page).getByRole('button', { name: 'Practise', exact: true });
 }
 
+function resumeLink(page: Page) {
+  return collectionFilter(page).getByRole('link', { name: 'Resume Lesson', exact: true });
+}
+
 function practiceReason(page: Page) {
   return page.locator('#library-collection-practice-reason');
 }
@@ -492,16 +496,19 @@ test.describe('web Collection Lesson', () => {
     await expect(offlineNotice).toHaveCount(0);
   });
 
-  test('refuses Collection practice while a Lesson is in progress and states the reason', async ({ page }) => {
+  test('offers resuming the Lesson in progress instead of starting a Collection Lesson', async ({ page }) => {
     const fixture = await seedTravelCollection('collection-lesson-in-progress');
-    await startLesson(fixture.client, fixture.learningLanguageId);
+    const activeLesson = await startLesson(fixture.client, fixture.learningLanguageId);
     await signIn(page, fixture.account);
     await openCollectionByUrl(page, fixture.collectionId);
-    await expect(practiseButton(page)).toBeVisible();
-    await expect(practiseButton(page)).toBeDisabled();
-    await expect(practiceReason(page)).toHaveText('Finish the Lesson in progress first.');
+    await expect(practiseButton(page)).toHaveCount(0);
+    await expect(practiceReason(page)).toHaveText('A Lesson is already in progress.');
     await expect(practiceReason(page)).toHaveRole('status');
-    await expect(practiseButton(page)).toHaveAttribute('aria-describedby', 'library-collection-practice-reason');
+    await expect(resumeLink(page)).toHaveAttribute('aria-describedby', 'library-collection-practice-reason');
+    await resumeLink(page).click();
+    await expect(page).toHaveURL(`/lessons/${activeLesson.id}`);
+    await expect(lessonQuestion(page)).toBeVisible();
+    expect((await lessonRow(fixture.client, activeLesson.id)).collection_id).toBeNull();
   });
 
   test('resumes an interrupted Collection Lesson unchanged', async ({ page }) => {
