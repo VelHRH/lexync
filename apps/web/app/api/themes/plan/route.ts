@@ -1,6 +1,7 @@
 import { createGenerationProvider } from '../../../../lib/dynamic-lessons/generation';
 import { authenticatedClient } from '../../../../lib/learning-materials/server';
 import {
+  themeGenerationRefusal,
   logThemeFailure,
   MAX_THEME_DESCRIPTION_LENGTH,
   readThemeRequest,
@@ -34,6 +35,8 @@ export async function POST(request: Request) {
   const { client, user } = authenticated;
   const context = await themeLanguageContext(client, user.id, learningLanguageId);
   if (context instanceof Response) return context;
+  const refused = await themeGenerationRefusal(client);
+  if (refused) return refused;
 
   let plan;
   try {

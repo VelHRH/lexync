@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import { Lesson } from './Lesson';
+import type { ReviewNotice } from '../lib/themes/notice';
 
 type LanguageRow = { id: string; language_tag: string };
 
-export function LessonRunner({ lessonId, reviewOnly = false, sourceFinished = false }: { lessonId: string; reviewOnly?: boolean; sourceFinished?: boolean }) {
+export function LessonRunner({ lessonId, reviewNotice = null }: { lessonId: string; reviewNotice?: ReviewNotice | null }) {
   const router = useRouter();
   const [languages, setLanguages] = useState<LanguageRow[] | null>(null);
 
@@ -52,8 +53,7 @@ export function LessonRunner({ lessonId, reviewOnly = false, sourceFinished = fa
   return <Lesson
     languages={languages}
     lessonId={lessonId}
-    reviewOnly={reviewOnly}
-    sourceFinished={sourceFinished}
+    reviewNotice={reviewNotice}
     onExit={() => router.push('/lessons')}
     onPractiseSomethingElse={() => router.push('/')}
     onLessonStarted={(startedLessonId) => router.replace(`/lessons/${startedLessonId}`)}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createTheme, discardLesson, registerThemeLearner, signIn, themeState } from './support/themes';
+import { revokeThemeAccess, useTodaysThemeGenerations } from './support/database';
+import { createTheme, discardLesson, planTheme, registerThemeLearner, signIn, themeState } from './support/themes';
 
 function continueCard(page: Page) {
   return page.locator('[data-ui="theme-continue"]');
@@ -75,5 +76,53 @@ test.describe('web Theme continuation', () => {
     await page.getByRole('button', { name: 'Continue Theme' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
     await expect(page.locator('.lesson-scope')).toHaveText(['Library · Trains', 'Subtopic · Trains: part 2']);
+  });
+
+  test.describe('in UTC', () => {
+    test.use({ timezoneId: 'UTC' });
+
+    test('over the daily generation limit a Premium Lesson reviews and says when new words return', async ({ page }) => {
+      const learner = await registerThemeLearner('theme-continue-limit', { access: true });
+      const created = await createTheme(learner, 'Trains', 'Night trains');
+      await discardLesson(learner, created.lesson.id);
+      useTodaysThemeGenerations(learner.userId);
+      await signIn(page, learner.account);
+
+      await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+      await expect(page.getByRole('region', { name: 'Lesson question' })).toBeVisible();
+      const returnsAt = new URL(page.url()).searchParams.get('returns');
+      const nextUtcMidnight = new Date();
+      nextUtcMidnight.setUTCHours(24, 0, 0, 0);
+      expect(new Date(returnsAt ?? '').getTime()).toBe(nextUtcMidnight.getTime());
+      await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveText(/^You reached today’s limit for new Theme words\. New words return .+\. This Lesson reviews words you already have\.$/);
+      const { themes } = await themeState(learner.client);
+      expect(themes[0].source_position).toEqual({ subtopic: 'Night trains', step: 1 });
+    });
+  });
+
+  test('over the daily generation limit a new Theme is not planned and says when new words return', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-plan-limit', { access: true });
+    useTodaysThemeGenerations(learner.userId);
+    await signIn(page, learner.account);
+
+    await planTheme(page, 'travelling by train');
+    await expect(page.locator('[data-ui="theme-failure"]').getByRole('alert')).toHaveText(/^You reached today’s limit for new Theme words\. New words return .+\.$/);
+    await expect(page.locator('[data-ui="theme-failure"]').getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    expect((await themeState(learner.client)).themes).toEqual([]);
+  });
+
+  test('without Theme Access a Theme Library is practised without new words', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-continue-access-lost', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    await discardLesson(learner, created.lesson.id);
+    revokeThemeAccess(learner.userId);
+    await signIn(page, learner.account);
+
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}\?notice=theme-access$/);
+    await expect(page.getByRole('region', { name: 'Lesson question' })).toBeVisible();
+    await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveText('New words need Theme Access. This Lesson reviews words you already have.');
+    const { lessons } = await themeState(learner.client);
+    expect(lessons.filter((lesson) => lesson.status === 'active')).toEqual([expect.objectContaining({ library_id: created.theme.libraryId })]);
   });
 });
