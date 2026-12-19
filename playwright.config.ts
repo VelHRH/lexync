@@ -142,6 +142,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-lesson-celebration',
+      testMatch: /web-lesson-celebration\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-lesson-celebration-mobile',
+      testMatch: /web-lesson-celebration\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-daily-streak',
       testMatch: /web-daily-streak\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
