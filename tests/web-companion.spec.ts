@@ -1,0 +1,140 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
+const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
+
+type Account = { email: string; password: string; username: string };
+
+function credentials(role: string): Account {
+  return {
+    email: `web-companion-${role}-${Date.now()}-${crypto.randomUUID()}@example.test`,
+    password: `Lexync-${crypto.randomUUID()}-test`,
+    username: `${role}_${crypto.randomUUID().slice(0, 8)}`,
+  };
+}
+
+async function register(account: Account) {
+  if (!supabasePublishableKey) throw new Error('LEXYNC_SUPABASE_PUBLISHABLE_KEY is required.');
+  const client = createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: false } });
+  const { data, error } = await client.auth.signUp({ email: account.email, password: account.password, options: { data: { username: account.username } } });
+  if (error || !data.session) throw error ?? new Error('The local learner session is missing.');
+  const { data: language, error: languageError } = await client.rpc('create_learning_language', { p_language_tag: 'es' });
+  if (languageError) throw languageError;
+  return { client, learningLanguageId: (language as { id: string }).id };
+}
+
+async function capture(client: SupabaseClient, learningLanguageId: string, count: number) {
+  for (let index = 1; index <= count; index += 1) {
+    const captured = await client.rpc('capture_learning_language_entry', {
+      p_answer_language_tag: 'en',
+      p_expression: `palabra${index}`,
+      p_learning_language_id: learningLanguageId,
+      p_translation: `word ${index}`,
+    });
+    if (captured.error) throw captured.error;
+  }
+}
+
+function phone() {
+  return test.info().project.name.endsWith('-mobile');
+}
+
+async function expectSidebarWears(page: Page, accessoryId: string, count: number) {
+  const sidebarCompanion = page.locator('[data-ui="sidebar-companion"]');
+  if (phone()) {
+    await expect(sidebarCompanion).toBeHidden();
+    return;
+  }
+  await expect(sidebarCompanion).toBeVisible();
+  await expect(sidebarCompanion.locator(`[data-accessory="${accessoryId}"]`)).toHaveCount(count);
+}
+
+async function profilePage(browser: Browser, account: Account) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto('/auth/sign-in');
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByLabel('Password').press('Enter');
+  await expect(page).toHaveURL('/');
+  await page.goto('/profile');
+  return page;
+}
+
+test('a new Learner meets a Companion wearing the starter scarf and sees the locked eyes Accessories', async ({ browser }) => {
+  const learner = credentials('newcomer');
+  await register(learner);
+  const page = await profilePage(browser, learner);
+
+  await expectSidebarWears(page, 'knitted_scarf', 1);
+
+  const wardrobe = page.getByRole('region', { name: 'Companion' });
+  await expect(wardrobe).toBeVisible();
+  await expect(wardrobe.locator('[data-ui="companion-preview"] [data-accessory="knitted_scarf"]')).toHaveCount(1);
+
+  const scarf = wardrobe.getByRole('button', { name: /Knitted scarf/ });
+  await expect(scarf).toHaveAttribute('aria-pressed', 'true');
+  await expect(scarf).toContainText('Starter');
+
+  const locked = wardrobe.locator('[data-ui="wardrobe-accessory"][data-state="locked"]');
+  await expect(locked).toHaveCount(4);
+  await expect(locked.first()).toContainText('Round glasses');
+  await expect(locked.first()).toContainText('Unlocks at 10 Own words');
+  await expect(wardrobe.getByRole('button', { name: /Round glasses/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+
+  await scarf.click();
+  await expect(scarf).toHaveAttribute('aria-pressed', 'false');
+  await expect(wardrobe.locator('[data-ui="companion-preview"] [data-accessory="knitted_scarf"]')).toHaveCount(0);
+  await expectSidebarWears(page, 'knitted_scarf', 0);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Companion' }).getByRole('button', { name: /Knitted scarf/ })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('earned Own words tiers own the matching glasses, and one pair is worn at a time', async ({ browser }) => {
+  const learner = credentials('reader');
+  const { client, learningLanguageId } = await register(learner);
+  await capture(client, learningLanguageId, 10);
+  const page = await profilePage(browser, learner);
+
+  const wardrobe = page.getByRole('region', { name: 'Companion' });
+  const glasses = wardrobe.getByRole('button', { name: /Round glasses/ });
+  await expect(glasses).toHaveAttribute('aria-pressed', 'false');
+  await expect(glasses).toContainText('From 10 Own words');
+  await expect(wardrobe.locator('[data-ui="wardrobe-accessory"][data-state="locked"]').first()).toContainText('Half-moon glasses');
+
+  await glasses.click();
+  await expect(glasses).toHaveAttribute('aria-pressed', 'true');
+  await expect(wardrobe.locator('[data-ui="companion-preview"] [data-accessory="round_glasses"]')).toHaveCount(1);
+  await expectSidebarWears(page, 'round_glasses', 1);
+  await expectSidebarWears(page, 'knitted_scarf', 1);
+
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Companion' }).locator('[data-ui="companion-preview"] [data-accessory="round_glasses"]')).toHaveCount(1);
+  await expectSidebarWears(page, 'round_glasses', 1);
+});
+
+test('the Companion name is optional and editable', async ({ browser }) => {
+  const learner = credentials('namer');
+  await register(learner);
+  const page = await profilePage(browser, learner);
+
+  const wardrobe = page.getByRole('region', { name: 'Companion' });
+  const name = wardrobe.getByLabel('Companion name');
+  await expect(name).toHaveValue('');
+  await name.fill('Ember');
+  await wardrobe.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText('Your Companion is now called Ember.')).toBeVisible();
+  await expect(wardrobe.locator('[data-ui="companion-preview"]')).toHaveAttribute('aria-label', 'Ember, your Companion');
+  await expect(page.locator('[data-ui="sidebar-companion"]')).toHaveAttribute('aria-label', 'Ember, your Companion');
+
+  await page.reload();
+  const reloaded = page.getByRole('region', { name: 'Companion' }).getByLabel('Companion name');
+  await expect(reloaded).toHaveValue('Ember');
+  await reloaded.fill('');
+  await page.getByRole('region', { name: 'Companion' }).getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText('Your Companion no longer has a name.')).toBeVisible();
+  await expect(page.locator('[data-ui="companion-preview"]')).toHaveAttribute('aria-label', 'Your Companion');
+  await expect(page.locator('[data-ui="sidebar-companion"]')).toHaveAttribute('aria-label', 'Your Companion');
+});

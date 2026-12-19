@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 
 export type FoxAccessorySlot = 'head' | 'eyes' | 'face' | 'neck';
 
@@ -13,12 +13,14 @@ export const foxAccessoryAnchors: Record<FoxAccessorySlot, { x: number; y: numbe
 
 export const foxLoaderDelayMs = 300;
 
-function FoxAnchor({ slot }: { slot: FoxAccessorySlot }) {
+export type FoxAccessories = Partial<Record<FoxAccessorySlot, ReactNode>>;
+
+function FoxAnchor({ slot, children }: { slot: FoxAccessorySlot; children?: ReactNode }) {
   const { x, y } = foxAccessoryAnchors[slot];
-  return <g className="fox-anchor" data-fox-anchor={slot} transform={`translate(${x} ${y})`} />;
+  return <g className="fox-anchor" data-fox-anchor={slot} transform={`translate(${x} ${y})`}>{children}</g>;
 }
 
-export function Fox({ className }: { className?: string }) {
+export function Fox({ className, accessories = {} }: { className?: string; accessories?: FoxAccessories }) {
   const faceMask = `fox-face-${useId().replace(/:/g, '')}`;
 
   return <svg className={className ? `fox ${className}` : 'fox'} viewBox="12 6 90 86" aria-hidden="true" focusable="false">
@@ -37,15 +39,15 @@ export function Fox({ className }: { className?: string }) {
     </g>
     <g className="fox-body" data-fox-layer="body">
       <path d="M18.4 55.8Q17 55.6 17 57V69.8Q17 72.6 19.6 74Q35 81 47 85.6Q49 86.4 50 88Q51 86.4 53 85.6Q65 81 80.4 74Q83 72.6 83 69.8V57Q83 55.6 81.6 55.8Q64 64 55 69Q52 70.8 50 73.6Q48 70.8 45 69Q36 64 18.4 55.8Z" />
-      <FoxAnchor slot="neck" />
+      <FoxAnchor slot="neck">{accessories.neck}</FoxAnchor>
     </g>
     <g className="fox-head" data-fox-layer="head">
       <path d="M17 12.5Q17 9.5 19.5 10.5L38 29.5Q38.8 30.8 37.4 31Q27 30 21 37Q18.6 40 17.8 42.6Q17 43.4 17 42Z" />
       <path d="M83 12.5Q83 9.5 80.5 10.5L62 29.5Q61.2 30.8 62.6 31Q73 30 79 37Q81.4 40 82.2 42.6Q83 43.4 83 42Z" />
       <path mask={`url(#${faceMask})`} d="M18.6 50.8Q23 41 28 37.5Q33 33.6 40 34.6Q45 35.4 47.5 37Q50 38.2 52.5 37Q55 35.4 60 34.6Q67 33.6 72 37.5Q77 41 81.4 50.8Q82 52.4 80.6 53Q66 59.5 56 64.5Q52 66.6 50 69Q48 66.6 44 64.5Q34 59.5 19.4 53Q18 52.4 18.6 50.8Z" />
-      <FoxAnchor slot="head" />
-      <FoxAnchor slot="eyes" />
-      <FoxAnchor slot="face" />
+      <FoxAnchor slot="head">{accessories.head}</FoxAnchor>
+      <FoxAnchor slot="eyes">{accessories.eyes}</FoxAnchor>
+      <FoxAnchor slot="face">{accessories.face}</FoxAnchor>
     </g>
   </svg>;
 }

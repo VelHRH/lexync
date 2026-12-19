@@ -116,6 +116,22 @@ The Achievement family counting the Libraries a Learner currently has published,
 
 The Achievement family counting the distinct other Learners who added any of a Learner's Published Libraries. A Learner who adds several of the author's Libraries counts once, and an add keeps counting after its Library is unpublished or deleted.
 
+## Companion
+
+The fox every Learner has from sign-up, dressed with Accessories. One Companion belongs to each Learner and spans every Learning Language, like the Daily Streak. Its name is optional and the Learner can change or clear it. Learners who existed before Companions receive one with every Accessory their past Achievements earned.
+
+## Accessory
+
+An item a Companion can wear in one Accessory slot. Every Accessory comes from exactly one Achievement tier, except the starter knitted scarf that every Companion owns and wears from sign-up. An Accessory is owned when its source Achievement tier is earned, so ownership is never stored, bought or taken back.
+
+## Accessory slot
+
+A place on the Companion that holds at most one Accessory: head, eyes, face or neck. Each Achievement family feeds one slot: Own words the eyes, Completed Lessons the face, Longest Daily Streak the neck, and Published Libraries and Library adds the head.
+
+## Wardrobe
+
+The part of the Learner's profile where they name their Companion and put owned Accessories on or take them off. It shows owned Accessories with the Achievement that gave them, and locked Accessories with the Achievement tier that unlocks them.
+
 ## Author page
 
 The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank, earned Library Achievements (Published Libraries and Library adds, with the date each tier was earned) and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress, progress toward an Achievement tier, Own words, Completed Lessons or Longest Daily Streak Achievements, or private Libraries.
