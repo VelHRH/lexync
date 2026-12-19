@@ -27,7 +27,7 @@ export function LibraryScopeBanner({ collection, minimumEntries, requiredSenseCo
       </div>
       <div className="library-scope-actions">
         {activeLessonId ? <span className="library-scope-practise">
-          <Link className="primary-button" data-ui="resume-lesson" href={`/lessons/${activeLessonId}`} aria-describedby={PRACTICE_REASON_ID}>Resume Lesson</Link>
+          <Link className="primary-button" data-ui="resume-lesson" href={`/lessons/${activeLessonId}`} aria-describedby={[PRACTICE_REASON_ID, practiceDescribedBy].filter(Boolean).join(' ')}>Resume Lesson</Link>
         </span> : <PractiseButton
           id="practise-collection"
           label="Practise"
