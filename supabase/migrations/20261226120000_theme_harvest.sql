@@ -314,6 +314,20 @@ begin
       raise exception 'A new Example must belong to a Sense in the Theme Library.';
     end if;
 
+    if exists (
+      select 1
+      from jsonb_array_elements(coalesce(p_examples, '[]'::jsonb)) as example
+      join public.sense_examples
+        on sense_examples.sense_id::text = example ->> 'senseId'
+        and sense_examples.learner_id = current_learner_id
+      join public.examples
+        on examples.id = sense_examples.example_id
+        and examples.learner_id = sense_examples.learner_id
+      where public.example_identity(examples.text) = public.example_identity(example ->> 'example')
+    ) then
+      raise exception 'A new Example repeats an Example its Sense already has.';
+    end if;
+
     select answer_language_tag into answer_tag
     from public.libraries
     where id = selected_theme.library_id

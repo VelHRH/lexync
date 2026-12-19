@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(13);
 
 select set_config('app.lesson_min_questions', '8', true);
 select set_config('app.lesson_max_questions', '8', true);
@@ -115,6 +115,20 @@ select throws_ok(
   'P0001',
   'A new Example must belong to a Sense in the Theme Library.',
   'a new Example for a Sense outside the Theme Library is refused'
+);
+
+select throws_ok(
+  format(
+    $$select public.continue_theme(%L, '{"subtopic":"Airports","step":1}', %L, %L)$$,
+    (select value #>> '{}' from state where key = 'theme'),
+    pg_temp.words(array['frase']),
+    jsonb_build_array(
+      jsonb_build_object('senseId', (select value #>> '{}' from state where key = 'maleta sense'), 'example', ' Una frase  con maleta.', 'exampleTranslation', 'A sentence with suitcase.')
+    )
+  ),
+  'P0001',
+  'A new Example repeats an Example its Sense already has.',
+  'a new Example that repeats one of its Sense''s Examples is refused'
 );
 
 select is(
