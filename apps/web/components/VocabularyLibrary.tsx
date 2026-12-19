@@ -17,7 +17,7 @@ import { VocabularyEntryDeleteDialog } from './VocabularyEntryDeleteDialog';
 import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
 import { ALL_VOCABULARY_SCOPE, LibraryCollectionPicker, NO_COLLECTION_SCOPE } from './LibraryCollectionPicker';
 import { LibraryFilterBar, type ProgressFilter } from './LibraryFilterBar';
-import { LibraryScopeBanner, PRACTICE_REASON_ID } from './LibraryScopeBanner';
+import { LibraryScopeBanner } from './LibraryScopeBanner';
 import { PractiseButton } from './PractiseButton';
 import { VocabularyEntryCard } from './VocabularyEntryCard';
 import { VocabularyEntryEditor, draftEntry, toDraft, type EntryDraft } from './VocabularyEntryEditor';
@@ -63,7 +63,7 @@ async function removeEntryRemotely(entry: LibraryEntry): Promise<{ error: { mess
   return supabase.rpc('delete_vocabulary_entry', { p_vocabulary_entry_id: entry.id });
 }
 
-export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language, languageLabel }: { lessonInProgress: boolean; onEntriesChanged: () => Promise<void>; language: LearningLanguage; languageLabel: string }) {
+export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, languageLabel }: { activeLessonId: string | null; onEntriesChanged: () => Promise<void>; language: LearningLanguage; languageLabel: string }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const snapshot = useSyncExternalStore(subscribeLibrary, () => librarySnapshot(language.id), () => EMPTY_LIBRARY_SNAPSHOT);
@@ -367,8 +367,8 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
   const addableEntryOptions = (candidates.collectionId === filteredCollectionId ? candidates.options : [])
     .filter((option) => !selectedCollectionEntryIds.has(option.id));
   const offlineReason = online ? undefined : 'library-offline-notice';
-  const practiceReason = lessonInProgress ? 'Finish the Lesson in progress first.' : '';
-  const practiceDescribedBy = lessonInProgress && offlineReason ? `${PRACTICE_REASON_ID} ${offlineReason}` : lessonInProgress ? PRACTICE_REASON_ID : offlineReason;
+  const lessonInProgress = activeLessonId !== null;
+  const practiceReason = lessonInProgress ? 'A Lesson is already in progress.' : '';
 
   async function addEntryToScopedCollection(learningVocabularyEntryId: string) {
     setEntryToAddId(learningVocabularyEntryId);
@@ -551,9 +551,9 @@ export function VocabularyLibrary({ lessonInProgress, onEntriesChanged, language
         requiredSenseCount={requiredSenseCount}
         includesLearnedSenses={includesLearnedSenses}
         practiceReason={practiceReason}
-        practiceDescribedBy={practiceDescribedBy}
+        practiceDescribedBy={offlineReason}
         practiceStarting={practiceStarting}
-        lessonInProgress={lessonInProgress}
+        activeLessonId={activeLessonId}
         online={online}
         onPractise={() => void practise({ kind: 'Collection', id: selectedCollection.id })}
         onClear={() => { selectCollectionScope(ALL_VOCABULARY_SCOPE); allCollectionsRef.current?.focus(); }}
