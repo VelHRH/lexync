@@ -8,6 +8,7 @@ import { fetchLearnerReputation, RANK_THRESHOLDS, type LearnerReputation } from 
 import { readDailyStreak, reportLearnerTimezone, streakDays, type DailyStreak } from '../lib/dailyStreak';
 import { supabase } from '../lib/supabase';
 import { parseVocabularyProgress, type VocabularyProgress } from '../lib/vocabularyProgress';
+import { CompanionWardrobe } from './Companion';
 import { StreakFlame } from './DailyStreak';
 import type { LearningLanguage } from './LearningLanguageOnboarding';
 import { VocabularyProgressStatesInfo } from './VocabularyProgressStatesInfo';
@@ -214,6 +215,7 @@ export function LearnerProfile({ languages, activeLanguageId, username }: { lang
 
   return <div className="learner-profile">
     <StreakSummary streak={profile.streak} />
+    <CompanionWardrobe />
     <ReputationSummary reputation={profile.reputation} username={username} />
     <AchievementsSummary achievements={profile.achievements} />
     <section className="profile-languages" data-ui="profile-languages" aria-labelledby="profile-languages-heading">
