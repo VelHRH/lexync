@@ -51,9 +51,9 @@ function continuationFailure(error: { message?: string } | null) {
   return null;
 }
 
-type TopUp = { sourcePosition: Record<string, unknown>; senses: ThemeSenseCandidate[] };
+type PreparedTopUp = { sourcePosition: Record<string, unknown>; senses: ThemeSenseCandidate[] };
 
-async function continueTheme(client: SupabaseClient, themeId: string, topUp: TopUp | null) {
+async function continueTheme(client: SupabaseClient, themeId: string, topUp: PreparedTopUp | null) {
   return client.rpc('continue_theme', {
     p_theme_id: themeId,
     p_source_position: topUp ? topUp.sourcePosition : null,
@@ -120,7 +120,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   let continued: ContinuedTheme | null = null;
   if (!music?.declined) try {
-    let topUp: TopUp;
+    let topUp: PreparedTopUp;
     if (plan.sourceKind === 'music_artist') {
       if (!music || !musicPoint) throw new Error('the Theme Source has no next song');
       const track = music.tracks[musicPoint.trackIndex];

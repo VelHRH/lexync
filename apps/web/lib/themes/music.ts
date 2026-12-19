@@ -115,13 +115,7 @@ export class SpotifyMusicCatalog implements MusicCatalog {
   }
 
   async artistTracks(artistId: string): Promise<MusicTrack[]> {
-    const albums: SpotifyAlbum[] = [];
-    let next: string | null = `${SPOTIFY_API}/artists/${encodeURIComponent(artistId)}/albums?${new URLSearchParams({ include_groups: 'album,single', market: this.market, limit: String(SPOTIFY_ALBUM_PAGE) })}`;
-    while (next && albums.length < SPOTIFY_MAX_ALBUMS) {
-      const page: SpotifyPage<SpotifyAlbum> = await this.get<SpotifyPage<SpotifyAlbum>>(next);
-      albums.push(...(page.items ?? []));
-      next = page.next ?? null;
-    }
+    const albums = await this.pages<SpotifyAlbum>(`${SPOTIFY_API}/artists/${encodeURIComponent(artistId)}/albums?${new URLSearchParams({ include_groups: 'album,single', market: this.market, limit: String(SPOTIFY_ALBUM_PAGE) })}`, SPOTIFY_MAX_ALBUMS);
     const ordered = albums.slice(0, SPOTIFY_MAX_ALBUMS).sort((left, right) => left.release_date.localeCompare(right.release_date) || left.id.localeCompare(right.id));
     const withTracks: MusicAlbum[] = [];
     for (let start = 0; start < ordered.length; start += SPOTIFY_CONCURRENCY) {
@@ -129,22 +123,22 @@ export class SpotifyMusicCatalog implements MusicCatalog {
         id: album.id,
         name: album.name,
         releaseDate: album.release_date,
-        tracks: (await this.albumTracks(album.id)).map((track) => ({ id: track.id, name: track.name, discNumber: track.disc_number, trackNumber: track.track_number })),
+        tracks: (await this.pages<SpotifyTrack>(`${SPOTIFY_API}/albums/${encodeURIComponent(album.id)}/tracks?${new URLSearchParams({ market: this.market, limit: String(SPOTIFY_TRACK_PAGE) })}`)).map((track) => ({ id: track.id, name: track.name, discNumber: track.disc_number, trackNumber: track.track_number })),
       }))));
       if (orderArtistTracks(withTracks).length >= MAX_THEME_TRACKS) break;
     }
     return orderArtistTracks(withTracks).slice(0, MAX_THEME_TRACKS);
   }
 
-  private async albumTracks(albumId: string): Promise<SpotifyTrack[]> {
-    const tracks: SpotifyTrack[] = [];
-    let next: string | null = `${SPOTIFY_API}/albums/${encodeURIComponent(albumId)}/tracks?${new URLSearchParams({ market: this.market, limit: String(SPOTIFY_TRACK_PAGE) })}`;
-    while (next) {
-      const page: SpotifyPage<SpotifyTrack> = await this.get<SpotifyPage<SpotifyTrack>>(next);
-      tracks.push(...(page.items ?? []));
+  private async pages<T>(url: string, limit = Infinity): Promise<T[]> {
+    const items: T[] = [];
+    let next: string | null = url;
+    while (next && items.length < limit) {
+      const page: SpotifyPage<T> = await this.get<SpotifyPage<T>>(next);
+      items.push(...(page.items ?? []));
       next = page.next ?? null;
     }
-    return tracks;
+    return items;
   }
 
   private async get<T>(url: string): Promise<T> {

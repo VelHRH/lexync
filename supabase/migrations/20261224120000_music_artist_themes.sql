@@ -15,7 +15,7 @@ as $$
       and length(btrim(coalesce(p_source #>> '{artist,id}', ''))) > 0
       and length(btrim(coalesce(p_source #>> '{artist,name}', ''))) > 0
       and jsonb_typeof(p_source -> 'tracks') = 'array'
-      and jsonb_array_length(p_source -> 'tracks') between 1 and 500
+      and jsonb_array_length(p_source -> 'tracks') between 1 and 200
       and not exists (
         select 1
         from jsonb_array_elements(p_source -> 'tracks') as track
