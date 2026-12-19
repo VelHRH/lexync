@@ -46,7 +46,7 @@ A named, Learner-owned partition of vocabulary within one Learning Language. A L
 
 ## Theme
 
-A paid way to learn a Learning Language through something the Learner loves, such as a sports team or a general topic like travel. A Theme belongs to one Learner and one Learning Language and owns exactly one Library, created with it, named after it, and declaring the Preferred Answer Language. Lexync fills that Library with generated Vocabulary Entries, Senses, Translations and Examples that are ordinary Learner-owned rows the Learner can edit. Deleting the Theme's Library deletes the Theme. A Premium Lesson is a Vocabulary Lesson scoped to the Theme's Library, preceded by a step that generates new Senses. The first brings 8 to 12 new Senses; every later one brings three to four, avoiding Expressions already in the Theme's Library and Expressions the Learner has Learned in the Learning Language, generates more when too few unpaused Senses remain, and advances the Source Position. When generation fails, the Premium Lesson starts as review only with ordinary pauses and the Source Position stays put.
+A paid way to learn a Learning Language through something the Learner loves, such as a sports team or a general topic like travel. A Theme belongs to one Learner and one Learning Language and owns exactly one Library, created with it, named after it, and declaring the Preferred Answer Language. Lexync fills that Library with generated Vocabulary Entries, Senses, Translations and Examples that are ordinary Learner-owned rows the Learner can edit. Deleting the Theme's Library deletes the Theme. A Premium Lesson is a Vocabulary Lesson scoped to the Theme's Library, preceded by a step that generates new Senses. The first brings 8 to 12 new Senses; every later one brings three to four, avoiding Expressions already in the Theme's Library and Expressions the Learner has Learned in the Learning Language, and generates more when too few unpaused Senses remain. Those new Senses come first from words in Examples of the Theme already shown to the Learner; the Source Position advances only when too few such words fit, and only for the rest. A Sense that may be asked but whose Examples are all paused gets a newly generated Example in the same step. When generation fails, the Premium Lesson starts as review only with ordinary pauses and the Source Position stays put.
 
 ## Theme Source
 
@@ -54,7 +54,7 @@ What a Theme advances through: a kind from a closed list together with its resol
 
 ## Source Position
 
-How far generation has reached in a Theme Source, such as the current subtopic of a general topic, or the song and line of a music artist. A music artist Theme moves through three lines of a song before the next song. It is recorded together with the content generated from it, so a failed generation never moves it.
+How far generation has reached in a Theme Source, such as the current subtopic of a general topic, or the song and line of a music artist. A music artist Theme moves through three lines of a song before the next song. A top-up that finds enough new words in Examples already shown leaves it where it is. It is recorded together with the content generated from it, so a failed generation never moves it.
 
 ## Theme Access
 

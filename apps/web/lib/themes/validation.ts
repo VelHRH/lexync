@@ -1,4 +1,13 @@
-import type { ThemePlanCandidate, ThemeSenseCandidate, ThemeSensesRequest, ThemeTopUpCandidate, ThemeTopUpRequest } from '../dynamic-lessons/generation';
+import type {
+  ThemeExampleCandidate,
+  ThemeExamplesRequest,
+  ThemeHarvestRequest,
+  ThemePlanCandidate,
+  ThemeSenseCandidate,
+  ThemeSensesRequest,
+  ThemeTopUpCandidate,
+  ThemeTopUpRequest,
+} from '../dynamic-lessons/generation';
 
 export class ThemeGenerationError extends Error {
   readonly reason: string;
@@ -69,6 +78,44 @@ export function validateThemeTopUp(candidate: ThemeTopUpCandidate, request: Pick
   const fresh = candidate.senses.filter((sense) => !avoided.has(expressionKey(trimmedText(sense?.expression))));
   const senses = validateThemeSenses(fresh.slice(0, request.maxSenses), { minSenses: request.minSenses, maxSenses: request.maxSenses });
   return { subtopic, senses };
+}
+
+export function validateHarvestedSenses(candidates: readonly ThemeSenseCandidate[], request: Pick<ThemeHarvestRequest, 'shownExamples' | 'maxSenses' | 'avoidExpressions'>): ThemeSenseCandidate[] {
+  if (!Array.isArray(candidates)) return [];
+  const shown = request.shownExamples.map(expressionKey);
+  const taken = new Set(request.avoidExpressions.map(expressionKey));
+  const senses: ThemeSenseCandidate[] = [];
+  for (const candidate of candidates) {
+    const expression = trimmedText(candidate?.expression);
+    const translation = trimmedText(candidate?.translation);
+    const example = trimmedText(candidate?.example);
+    const exampleTranslation = trimmedText(candidate?.exampleTranslation);
+    const key = expressionKey(expression);
+    if (!expression || !translation || !example || taken.has(key)) continue;
+    if (!shown.some((sentence) => sentence.includes(key))) continue;
+    taken.add(key);
+    senses.push({ expression, translation, example, exampleTranslation });
+    if (senses.length === request.maxSenses) break;
+  }
+  return senses;
+}
+
+export function validateThemeExamples(candidates: readonly ThemeExampleCandidate[], request: Pick<ThemeExamplesRequest, 'senses'>): ThemeExampleCandidate[] {
+  if (!Array.isArray(candidates)) return [];
+  const senses = new Map(request.senses.map((sense) => [sense.senseId, sense]));
+  const examples: ThemeExampleCandidate[] = [];
+  for (const candidate of candidates) {
+    const senseId = trimmedText(candidate?.senseId);
+    const example = trimmedText(candidate?.example);
+    const exampleTranslation = trimmedText(candidate?.exampleTranslation);
+    const sense = senses.get(senseId);
+    if (!sense || !example) continue;
+    if (!expressionKey(example).includes(expressionKey(sense.expression))) continue;
+    if (sense.examples.some((existing) => expressionKey(existing.trim()) === expressionKey(example))) continue;
+    senses.delete(senseId);
+    examples.push({ senseId, example, exampleTranslation });
+  }
+  return examples;
 }
 
 export function validateMusicSenses(candidates: readonly ThemeSenseCandidate[], request: Pick<ThemeSensesRequest, 'minSenses' | 'maxSenses' | 'avoidExpressions' | 'song'>): ThemeSenseCandidate[] {

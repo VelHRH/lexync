@@ -94,12 +94,47 @@ export type SimilarArtistCandidate = {
   artistName: string;
 };
 
+export type ThemeHarvestRequest = {
+  description: string;
+  name: string;
+  sourceKind: ThemeSourceKind;
+  shownExamples: readonly string[];
+  learningLanguageTag: string;
+  answerLanguageTag: string;
+  maxSenses: number;
+  avoidExpressions: readonly string[];
+};
+
+export type ThemeExampleSense = {
+  senseId: string;
+  expression: string;
+  translation: string;
+  examples: readonly string[];
+};
+
+export type ThemeExamplesRequest = {
+  description: string;
+  name: string;
+  sourceKind: ThemeSourceKind;
+  learningLanguageTag: string;
+  answerLanguageTag: string;
+  senses: readonly ThemeExampleSense[];
+};
+
+export type ThemeExampleCandidate = {
+  senseId: string;
+  example: string;
+  exampleTranslation: string;
+};
+
 export type GenerationProvider = {
   readonly model: string;
   generateLessonQuestions(request: DynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]>;
   planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate>;
   generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]>;
   generateThemeTopUp(request: ThemeTopUpRequest): Promise<ThemeTopUpCandidate>;
+  harvestThemeSenses(request: ThemeHarvestRequest): Promise<ThemeSenseCandidate[]>;
+  generateThemeExamples(request: ThemeExamplesRequest): Promise<ThemeExampleCandidate[]>;
   proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate>;
 };
 
@@ -326,6 +361,33 @@ export class DeterministicGenerationProvider implements GenerationProvider {
     };
   }
 
+  async harvestThemeSenses(request: ThemeHarvestRequest): Promise<ThemeSenseCandidate[]> {
+    const taken = new Set(request.avoidExpressions.map((expression) => expression.normalize('NFC').toLocaleLowerCase()));
+    const senses: ThemeSenseCandidate[] = [];
+    for (const example of request.shownExamples) {
+      for (const word of example.split(/[^\p{L}\p{N}]+/u)) {
+        const key = word.normalize('NFC').toLocaleLowerCase();
+        if (senses.length >= request.maxSenses || word.length < TOKEN_MIN_LENGTH || taken.has(key)) continue;
+        taken.add(key);
+        senses.push({
+          expression: word,
+          translation: `${word} (${request.answerLanguageTag})`,
+          example: `${request.name}: ${word}, again.`,
+          exampleTranslation: `${request.name}: ${word} (${request.answerLanguageTag}), again.`,
+        });
+      }
+    }
+    return senses;
+  }
+
+  async generateThemeExamples(request: ThemeExamplesRequest): Promise<ThemeExampleCandidate[]> {
+    return request.senses.map((sense) => ({
+      senseId: sense.senseId,
+      example: `${request.name}: ${sense.expression}, sentence ${sense.examples.length + 1}.`,
+      exampleTranslation: `${request.name}: ${sense.translation}, sentence ${sense.examples.length + 1}.`,
+    }));
+  }
+
   async proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate> {
     return { artistName: `${request.artistName} Revival` };
   }
@@ -414,6 +476,76 @@ const THEME_SENSES_JSON_SCHEMA = {
   },
   required: ['senses'],
 } as const;
+
+const THEME_EXAMPLES_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    examples: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          senseId: { type: 'string' },
+          example: { type: 'string' },
+          exampleTranslation: { type: 'string' },
+        },
+        required: ['senseId', 'example', 'exampleTranslation'],
+      },
+    },
+  },
+  required: ['examples'],
+} as const;
+
+function buildThemeHarvestPrompt(request: ThemeHarvestRequest): string {
+  const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
+  const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
+  const avoided = request.avoidExpressions.slice(0, THEME_TOP_UP_AVOID_LIMIT);
+  return [
+    `Learning Language: ${learningLanguage}`,
+    `Answer Language: ${answerLanguage}`,
+    `Theme: ${request.name}`,
+    `Theme request: ${request.description}`,
+    `Theme Source kind: ${request.sourceKind}`,
+    `The Learner has already seen the sentences below. Pick up to ${request.maxSenses} useful words or short phrases that appear in them and are not yet known, and return them as vocabulary items. Return fewer, or none, when nothing useful is left.`,
+    [
+      'Rules every item must satisfy:',
+      `- expression appears in one of the sentences below, and is a word or short phrase in ${learningLanguage}.`,
+      `- translation is its meaning in ${answerLanguage}.`,
+      `- example is one new natural sentence in ${learningLanguage}, about this Theme, that contains expression exactly as written and differs from the sentences below.`,
+      `- exampleTranslation translates example into ${answerLanguage}.`,
+      '- expression is unique across the items you return.',
+      '- expression is none of the known expressions listed below.',
+      '- Never quote song lyrics, poems or other copyrighted text; write original sentences.',
+    ].join('\n'),
+    `Sentences already seen:\n${request.shownExamples.map((example) => `- ${example}`).join('\n')}`,
+    `Known expressions: ${avoided.length ? avoided.join(', ') : 'none'}`,
+  ].join('\n\n');
+}
+
+function buildThemeExamplesPrompt(request: ThemeExamplesRequest): string {
+  const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
+  const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
+  return [
+    `Learning Language: ${learningLanguage}`,
+    `Answer Language: ${answerLanguage}`,
+    `Theme: ${request.name}`,
+    `Theme request: ${request.description}`,
+    `Theme Source kind: ${request.sourceKind}`,
+    'Write one new example sentence for each vocabulary item below, so the Learner meets the word in a fresh context.',
+    [
+      'Rules every example must satisfy:',
+      '- senseId repeats the id of its item exactly.',
+      `- example is one natural sentence in ${learningLanguage}, about this Theme, that contains the expression exactly as written.`,
+      '- example differs from every sentence already listed for that item.',
+      `- exampleTranslation translates example into ${answerLanguage}.`,
+      '- Never quote song lyrics, poems or other copyrighted text; write original sentences.',
+    ].join('\n'),
+    request.senses.map((sense) => [
+      `Item ${sense.senseId}: ${sense.expression} (${sense.translation})`,
+      ...sense.examples.map((example) => `  already used: ${example}`),
+    ].join('\n')).join('\n'),
+  ].join('\n\n');
+}
 
 function buildThemePlanPrompt(request: ThemePlanRequest): string {
   const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
@@ -613,6 +745,26 @@ export class GeminiGenerationProvider implements GenerationProvider {
     }
   }
 
+  async harvestThemeSenses(request: ThemeHarvestRequest): Promise<ThemeSenseCandidate[]> {
+    try {
+      const structured = this.chatModel.withStructuredOutput(THEME_SENSES_JSON_SCHEMA, { name: 'theme_harvest' });
+      const result = await structured.invoke(buildThemeHarvestPrompt(request)) as { senses?: ThemeSenseCandidate[] };
+      return result?.senses as ThemeSenseCandidate[];
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not harvest Theme Senses.', { cause: error });
+    }
+  }
+
+  async generateThemeExamples(request: ThemeExamplesRequest): Promise<ThemeExampleCandidate[]> {
+    try {
+      const structured = this.chatModel.withStructuredOutput(THEME_EXAMPLES_JSON_SCHEMA, { name: 'theme_examples' });
+      const result = await structured.invoke(buildThemeExamplesPrompt(request)) as { examples?: ThemeExampleCandidate[] };
+      return result?.examples as ThemeExampleCandidate[];
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not produce Theme Examples.', { cause: error });
+    }
+  }
+
   async proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate> {
     try {
       const structured = this.chatModel.withStructuredOutput(SIMILAR_ARTIST_JSON_SCHEMA, { name: 'similar_artist' });
@@ -693,6 +845,18 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
     if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not top up the Theme.');
     const topUp = await this.inner.generateThemeTopUp(request);
     return fault?.invalid === 'too-few-questions' ? { ...topUp, senses: topUp.senses.slice(0, 1) } : topUp;
+  }
+
+  async harvestThemeSenses(request: ThemeHarvestRequest): Promise<ThemeSenseCandidate[]> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not harvest Theme Senses.');
+    return this.inner.harvestThemeSenses(request);
+  }
+
+  async generateThemeExamples(request: ThemeExamplesRequest): Promise<ThemeExampleCandidate[]> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not produce Theme Examples.');
+    return this.inner.generateThemeExamples(request);
   }
 
   async proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate> {

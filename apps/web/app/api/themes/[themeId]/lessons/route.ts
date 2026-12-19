@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createGenerationProvider, type ThemeSenseCandidate, type ThemeSensesRequest, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
+import { createGenerationProvider, type ThemeSensesRequest, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
 import { authenticatedClient } from '../../../../../lib/learning-materials/server';
 import { attachThemeAudioClips } from '../../../../../lib/themes/audio';
 import {
@@ -24,24 +24,18 @@ import {
   type MusicThemeSource,
 } from '../../../../../lib/themes/music';
 import { createSpeechProvider } from '../../../../../lib/themes/speech';
+import { prepareThemeTopUp, type PreparedThemeTopUp, type ThemeAdvance, type ThemeTopUpPlan } from '../../../../../lib/themes/top-up';
 import { validateMusicSenses, validateThemeTopUp } from '../../../../../lib/themes/validation';
 
 type RouteContext = { params: Promise<{ themeId: string }> };
 
-type TopUpPlan = {
+type TopUpPlan = ThemeTopUpPlan & {
   id: string;
-  name: string;
-  description: string;
   learningLanguageId: string;
   libraryId: string;
-  sourceKind: 'general_topic' | 'music_artist';
   source: unknown;
-  sourcePosition: { subtopic?: unknown; step?: unknown };
   activeLessonId: string | null;
   activeLessonInTheme: boolean;
-  newSenseMinimum: number;
-  newSenseMaximum: number;
-  avoidExpressions: string[];
 };
 
 type ContinuedTheme = { lesson: { id: string; source: string; status: string }; reviewOnly: boolean };
@@ -53,13 +47,12 @@ function continuationFailure(error: { message?: string } | null) {
   return null;
 }
 
-type PreparedTopUp = { sourcePosition: Record<string, unknown>; senses: ThemeSenseCandidate[] };
-
-async function continueTheme(client: SupabaseClient, themeId: string, topUp: PreparedTopUp | null) {
+async function continueTheme(client: SupabaseClient, themeId: string, topUp: PreparedThemeTopUp | null) {
   return client.rpc('continue_theme', {
     p_theme_id: themeId,
     p_source_position: topUp ? topUp.sourcePosition : null,
     p_entries: topUp ? topUp.senses : null,
+    p_examples: topUp ? topUp.examples : null,
   });
 }
 
@@ -147,24 +140,23 @@ export async function POST(request: Request, context: RouteContext) {
 
   let continued: ContinuedTheme | null = null;
   if (claim?.claimed) try {
-    let topUp: PreparedTopUp;
-    if (plan.sourceKind === 'music_artist') {
-      if (!music || !musicPoint) throw new Error('the Theme Source has no next song');
-      const track = music.tracks[musicPoint.trackIndex];
-      const sensesRequest: ThemeSensesRequest = {
-        description: plan.description,
-        name: plan.name,
-        sourceKind: plan.sourceKind,
-        subtopic: track.name,
-        song: { artist: music.artist.name, track: track.name, album: track.album, line: musicPoint.line },
-        ...languageContext,
-        minSenses: plan.newSenseMinimum,
-        maxSenses: plan.newSenseMaximum,
-        avoidExpressions: plan.avoidExpressions,
-      };
-      const senses = validateMusicSenses(await createGenerationProvider().generateThemeSenses(sensesRequest), sensesRequest);
-      topUp = { sourcePosition: musicSourcePosition(music.tracks, musicPoint, step), senses };
-    } else {
+    const provider = createGenerationProvider();
+    const advance: ThemeAdvance = async (need) => {
+      if (plan.sourceKind === 'music_artist') {
+        if (!music || !musicPoint) throw new Error('the Theme Source has no next song');
+        const track = music.tracks[musicPoint.trackIndex];
+        const sensesRequest: ThemeSensesRequest = {
+          description: plan.description,
+          name: plan.name,
+          sourceKind: plan.sourceKind,
+          subtopic: track.name,
+          song: { artist: music.artist.name, track: track.name, album: track.album, line: musicPoint.line },
+          ...languageContext,
+          ...need,
+        };
+        const senses = validateMusicSenses(await provider.generateThemeSenses(sensesRequest), sensesRequest);
+        return { sourcePosition: musicSourcePosition(music.tracks, musicPoint, step), senses };
+      }
       const topUpRequest: ThemeTopUpRequest = {
         description: plan.description,
         name: plan.name,
@@ -172,13 +164,12 @@ export async function POST(request: Request, context: RouteContext) {
         previousSubtopic: typeof plan.sourcePosition.subtopic === 'string' ? plan.sourcePosition.subtopic : '',
         step,
         ...languageContext,
-        minSenses: plan.newSenseMinimum,
-        maxSenses: plan.newSenseMaximum,
-        avoidExpressions: plan.avoidExpressions,
+        ...need,
       };
-      const candidate = validateThemeTopUp(await createGenerationProvider().generateThemeTopUp(topUpRequest), topUpRequest);
-      topUp = { sourcePosition: { subtopic: candidate.subtopic, step }, senses: candidate.senses };
-    }
+      const candidate = validateThemeTopUp(await provider.generateThemeTopUp(topUpRequest), topUpRequest);
+      return { sourcePosition: { subtopic: candidate.subtopic, step }, senses: candidate.senses };
+    };
+    const topUp = await prepareThemeTopUp({ provider, plan, languages: languageContext, advance });
     const { data, error } = await continueTheme(client, themeId, topUp);
     if (error || !data) {
       const failure = continuationFailure(error);
