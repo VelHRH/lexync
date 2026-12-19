@@ -327,6 +327,10 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .lesson-tile .lesson-tile-state { margin-top: auto; color: var(--web-primary-active); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); }
 .lesson-tile[aria-disabled='true'] { pointer-events: none; background: var(--web-dim); box-shadow: var(--lexync-elevation-none); }
 .lesson-tile[aria-disabled='true'] .lesson-tile-state { color: var(--web-muted); }
+button.lesson-tile { width: 100%; font: inherit; text-align: start; cursor: pointer; }
+button.lesson-tile:disabled { cursor: default; background: var(--web-dim); box-shadow: var(--lexync-elevation-none); }
+button.lesson-tile:disabled .lesson-tile-state { color: var(--web-muted); }
+.lesson-tile-wide { grid-column: 1 / -1; }
 .progress-plaque { position: relative; margin-top: 2rem; }
 .progress-plaque + .lesson-progress-banner, .progress-plaque + .lesson-tiles { margin-top: 1.5rem; }
 .progress-plaque-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: -.6rem -.6rem -.6rem 0; }
@@ -363,6 +367,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .progress-collection-list { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
 .progress-collection { display: grid; gap: .9rem; padding: 1.15rem 1.25rem; border: var(--lexync-border-hairline) solid var(--web-line); border-radius: var(--lexync-radius-lg); background: var(--web-surface); box-shadow: var(--web-lift-low); }
 
+.theme-start-link { width: min(100%, 44rem); margin: 1.5rem auto 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); text-align: center; }
 .theme-continue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; width: min(100%, 44rem); margin: 0 auto 2rem; padding: 1.25rem 1.5rem; border: var(--lexync-border-hairline) solid var(--web-glass-border); border-radius: var(--lexync-radius-xl); background: var(--web-surface); box-shadow: var(--web-lift-low), var(--web-glass-highlight); }
 .theme-continue-text { display: grid; flex: 1 1 16rem; gap: .3rem; min-width: 0; }
 .theme-continue h2 { margin: 0; font-family: var(--lexync-type-family-display); font-size: var(--lexync-type-size-xl); font-weight: var(--lexync-type-weight-bold); letter-spacing: var(--lexync-type-tracking-tight); overflow-wrap: anywhere; text-wrap: balance; }
