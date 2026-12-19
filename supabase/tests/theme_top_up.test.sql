@@ -415,8 +415,8 @@ select throws_ok(
 select throws_ok(
   format($$select public.continue_theme(%L, null, null)$$, (select value #>> '{}' from state where key = 'theme')),
   'P0001',
-  'Themes are a paid feature. Theme Access is required.',
-  'continuing a Theme requires Theme Access'
+  'Theme is unavailable.',
+  'another Learner cannot continue a Theme'
 );
 
 select * from finish();

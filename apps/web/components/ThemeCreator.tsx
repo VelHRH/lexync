@@ -7,9 +7,10 @@ import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { FoxLoader } from './FoxLoader';
 import { LessonInProgressActions } from './LessonInProgressActions';
+import { newWordsReturnText } from '../lib/themes/notice';
 
 type ThemePlan = { sourceKind: 'general_topic' | 'music_artist'; name: string; firstSubtopic: string; summary: string; artist?: { id: string; name: string }; firstSong?: { name: string; album: string } };
-type ThemeResponse = { plan?: ThemePlan; lesson?: { id: string }; error?: unknown; retryable?: boolean; themeAccessRequired?: boolean; lessonInProgress?: boolean };
+type ThemeResponse = { plan?: ThemePlan; lesson?: { id: string }; error?: unknown; retryable?: boolean; themeAccessRequired?: boolean; lessonInProgress?: boolean; newWordsReturnAt?: unknown };
 type Step = 'describe' | 'planning' | 'plan' | 'building';
 type Failure = { message: string; retry: 'plan' | 'confirm' | null };
 
@@ -52,6 +53,7 @@ export function ThemeCreator({ accessToken, learningLanguageId, activeLessonId, 
     if (payload.themeAccessRequired) setAccess(false);
     if (payload.lessonInProgress) onLessonCreated();
     const message = typeof payload.error === 'string' && payload.error.trim() ? payload.error : fallbackError;
+    if (typeof payload.newWordsReturnAt === 'string') return { message: `${message} ${newWordsReturnText(payload.newWordsReturnAt)}`, retry: null };
     return { message, retry: payload.retryable ? retry : null };
   }
 

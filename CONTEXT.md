@@ -58,7 +58,11 @@ How far generation has reached in a Theme Source, such as the current subtopic o
 
 ## Theme Access
 
-The per-account flag that allows a Learner to create Themes and generate content for them. The owner sets it directly; there is no payment flow. A Learner without Theme Access sees that Themes are a paid feature.
+The per-account flag that allows a Learner to create Themes and generate content for them. The owner sets it directly; there is no payment flow. A Learner without Theme Access sees that Themes are a paid feature. A Learner who loses it keeps every Theme and its Library: continuing a Theme starts a review-only Lesson over its Library with ordinary pauses, says that new words need Theme Access, and leaves the Source Position put, so restoring access resumes generation from where it stopped.
+
+## Theme Generation Limit
+
+The configurable number of Theme generations a Learner may use per day: each plan, first Premium Lesson and top-up that asks the generation provider counts once, whether or not it succeeds. Days follow the Learner Timezone. Over the limit, a new Theme is refused and a Premium Lesson starts review-only, each saying when new words return.
 
 ## Published Library
 
