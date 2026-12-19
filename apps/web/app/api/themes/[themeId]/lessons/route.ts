@@ -3,6 +3,7 @@ import { createGenerationProvider, type ThemeSenseCandidate, type ThemeSensesReq
 import { authenticatedClient } from '../../../../../lib/learning-materials/server';
 import { attachThemeAudioClips } from '../../../../../lib/themes/audio';
 import {
+  claimThemeGeneration,
   logThemeFailure,
   themeAccessRequiredError,
   themeContinueAuthError,
@@ -11,6 +12,7 @@ import {
   themeLessonInProgressError,
   themeNextLessonRetryError,
   themeUnavailableError,
+  type ThemeGenerationClaim,
 } from '../../../../../lib/themes/server';
 import {
   createMusicCatalog,
@@ -61,6 +63,17 @@ async function continueTheme(client: SupabaseClient, themeId: string, topUp: Pre
   });
 }
 
+async function reviewOnlyLesson(client: SupabaseClient, themeId: string, notice: { sourceFinished?: boolean; themeAccessRequired?: boolean; newWordsReturnAt?: string }) {
+  const { data, error } = await continueTheme(client, themeId, null);
+  if (error || !data) {
+    const failure = continuationFailure(error);
+    if (failure) return failure;
+    logThemeFailure('review-only Premium Lesson', error ?? 'no Lesson returned');
+    return Response.json({ error: themeNextLessonRetryError, retryable: true }, { status: 502 });
+  }
+  return Response.json({ lesson: (data as ContinuedTheme).lesson, reviewOnly: true, ...notice });
+}
+
 async function proposeSimilarArtist(client: SupabaseClient, themeId: string, source: MusicThemeSource, learningLanguageTag: string): Promise<MusicArtist | null> {
   if (source.proposal) return source.proposal;
   const catalog = createMusicCatalog();
@@ -101,13 +114,20 @@ export async function POST(request: Request, context: RouteContext) {
   }
   const plan = planData as TopUpPlan;
 
-  const languageContext = await themeLanguageContext(client, user.id, plan.learningLanguageId);
-  if (languageContext instanceof Response) return languageContext;
-
   if (plan.activeLessonId) {
     if (!plan.activeLessonInTheme) return Response.json({ error: themeLessonInProgressError, lessonInProgress: true }, { status: 409 });
     return Response.json({ lesson: { id: plan.activeLessonId }, reviewOnly: false });
   }
+
+  const { data: access, error: accessError } = await client.rpc('has_theme_access');
+  if (accessError) {
+    logThemeFailure('Theme Access lookup', accessError);
+    return Response.json({ error: themeContinueRequestError, retryable: true }, { status: 500 });
+  }
+  if (access !== true) return reviewOnlyLesson(client, themeId, { themeAccessRequired: true });
+
+  const languageContext = await themeLanguageContext(client, user.id, plan.learningLanguageId);
+  if (languageContext instanceof Response) return languageContext;
 
   const previousStep = typeof plan.sourcePosition.step === 'number' ? plan.sourcePosition.step : 1;
   const step = previousStep + 1;
@@ -118,8 +138,15 @@ export async function POST(request: Request, context: RouteContext) {
     if (proposal) return Response.json({ proposal: { artistName: proposal.name, previousArtistName: music.artist.name } });
   }
 
-  let continued: ContinuedTheme | null = null;
+  let claim: ThemeGenerationClaim | null = null;
   if (!music?.declined) try {
+    claim = await claimThemeGeneration(client);
+  } catch (error) {
+    logThemeFailure('Theme generation claim', error);
+  }
+
+  let continued: ContinuedTheme | null = null;
+  if (claim?.claimed) try {
     let topUp: PreparedTopUp;
     if (plan.sourceKind === 'music_artist') {
       if (!music || !musicPoint) throw new Error('the Theme Source has no next song');
@@ -164,14 +191,10 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   if (!continued) {
-    const { data, error } = await continueTheme(client, themeId, null);
-    if (error || !data) {
-      const failure = continuationFailure(error);
-      if (failure) return failure;
-      logThemeFailure('review-only Premium Lesson', error ?? 'no Lesson returned');
-      return Response.json({ error: themeNextLessonRetryError, retryable: true }, { status: 502 });
-    }
-    return Response.json({ lesson: (data as ContinuedTheme).lesson, reviewOnly: true, sourceFinished: music?.declined === true });
+    return reviewOnlyLesson(client, themeId, {
+      sourceFinished: music?.declined === true,
+      ...(claim && !claim.claimed ? { newWordsReturnAt: claim.newWordsReturnAt } : {}),
+    });
   }
 
   try {

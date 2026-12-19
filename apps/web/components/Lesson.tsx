@@ -10,6 +10,7 @@ import { StreakFlame } from './DailyStreak';
 import { DriftingGround } from './DriftingGround';
 import { AudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
+import { reviewNoticeText, type ReviewNotice } from '../lib/themes/notice';
 
 type LessonQuestionType = 'translation' | 'cloze' | 'listening';
 type LessonDirection = 'recognition' | 'recall';
@@ -167,7 +168,7 @@ function captureBlockText(block: Element) {
   return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-export function Lesson({ lessonId, languages, reviewOnly = false, sourceFinished = false, onExit, onPractiseSomethingElse, onLessonStarted }: { lessonId: string; languages: { id: string; language_tag: string }[]; reviewOnly?: boolean; sourceFinished?: boolean; onExit: () => void; onPractiseSomethingElse: () => void; onLessonStarted: (startedLessonId: string) => void }) {
+export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPractiseSomethingElse, onLessonStarted }: { lessonId: string; languages: { id: string; language_tag: string }[]; reviewNotice?: ReviewNotice | null; onExit: () => void; onPractiseSomethingElse: () => void; onLessonStarted: (startedLessonId: string) => void }) {
   const [lesson, setLesson] = useState<LessonState | null>(null);
   const [themePosition, setThemePosition] = useState('');
   const [questionId, setQuestionId] = useState<string | null>(null);
@@ -450,7 +451,7 @@ export function Lesson({ lessonId, languages, reviewOnly = false, sourceFinished
           {lesson.collection_name && <p className="lesson-scope">Collection · {lesson.collection_name}</p>}
           {lesson.library_name && <p className="lesson-scope">Library · {lesson.library_name}</p>}
           {lesson.library_id && themePosition && <p className="lesson-scope" data-ui="lesson-source-position">{themePosition}</p>}
-          {reviewOnly && lesson.library_id && <p className="form-notice lesson-review-only" role="status" data-ui="lesson-review-only">{sourceFinished ? 'You finished every song in this Theme. This Lesson reviews words you already have.' : 'New words are unavailable right now. This Lesson reviews words you already have.'}</p>}
+          {reviewNotice && lesson.library_id && <p className="form-notice lesson-review-only" role="status" data-ui="lesson-review-only">{reviewNoticeText(reviewNotice)}</p>}
           <div className="lesson-progress-row">
             <span>Lesson question {questionPosition} of {total}</span>
             <progress aria-label="Lesson progress" max={total} value={progress} />

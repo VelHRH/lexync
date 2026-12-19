@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { GenerationProviderError } from '../dynamic-lessons/generation';
 import { safeGenerationBusyError } from '../dynamic-lessons/server';
+import { themeDailyLimitError } from './notice';
 
 export const safeThemeAuthError = 'Please sign in to create a Theme.';
 export const themeAccessRequiredError = 'Themes are a paid feature. Theme Access is required.';
@@ -33,6 +34,32 @@ export function themeGenerationFailed(step: string, error: unknown, retryMessage
   logThemeFailure(step, error);
   if (error instanceof GenerationProviderError && error.kind === 'quota') return Response.json({ error: safeGenerationBusyError, retryable: true }, { status: 429 });
   return Response.json({ error: retryMessage, retryable: true }, { status: 502 });
+}
+
+export type ThemeGenerationClaim = { claimed: true } | { claimed: false; newWordsReturnAt: string };
+
+export async function claimThemeGeneration(client: SupabaseClient): Promise<ThemeGenerationClaim> {
+  const { data, error } = await client.rpc('claim_theme_generation');
+  if (error) throw error;
+  const claim = data as { claimed?: unknown; newWordsReturnAt?: unknown } | null;
+  if (claim?.claimed === true) return { claimed: true };
+  if (claim?.claimed === false && typeof claim.newWordsReturnAt === 'string') return { claimed: false, newWordsReturnAt: claim.newWordsReturnAt };
+  throw new Error('no Theme generation claim returned');
+}
+
+export async function themeGenerationRefusal(client: SupabaseClient): Promise<Response | null> {
+  let claim: ThemeGenerationClaim;
+  try {
+    claim = await claimThemeGeneration(client);
+  } catch (error) {
+    if (error && typeof error === 'object' && 'message' in error && error.message === themeAccessRequiredError) {
+      return Response.json({ error: themeAccessRequiredError, themeAccessRequired: true }, { status: 403 });
+    }
+    logThemeFailure('Theme generation claim', error);
+    return Response.json({ error: themeRequestError, retryable: true }, { status: 500 });
+  }
+  if (claim.claimed) return null;
+  return Response.json({ error: themeDailyLimitError, dailyLimitReached: true, newWordsReturnAt: claim.newWordsReturnAt }, { status: 429 });
 }
 
 export async function readThemeRequest(request: Request): Promise<Record<string, unknown> | null> {

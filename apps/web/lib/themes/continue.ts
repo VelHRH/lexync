@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { reviewNoticePath, type ReviewNotice } from './notice';
 
 export type ThemeArtistProposal = { themeId: string; artistName: string; previousArtistName: string };
 
@@ -9,6 +10,16 @@ const unavailable = 'A Lesson could not be opened right now.';
 async function authorization() {
   const { data: sessionData } = await supabase.auth.getSession();
   return `Bearer ${sessionData.session?.access_token ?? ''}`;
+}
+
+type ThemeLessonPayload = { lesson?: { id?: unknown }; reviewOnly?: unknown; sourceFinished?: unknown; themeAccessRequired?: unknown; newWordsReturnAt?: unknown; proposal?: { artistName?: unknown; previousArtistName?: unknown }; error?: unknown };
+
+function reviewNoticeFrom(payload: ThemeLessonPayload): ReviewNotice | null {
+  if (payload.reviewOnly !== true) return null;
+  if (payload.sourceFinished === true) return { kind: 'source-finished' };
+  if (payload.themeAccessRequired === true) return { kind: 'theme-access' };
+  if (typeof payload.newWordsReturnAt === 'string') return { kind: 'daily-limit', newWordsReturnAt: payload.newWordsReturnAt };
+  return { kind: 'unavailable' };
 }
 
 export async function continueThemeLesson(theme: { id: string } | { libraryId: string }): Promise<ThemeLessonResult> {
@@ -23,14 +34,13 @@ export async function continueThemeLesson(theme: { id: string } | { libraryId: s
       method: 'POST',
       headers: { Authorization: await authorization() },
     });
-    const payload = await response.json() as { lesson?: { id?: unknown }; reviewOnly?: unknown; sourceFinished?: unknown; proposal?: { artistName?: unknown; previousArtistName?: unknown }; error?: unknown };
+    const payload = await response.json() as ThemeLessonPayload;
     if (typeof payload.proposal?.artistName === 'string' && payload.proposal.artistName) {
       return { proposal: { themeId, artistName: payload.proposal.artistName, previousArtistName: typeof payload.proposal.previousArtistName === 'string' ? payload.proposal.previousArtistName : '' } };
     }
     const lessonId = typeof payload.lesson?.id === 'string' ? payload.lesson.id : '';
     if (!lessonId) return { error: typeof payload.error === 'string' && payload.error ? payload.error : unavailable };
-    if (payload.sourceFinished === true) return { path: `/lessons/${lessonId}?notice=source-finished` };
-    return { path: payload.reviewOnly === true ? `/lessons/${lessonId}?notice=review-only` : `/lessons/${lessonId}` };
+    return { path: reviewNoticePath(lessonId, reviewNoticeFrom(payload)) };
   } catch {
     return { error: unavailable };
   }

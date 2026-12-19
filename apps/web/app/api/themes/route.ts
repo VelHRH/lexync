@@ -2,6 +2,7 @@ import { createGenerationProvider, type ThemeSenseCandidate, type ThemeSourceKin
 import { authenticatedClient } from '../../../lib/learning-materials/server';
 import { attachThemeAudioClips } from '../../../lib/themes/audio';
 import {
+  themeGenerationRefusal,
   FIRST_THEME_LESSON_MAX_SENSES,
   FIRST_THEME_LESSON_MIN_SENSES,
   logThemeFailure,
@@ -64,6 +65,8 @@ export async function POST(request: Request) {
     return Response.json({ error: themeRequestError, retryable: true }, { status: 500 });
   }
   if (activeLessonCount) return Response.json({ error: themeLessonInProgressError, lessonInProgress: true }, { status: 409 });
+  const refused = await themeGenerationRefusal(client);
+  if (refused) return refused;
 
   let source: MusicThemeSource | null = null;
   if (sourceKind === 'music_artist') {

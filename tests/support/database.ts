@@ -79,3 +79,28 @@ export function grantThemeAccess(learnerId: string) {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(result.stderr || 'Theme Access could not be granted.');
 }
+
+function runLearnerSql(learnerId: string, sql: string, failure: string) {
+  const databaseUrl = process.env.LEXYNC_SUPABASE_DB_URL;
+  if (!databaseUrl) throw new Error('LEXYNC_SUPABASE_DB_URL is required.');
+  const result = spawnSync('psql', [
+    databaseUrl,
+    '--no-psqlrc',
+    '--quiet',
+    '--set', 'ON_ERROR_STOP=1',
+    '--set', `learner_id=${learnerId}`,
+  ], { encoding: 'utf8', input: sql });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(result.stderr || failure);
+}
+
+export function revokeThemeAccess(learnerId: string) {
+  runLearnerSql(learnerId, `delete from public.theme_access where learner_id = :'learner_id'::uuid;
+`, 'Theme Access could not be revoked.');
+}
+
+export function useTodaysThemeGenerations(learnerId: string) {
+  runLearnerSql(learnerId, `insert into public.theme_generations (learner_id)
+select :'learner_id'::uuid from generate_series(1, public.theme_daily_generation_limit());
+`, 'Theme generations could not be recorded.');
+}
