@@ -182,6 +182,6 @@ export function CompanionWardrobe() {
         </ul>
       </div>)}
     </div>
-    <p className="profile-companion-note">Each slot holds one Accessory. Every Accessory comes from an Achievement and stays yours for good.{!online && ' You are offline, so changes to your Companion wait for a connection.'}</p>
+    <p className="profile-companion-note">Each slot holds one Accessory. Apart from the starter scarf, every Accessory comes from an Achievement, and every one stays yours for good.{!online && ' You are offline, so changes to your Companion wait for a connection.'}</p>
   </section>;
 }

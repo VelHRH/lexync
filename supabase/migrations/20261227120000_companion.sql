@@ -119,7 +119,7 @@ $$;
 
 revoke all on function public.owns_accessory(uuid, text) from public, anon, authenticated;
 
-create or replace function public.current_companion_learner()
+create or replace function public.provision_current_companion()
 returns uuid
 language plpgsql
 security definer
@@ -136,12 +136,11 @@ begin
 end;
 $$;
 
-revoke all on function public.current_companion_learner() from public, anon, authenticated;
+revoke all on function public.provision_current_companion() from public, anon, authenticated;
 
 create or replace function public.companion_read(p_learner_id uuid)
 returns jsonb
 language sql
-stable
 security definer
 set search_path = ''
 as $$
@@ -185,7 +184,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  return public.companion_read(public.current_companion_learner());
+  return public.companion_read(public.provision_current_companion());
 end;
 $$;
 
@@ -199,7 +198,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  current_learner_id uuid := public.current_companion_learner();
+  current_learner_id uuid := public.provision_current_companion();
   accessory_slot text;
 begin
   select slot into accessory_slot
@@ -232,7 +231,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  current_learner_id uuid := public.current_companion_learner();
+  current_learner_id uuid := public.provision_current_companion();
 begin
   if p_slot is null or p_slot not in ('head', 'eyes', 'face', 'neck') then
     raise exception 'This Accessory slot does not exist.';
@@ -256,7 +255,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  current_learner_id uuid := public.current_companion_learner();
+  current_learner_id uuid := public.provision_current_companion();
   trimmed text := nullif(btrim(coalesce(p_name, '')), '');
 begin
   if char_length(trimmed) > 40 then

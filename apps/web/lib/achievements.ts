@@ -17,7 +17,7 @@ export const ACHIEVEMENT_FAMILY_NAMES: Record<AchievementFamilyKey, string> = {
   library_adds: 'Library adds by other Learners',
 };
 
-function isFamily(value: unknown): value is AchievementFamilyKey {
+export function isAchievementFamily(value: unknown): value is AchievementFamilyKey {
   return typeof value === 'string' && value in ACHIEVEMENT_FAMILY_NAMES;
 }
 
@@ -29,7 +29,7 @@ function count(value: unknown) {
 export function parseAchievements(data: unknown): AchievementFamily[] {
   if (!Array.isArray(data)) return [];
   return data
-    .filter((item): item is Row => typeof item === 'object' && item !== null && isFamily((item as Row).family))
+    .filter((item): item is Row => typeof item === 'object' && item !== null && isAchievementFamily((item as Row).family))
     .map((row) => ({
       family: row.family as AchievementFamilyKey,
       progress: count(row.progress),

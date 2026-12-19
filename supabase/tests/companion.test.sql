@@ -1,9 +1,15 @@
 begin;
 
-select plan(19);
+select plan(21);
 
 insert into auth.users (id, email)
-values ('d4d4d4d4-d4d4-d4d4-d4d4-d4d4d4d4d4d4', 'companion@example.test');
+values
+  ('d4d4d4d4-d4d4-d4d4-d4d4-d4d4d4d4d4d4', 'companion@example.test'),
+  ('e5e5e5e5-e5e5-e5e5-e5e5-e5e5e5e5e5e5', 'veteran@example.test');
+
+delete from public.companions where learner_id = 'e5e5e5e5-e5e5-e5e5-e5e5-e5e5e5e5e5e5';
+insert into public.achievements (learner_id, family, tier)
+values ('e5e5e5e5-e5e5-e5e5-e5e5-e5e5e5e5e5e5', 'own_words', 10);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd4d4d4d4-d4d4-d4d4-d4d4-d4d4d4d4d4d4', true);
@@ -125,6 +131,20 @@ select throws_ok(
   'P0001',
   'A Companion name can be at most 40 characters.',
   'an overly long name is refused'
+);
+
+select set_config('request.jwt.claim.sub', 'e5e5e5e5-e5e5-e5e5-e5e5-e5e5e5e5e5e5', true);
+
+select is(
+  public.learner_companion()->'equipped',
+  '{"neck": "knitted_scarf"}'::jsonb,
+  'a Learner from before Companions receives one wearing the starter scarf'
+);
+
+select is(
+  (select jsonb_agg(accessory->>'id' order by ordinality) from jsonb_array_elements(public.learner_companion()->'accessories') with ordinality as listed(accessory, ordinality) where (accessory->>'owned')::boolean),
+  '["knitted_scarf", "round_glasses"]'::jsonb,
+  'a Learner from before Companions owns every Accessory their past Achievements earned'
 );
 
 select set_config('request.jwt.claim.sub', '', true);

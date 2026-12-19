@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { ACHIEVEMENT_FAMILY_NAMES, type AchievementFamilyKey } from './achievements';
+import { ACHIEVEMENT_FAMILY_NAMES, isAchievementFamily, type AchievementFamilyKey } from './achievements';
 import { supabase } from './supabase';
 
 export type AccessorySlot = 'head' | 'eyes' | 'face' | 'neck';
@@ -25,10 +25,6 @@ function isSlot(value: unknown): value is AccessorySlot {
   return typeof value === 'string' && (ACCESSORY_SLOTS as string[]).includes(value);
 }
 
-function isFamily(value: unknown): value is AchievementFamilyKey {
-  return typeof value === 'string' && value in ACHIEVEMENT_FAMILY_NAMES;
-}
-
 export function parseCompanion(data: unknown): Companion | null {
   if (typeof data !== 'object' || data === null) return null;
   const row = data as Row;
@@ -42,7 +38,7 @@ export function parseCompanion(data: unknown): Companion | null {
     ? row.accessories.filter((item): item is Row => typeof item === 'object' && item !== null && typeof (item as Row).id === 'string' && isSlot((item as Row).slot)).map((item) => ({
       id: item.id as string,
       slot: item.slot as AccessorySlot,
-      family: isFamily(item.family) ? item.family : null,
+      family: isAchievementFamily(item.family) ? item.family : null,
       tier: typeof item.tier === 'number' ? item.tier : null,
       owned: item.owned === true,
       equipped: item.equipped === true,
