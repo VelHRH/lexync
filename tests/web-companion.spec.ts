@@ -77,7 +77,7 @@ test('a new Learner meets a Companion wearing the starter scarf and sees the loc
   await expect(scarf).toHaveAttribute('aria-pressed', 'true');
   await expect(scarf).toContainText('Starter');
 
-  const locked = wardrobe.locator('[data-ui="wardrobe-accessory"][data-state="locked"]');
+  const locked = wardrobe.getByRole('list', { name: 'Eyes' }).locator('[data-ui="wardrobe-accessory"][data-state="locked"]');
   await expect(locked).toHaveCount(4);
   await expect(locked.first()).toContainText('Round glasses');
   await expect(locked.first()).toContainText('Unlocks at 10 Own words');
@@ -102,7 +102,7 @@ test('earned Own words tiers own the matching glasses, and one pair is worn at a
   const glasses = wardrobe.getByRole('button', { name: /Round glasses/ });
   await expect(glasses).toHaveAttribute('aria-pressed', 'false');
   await expect(glasses).toContainText('From 10 Own words');
-  await expect(wardrobe.locator('[data-ui="wardrobe-accessory"][data-state="locked"]').first()).toContainText('Half-moon glasses');
+  await expect(wardrobe.getByRole('list', { name: 'Eyes' }).locator('[data-ui="wardrobe-accessory"][data-state="locked"]').first()).toContainText('Half-moon glasses');
 
   await glasses.click();
   await expect(glasses).toHaveAttribute('aria-pressed', 'true');
@@ -113,6 +113,52 @@ test('earned Own words tiers own the matching glasses, and one pair is worn at a
   await page.reload();
   await expect(page.getByRole('region', { name: 'Companion' }).locator('[data-ui="companion-preview"] [data-accessory="round_glasses"]')).toHaveCount(1);
   await expectSidebarWears(page, 'round_glasses', 1);
+});
+
+test('Library Achievements own the matching hats, and an earned hat can be put on', async ({ browser }) => {
+  const author = credentials('milliner');
+  const { client, learningLanguageId } = await register(author);
+  const { data, error } = await client.rpc('create_library', { p_learning_language_id: learningLanguageId, p_name: `Hats ${crypto.randomUUID().slice(0, 6)}`, p_answer_language_tag: 'en' });
+  if (error) throw error;
+  const libraryId = (data as { id: string }).id;
+  for (let index = 1; index <= 10; index += 1) {
+    const captured = await client.rpc('capture_learning_language_entry', {
+      p_answer_language_tag: 'en',
+      p_expression: `sombrero${index}`,
+      p_learning_language_id: learningLanguageId,
+      p_translation: `hat ${index}`,
+      p_library_id: libraryId,
+    });
+    if (captured.error) throw captured.error;
+  }
+  const published = await client.rpc('publish_library', { p_library_id: libraryId });
+  if (published.error) throw published.error;
+  const { client: readerClient } = await register(credentials('wearer'));
+  const added = await readerClient.rpc('add_published_library', { p_library_id: libraryId });
+  if (added.error) throw added.error;
+
+  const page = await profilePage(browser, author);
+  const wardrobe = page.getByRole('region', { name: 'Companion' });
+  const hats = wardrobe.getByRole('list', { name: 'Head' });
+  for (const hat of ['beret', 'knit_beanie', 'top_hat', 'cap', 'mortarboard', 'crown']) {
+    await expect(hats.locator(`[data-accessory="${hat}"]`)).toHaveCount(1);
+  }
+  await expect(hats.locator('[data-ui="wardrobe-accessory"][data-state="owned"]')).toHaveText([/Beret.*From 1 Published Libraries/, /Cap.*From 1 Library adds by other Learners/]);
+  const locked = hats.locator('[data-ui="wardrobe-accessory"][data-state="locked"]');
+  await expect(locked).toHaveText([/Knit beanie.*Unlocks at 5 Published Libraries/, /Top hat/, /Mortarboard.*Unlocks at 10 Library adds/, /Crown.*Unlocks at 100 Library adds/]);
+
+  const cap = wardrobe.getByRole('button', { name: /Cap/ });
+  await cap.click();
+  await expect(cap).toHaveAttribute('aria-pressed', 'true');
+  await expect(wardrobe.locator('[data-ui="companion-preview"] [data-accessory="cap"]')).toHaveCount(1);
+  await expectSidebarWears(page, 'cap', 1);
+
+  await wardrobe.getByRole('button', { name: /Beret/ }).click();
+  await expect(wardrobe.getByRole('button', { name: /Beret/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(cap).toHaveAttribute('aria-pressed', 'false');
+  await expect(wardrobe.locator('[data-ui="companion-preview"] [data-accessory="beret"]')).toHaveCount(1);
+  await expect(wardrobe.locator('[data-ui="companion-preview"] [data-accessory="cap"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
 test('the Companion name is optional and editable', async ({ browser }) => {
