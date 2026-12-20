@@ -1,6 +1,7 @@
 @import '@lexync/design-system/tokens.css';
 @import '@lexync/design-system/select.css';
 @import '@lexync/design-system/toast.css';
+@import '@lexync/design-system/fox-loader.css';
 
 :root {
   --web-content-width: 78rem;
@@ -37,7 +38,7 @@
   --web-measure: 64rem;
   --web-edge: var(--lexync-elevation-edge);
   --web-brand-deep: var(--lexync-color-brand-deep);
-  --web-fox-coat: var(--lexync-color-brand-deep);
+  --web-fox-coat: var(--lexync-fox-coat);
   --web-fox-trim: var(--lexync-color-ground);
   --web-fox-shade: var(--lexync-color-ink);
   --web-fox-knit: var(--lexync-color-brand-primary);
@@ -978,10 +979,10 @@ h1, h2, h3, h4,
   :root[data-theme='light'] .brand-artwork:not(.brand-artwork-fixed) img { content: url('/brand/mark-dark-on-light.png'); }
 }
 
-:root[data-theme='dark'] { --web-fox-coat: var(--lexync-color-ink); --web-fox-shade: var(--lexync-color-ground); }
+:root[data-theme='dark'] { --web-fox-shade: var(--lexync-color-ground); }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --web-fox-coat: var(--lexync-color-ink); --web-fox-shade: var(--lexync-color-ground); }
+  :root:not([data-theme='light']) { --web-fox-shade: var(--lexync-color-ground); }
 }
 
 .library-toolbar { align-items: flex-end; gap: 1rem 1.5rem; }
@@ -1141,25 +1142,6 @@ h1, h2, h3, h4,
 @media (prefers-reduced-motion: reduce) { .skeleton::after { opacity: 0; } }
 
 .app-loading-fox { display: grid; place-items: center; min-height: min(60vh, 28rem); }
-
-.fox-loader-slot { display: inline-grid; flex: none; place-items: center; }
-.fox-loader-large { width: 5.5rem; height: 5.5rem; }
-.fox-loader-small { width: 1.75rem; height: 1.75rem; }
-.fox-loader { display: block; width: 100%; height: 100%; color: var(--web-fox-coat); animation: fox-loader-enter var(--lexync-motion-duration-slow) var(--lexync-motion-easing-out) both; }
-.fox { display: block; width: 100%; height: 100%; overflow: visible; fill: currentColor; }
-.fox-head, .fox-tail, .fox-eyes { transform-box: view-box; }
-.fox-head { transform-origin: 50px 70px; animation: fox-head-read calc(var(--lexync-motion-duration-deliberate) * 4) var(--lexync-motion-easing-in-out) infinite alternate; }
-.fox-tail { transform-origin: 80px 72px; animation: fox-tail-wag calc(var(--lexync-motion-duration-deliberate) * 2) var(--lexync-motion-easing-in-out) infinite alternate; }
-.fox-eyes { transform-origin: 50px 46px; animation: fox-eyes-blink calc(var(--lexync-motion-duration-deliberate) * 8) var(--lexync-motion-easing-standard) infinite; }
-@keyframes fox-loader-enter { from { opacity: 0; transform: translateY(.25rem); } }
-@keyframes fox-head-read { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(1px); } }
-@keyframes fox-tail-wag { from { transform: rotate(-9deg); } to { transform: rotate(7deg); } }
-@keyframes fox-eyes-blink { 0%, 90%, 100% { transform: none; } 94% { transform: translateY(-1.5px) scaleY(.2); } }
-@media (prefers-reduced-motion: reduce) {
-  .fox-loader { animation: fox-loader-fade var(--lexync-motion-duration-normal) linear both; }
-  .fox-head, .fox-tail, .fox-eyes { animation: none; }
-}
-@keyframes fox-loader-fade { from { opacity: 0; } }
 
 .library-skeleton-row:nth-child(3) { opacity: .86; }
 .library-skeleton-row:nth-child(4) { opacity: .74; }

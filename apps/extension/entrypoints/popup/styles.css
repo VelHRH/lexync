@@ -1,5 +1,6 @@
 @import '@lexync/design-system/styles.css';
 @import '@lexync/design-system/select.css';
+@import '@lexync/design-system/fox-loader.css';
 
 :root {
   color: var(--lexync-color-ink);
@@ -409,7 +410,7 @@ form { display: grid; gap: var(--lexync-space-3); }
 .sense-choice input { width: 1rem; height: 1rem; }
 
 .loading { display: grid; place-content: center; justify-items: center; gap: var(--lexync-space-5); }
-.loading .status { margin: 0; }
+.loading .status { margin: 0; color: var(--lexync-color-ink-muted); }
 .saved { display: flex; flex-direction: column; justify-content: center; }
 .saved-header { justify-content: flex-start; margin-bottom: var(--lexync-space-10); }
 .saved-header .brand { width: 34px; height: 34px; }

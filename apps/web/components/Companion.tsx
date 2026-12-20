@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { ACCESSORY_SLOT_NAMES, ACCESSORY_SLOTS, accessorySource, COMPANION_NAME_LIMIT, companionLabel, equipAccessory, resetCompanion, setCompanionName, unequipAccessory, useCompanion, type Accessory, type AccessorySlot, type Companion } from '../lib/companion';
-import { Fox, type FoxAccessories } from './FoxLoader';
+import { Fox, type FoxAccessories } from '@lexync/design-system/fox-loader';
 
 function KnittedScarf() {
   return <g className="accessory accessory-knitted-scarf" data-accessory="knitted_scarf">

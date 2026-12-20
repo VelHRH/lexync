@@ -31,7 +31,7 @@ import { DefaultLibrarySettings } from './DefaultLibrarySettings';
 import { SidebarCompanion } from './Companion';
 import { DailyStreakBadge } from './DailyStreak';
 import { DriftingGround } from './DriftingGround';
-import { FoxLoader } from './FoxLoader';
+import { FoxLoader } from '@lexync/design-system/fox-loader';
 import { LearnerProfile } from './LearnerProfile';
 import { LessonPreferenceSettings } from './LessonPreferenceSettings';
 import { UsernameForm, UsernameOnboarding } from './UsernameForm';

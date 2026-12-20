@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { FoxLoader } from './FoxLoader';
+import { FoxLoader } from '@lexync/design-system/fox-loader';
 import { LessonInProgressActions } from './LessonInProgressActions';
 
 type DynamicLessonResponse = { lesson?: { id: string; source: string; status: string }; insufficientMaterial?: boolean; answerLanguageRequired?: boolean; error?: unknown; retryable?: boolean };
