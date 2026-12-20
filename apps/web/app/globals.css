@@ -1429,12 +1429,23 @@ button.wardrobe-accessory:disabled { cursor: not-allowed; }
 .catalogue-empty p { max-width: 52ch; margin: 0 auto; color: var(--web-muted); line-height: var(--lexync-type-line-relaxed); }
 
 .author-page { display: grid; gap: 2.25rem; }
-.author-header { display: grid; gap: 1.25rem; }
+.author-header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.25rem 1.75rem; }
+.author-identity { display: grid; gap: 1.25rem; min-width: 0; }
+.author-companion { display: grid; justify-items: center; gap: .4rem; margin: 0; }
+.author-companion-portrait { display: grid; place-items: center; width: 7rem; height: 7rem; padding: .85rem; border-radius: var(--lexync-radius-lg); background: var(--web-subtle); }
+.author-companion-name { max-width: 7rem; overflow: hidden; color: var(--web-muted); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); line-height: var(--lexync-type-line-tight); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .author-name { margin: 0; overflow-wrap: anywhere; }
 .author-standing { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: 0; }
 .author-standing > div { display: grid; gap: .2rem; min-width: 0; }
 .author-standing dt { color: var(--web-muted); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); }
 .author-standing dd { margin: 0; color: var(--web-ink); font-family: var(--lexync-type-family-display); font-size: var(--lexync-type-size-xl); font-weight: var(--lexync-type-weight-bold); font-variant-numeric: tabular-nums; line-height: var(--lexync-type-line-tight); }
+@media (max-width: 36rem) {
+  .author-header { gap: 1.25rem 1rem; }
+  .author-identity { display: contents; }
+  .author-standing { grid-column: 1 / -1; }
+  .author-companion-portrait { width: 5rem; height: 5rem; padding: .6rem; }
+  .author-companion-name { max-width: 5rem; }
+}
 .author-libraries h2 { margin: 0; font-size: var(--lexync-type-size-xl); }
 .author-achievements { display: grid; gap: .75rem; }
 .author-achievements > h2 { margin: 0; font-size: var(--lexync-type-size-xl); }

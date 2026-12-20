@@ -2,10 +2,12 @@
 
 import { parseEarnedAchievements, type EarnedAchievementFamily } from './achievements';
 import { parseCatalogueLibrary, type CatalogueLibrary } from './catalogue';
+import { parseCompanion, type Companion } from './companion';
 import { supabase } from './supabase';
 
 export type LearnerReputation = { reputation: number; rank: string; nextRank: string | null; nextRankAt: number | null };
-export type AuthorPage = { username: string; reputation: number; rank: string; achievements: EarnedAchievementFamily[]; libraries: CatalogueLibrary[] };
+export type AuthorCompanion = Pick<Companion, 'name' | 'equipped'>;
+export type AuthorPage = { username: string; reputation: number; rank: string; companion: AuthorCompanion; achievements: EarnedAchievementFamily[]; libraries: CatalogueLibrary[] };
 
 type Row = Record<string, unknown>;
 
@@ -32,10 +34,12 @@ export async function fetchAuthorPage(username: string): Promise<AuthorPage | { 
   const { data, error } = await supabase.rpc('author_page', { p_username: username });
   if (error) return error.message.includes('Author is unavailable.') ? { missing: true } : { error: error.message };
   const row = (data ?? {}) as Row;
+  const companion = parseCompanion(row.companion);
   return {
     username: typeof row.username === 'string' ? row.username : username,
     reputation: points(row.reputation),
     rank: typeof row.rank === 'string' ? row.rank : 'Newcomer',
+    companion: { name: companion?.name ?? null, equipped: companion?.equipped ?? {} },
     achievements: parseEarnedAchievements(row.achievements),
     libraries: Array.isArray(row.libraries) ? row.libraries.filter((item): item is Row => typeof item === 'object' && item !== null).map(parseCatalogueLibrary) : [],
   };
