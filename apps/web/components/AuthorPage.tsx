@@ -4,9 +4,20 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ACHIEVEMENT_FAMILY_NAMES, earnedDate, type EarnedAchievementFamily } from '../lib/achievements';
 import type { AddedLibrary } from '../lib/catalogue';
-import { fetchAuthorPage, type AuthorPage as AuthorPageData } from '../lib/reputation';
+import { fetchAuthorPage, type AuthorCompanion as AuthorCompanionData, type AuthorPage as AuthorPageData } from '../lib/reputation';
 import { CatalogueLibraryPreview } from './CatalogueLibraryPreview';
+import { DressedCompanion } from './Companion';
 import { CatalogueRow } from './LibraryCatalogue';
+
+function AuthorCompanion({ username, companion }: { username: string; companion: AuthorCompanionData }) {
+  const owner = `@${username}'s Companion`;
+  return <figure className="author-companion" data-ui="author-companion">
+    <span className="author-companion-portrait" role="img" aria-label={companion.name ? `${companion.name}, ${owner}` : owner}>
+      <DressedCompanion equipped={companion.equipped} />
+    </span>
+    {companion.name && <figcaption className="author-companion-name" aria-hidden="true">{companion.name}</figcaption>}
+  </figure>;
+}
 
 function AuthorAchievements({ username, achievements }: { username: string; achievements: EarnedAchievementFamily[] }) {
   return <section className="author-achievements" data-ui="author-achievements" aria-labelledby="author-achievements-heading">
@@ -79,21 +90,24 @@ export function AuthorPage({ username, onLibraryAdded }: { username: string; onL
 
   return <section className="author-page" data-ui="author-page">
     <header className="author-header">
-      <h1 className="author-name" id="app-heading">@{author.username}</h1>
-      <dl className="author-standing">
-        <div>
-          <dt>Rank</dt>
-          <dd className="author-rank" data-ui="author-rank">{author.rank}</dd>
-        </div>
-        <div>
-          <dt>Reputation</dt>
-          <dd className="author-reputation" data-ui="author-reputation">{author.reputation}</dd>
-        </div>
-        <div>
-          <dt>Published Libraries</dt>
-          <dd>{author.libraries.length}</dd>
-        </div>
-      </dl>
+      <AuthorCompanion username={author.username} companion={author.companion} />
+      <div className="author-identity">
+        <h1 className="author-name" id="app-heading">@{author.username}</h1>
+        <dl className="author-standing">
+          <div>
+            <dt>Rank</dt>
+            <dd className="author-rank" data-ui="author-rank">{author.rank}</dd>
+          </div>
+          <div>
+            <dt>Reputation</dt>
+            <dd className="author-reputation" data-ui="author-reputation">{author.reputation}</dd>
+          </div>
+          <div>
+            <dt>Published Libraries</dt>
+            <dd>{author.libraries.length}</dd>
+          </div>
+        </dl>
+      </div>
     </header>
     <AuthorAchievements username={author.username} achievements={author.achievements} />
     <section className="author-libraries" aria-labelledby="author-libraries-heading">
