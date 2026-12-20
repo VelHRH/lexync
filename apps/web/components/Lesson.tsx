@@ -8,6 +8,7 @@ import { BrandMark } from './BrandArtwork';
 import { newlyExtendedStreak, readDailyStreak, reportLearnerTimezone, streakDays, type DailyStreak } from '../lib/dailyStreak';
 import { StreakFlame } from './DailyStreak';
 import { DriftingGround } from './DriftingGround';
+import { LessonCelebration, lessonCelebrationMs } from './LessonCelebration';
 import { AudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 import { reviewNoticeText, type ReviewNotice } from '../lib/themes/notice';
@@ -414,8 +415,8 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
   const progress = lesson ? Math.min(total, question ? questionPosition : answeredCount(lesson)) : 0;
   useEffect(() => {
     if (!isComplete || extendedStreak === null) return;
-    const frame = requestAnimationFrame(() => setStreakMomentShown(true));
-    return () => cancelAnimationFrame(frame);
+    const timer = window.setTimeout(() => setStreakMomentShown(true), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : lessonCelebrationMs);
+    return () => window.clearTimeout(timer);
   }, [extendedStreak, isComplete]);
 
   const presentedAsListening = Boolean(question && question.question_type === 'listening' && question.audio_clip_path && !unheardQuestionIds.includes(question.id));
@@ -498,6 +499,7 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
       {!loading && !error && lesson && !isComplete && !question && <div className="lesson-state" role="status"><p>This Lesson has no available questions.</p><button className="secondary-button" type="button" onClick={onExit}>Back to Lessons</button></div>}
       {!loading && !error && lesson && isComplete && <section className="lesson-complete" aria-labelledby="lesson-complete-heading">
         <DriftingGround />
+        <LessonCelebration />
         <h1 id="lesson-complete-heading">Lesson complete</h1>
         <p className="lesson-score">{lesson.correct_count ?? 0}/{total} · {percentage(lesson)}%</p>
         <div aria-atomic="true" className="lesson-streak-region" role="status">

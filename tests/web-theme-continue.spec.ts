@@ -56,6 +56,44 @@ test.describe('web Theme continuation', () => {
     await expect(continueCard(page)).toHaveCount(0);
   });
 
+  test('with Theme Access but no Theme, Lessons shows no Theme tile and the home page offers Start a Theme', async ({ page }) => {
+    const paid = await registerThemeLearner('theme-tile-paid', { access: true });
+    await signIn(page, paid.account);
+    await expect(page.locator('[data-ui="theme-start-link"]').getByRole('link', { name: 'Start a Theme' })).toHaveAttribute('href', '/lessons/theme');
+    await page.goto('/lessons');
+    await expect(page.locator('[data-ui="lesson-tile-vocabulary"]')).toBeVisible();
+    await expect(page.locator('[data-ui="lesson-tile-theme"]')).toHaveCount(0);
+  });
+
+  test('without Theme Access and without a Theme there is neither a Theme tile nor Start a Theme', async ({ page }) => {
+    const unpaid = await registerThemeLearner('theme-tile-unpaid', { access: false });
+    await signIn(page, unpaid.account);
+    await expect(page.locator('[data-ui="dynamic-lesson-request"]')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-ui="theme-start-link"]')).toHaveCount(0);
+    await page.goto('/lessons');
+    await expect(page.locator('[data-ui="lesson-tile-vocabulary"]')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-ui="lesson-tile-theme"]')).toHaveCount(0);
+  });
+
+  test('Lessons offers to continue an existing Theme from its tile, also after Theme Access is lost', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-tile-continue', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    await discardLesson(learner, created.lesson.id);
+    revokeThemeAccess(learner.userId);
+    await signIn(page, learner.account);
+    await page.goto('/lessons');
+
+    const tile = page.locator('[data-ui="lesson-tile-theme"]');
+    await expect(tile).toHaveRole('button');
+    await expect(tile.getByRole('heading', { name: 'Continue: Trains' })).toBeVisible();
+    await expect(tile).toContainText('Keep learning Spanish with Trains.');
+    await tile.click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}\?notice=theme-access$/);
+    await expect(page.locator('.lesson-scope').first()).toHaveText('Library · Trains');
+  });
+
   test('My library marks Theme Libraries and offers Continue on each', async ({ page }) => {
     const learner = await registerThemeLearner('theme-continue-library', { access: true });
     const trains = await createTheme(learner, 'Trains', 'Night trains');

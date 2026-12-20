@@ -20,7 +20,7 @@ import { ExtensionRecommendation } from './ExtensionRecommendation';
 import { LessonHistory } from './LessonHistory';
 import { LearningMaterials } from './LearningMaterials';
 import { DynamicLessonRequest } from './DynamicLessonRequest';
-import { ThemeContinueCard } from './ThemeContinueCard';
+import { ThemeContinueCard, ThemeContinueTile, ThemeStartLink } from './ThemeContinueCard';
 import { ThemeCreator } from './ThemeCreator';
 import { VocabularyProgressPlaque } from './VocabularyProgressPlaque';
 import { VocabularyProgressSurface } from './VocabularyProgressSurface';
@@ -478,6 +478,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           {activeSection === 'Dynamic Lesson' && <>
             <ThemeContinueCard key={`theme-continue-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} activeLessonId={lessonLoading ? null : activeLesson?.id ?? null} />
             <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
+            <ThemeStartLink />
             <ExtensionRecommendation extensionId={extensionId} />
           </>}
           {activeSection === 'Theme' && <ThemeCreator key={`theme-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} activeLessonId={activeLesson?.id ?? null} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />}
@@ -500,11 +501,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               <p>Practise the Senses you have already captured in this Learning Language.</p>
               <p className="lesson-tile-state">{vocabularyTileState}</p>
             </Link>
-            <Link className="lesson-tile" data-ui="lesson-tile-theme" href="/lessons/theme" aria-disabled={lessonInProgress || undefined} tabIndex={lessonInProgress ? -1 : undefined}>
-              <h2>Theme</h2>
-              <p>Learn through something you love. Lexync builds a Library for it and a first Lesson of new words.</p>
-              <p className="lesson-tile-state">{lessonInProgress ? 'Finish the Lesson in progress first' : 'Start a Theme'}</p>
-            </Link>
+            <ThemeContinueTile key={`theme-tile-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} activeLessonId={lessonLoading ? null : activeLesson?.id ?? null} languageName={languageName(displayedLanguage.languageTag)} />
             <Link className="lesson-tile" data-ui="lesson-tile-history" href="/lessons/history">
               <h2>History</h2>
               <p>Everything you have practised in this Learning Language, and how it went.</p>

@@ -63,11 +63,9 @@ body::before { position: fixed; z-index: -1; inset: 0; background: var(--web-gro
 .drifting-shape-deep { top: -12vmax; left: -10vmax; width: 52vmax; height: 46vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--lexync-color-brand-deep) 6%, transparent), transparent); }
 .drifting-shape-violet { right: -14vmax; bottom: -16vmax; width: 58vmax; height: 50vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--lexync-color-brand-primary) 9%, transparent), transparent); animation-name: drifting-shape-violet-drift; animation-duration: 36s; }
 .drifting-shape-ember { top: 38%; left: 46%; width: 34vmax; height: 30vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--lexync-color-ember-readable) 9%, transparent), transparent); animation-name: drifting-shape-ember-drift; animation-duration: 24s; }
-.drifting-shape-glass { top: 14%; right: 12%; width: 18vmax; height: 18vmax; border: var(--lexync-border-hairline) solid var(--web-glass-border); background: linear-gradient(150deg, color-mix(in srgb, var(--lexync-color-brand-primary) 10%, transparent), color-mix(in srgb, var(--lexync-color-brand-deep) 3%, transparent)); box-shadow: var(--web-glass-highlight); animation-name: drifting-shape-glass-drift; animation-duration: 32s; }
 @keyframes drifting-shape-deep-drift { to { transform: translate3d(9vmax, 7vmax, 0) rotate(24deg) scale(1.08); } }
 @keyframes drifting-shape-violet-drift { to { transform: translate3d(-10vmax, -6vmax, 0) rotate(-30deg) scale(.94); } }
 @keyframes drifting-shape-ember-drift { to { transform: translate3d(-14vmax, 6vmax, 0) rotate(40deg) scale(1.12); } }
-@keyframes drifting-shape-glass-drift { to { transform: translate3d(-8vmax, 10vmax, 0) rotate(-18deg); } }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .drifting-ground { display: none; } }
 a { color: inherit; }
 h1, h2, h3, h4, p { overflow-wrap: anywhere; }
@@ -329,6 +327,10 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .lesson-tile .lesson-tile-state { margin-top: auto; color: var(--web-primary-active); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); }
 .lesson-tile[aria-disabled='true'] { pointer-events: none; background: var(--web-dim); box-shadow: var(--lexync-elevation-none); }
 .lesson-tile[aria-disabled='true'] .lesson-tile-state { color: var(--web-muted); }
+button.lesson-tile { width: 100%; font: inherit; text-align: start; cursor: pointer; }
+button.lesson-tile:disabled { cursor: default; background: var(--web-dim); box-shadow: var(--lexync-elevation-none); }
+button.lesson-tile:disabled .lesson-tile-state { color: var(--web-muted); }
+.lesson-tile-wide { grid-column: 1 / -1; }
 .progress-plaque { position: relative; margin-top: 2rem; }
 .progress-plaque + .lesson-progress-banner, .progress-plaque + .lesson-tiles { margin-top: 1.5rem; }
 .progress-plaque-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: -.6rem -.6rem -.6rem 0; }
@@ -365,6 +367,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; border
 .progress-collection-list { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
 .progress-collection { display: grid; gap: .9rem; padding: 1.15rem 1.25rem; border: var(--lexync-border-hairline) solid var(--web-line); border-radius: var(--lexync-radius-lg); background: var(--web-surface); box-shadow: var(--web-lift-low); }
 
+.theme-start-link { width: min(100%, 44rem); margin: 1.5rem auto 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); text-align: center; }
 .theme-continue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; width: min(100%, 44rem); margin: 0 auto 2rem; padding: 1.25rem 1.5rem; border: var(--lexync-border-hairline) solid var(--web-glass-border); border-radius: var(--lexync-radius-xl); background: var(--web-surface); box-shadow: var(--web-lift-low), var(--web-glass-highlight); }
 .theme-continue-text { display: grid; flex: 1 1 16rem; gap: .3rem; min-width: 0; }
 .theme-continue h2 { margin: 0; font-family: var(--lexync-type-family-display); font-size: var(--lexync-type-size-xl); font-weight: var(--lexync-type-weight-bold); letter-spacing: var(--lexync-type-tracking-tight); overflow-wrap: anywhere; text-wrap: balance; }
@@ -717,7 +720,7 @@ html:has(.lesson-footer) { scroll-padding-bottom: 7rem; }
 .lesson-state p { margin: 0; }
 .lesson-state .secondary-button { width: fit-content; }
 .lesson-error { color: var(--lexync-color-danger); }
-.lesson-complete { align-self: center; width: min(100%, 48rem); padding: 4rem 0; }
+.lesson-complete { align-self: center; width: min(100%, 48rem); padding: 4rem 0; overflow-x: clip; }
 .lesson-score { display: inline-block; margin: 1.25rem 0 0; padding: .35rem .7rem; border: var(--web-outline); background: var(--web-primary); color: var(--lexync-color-white); font-family: var(--lexync-type-family-body); font-size: var(--lexync-type-size-2xl); font-weight: var(--lexync-type-weight-bold); font-variant-numeric: tabular-nums; box-shadow: var(--web-lift); }
 .lesson-missed { display: grid; gap: 1rem; margin-top: 3rem; padding-top: 1.5rem; border-top: var(--web-outline); }
 .lesson-missed h2 { margin: 0; font-family: var(--lexync-type-family-display); font-size: var(--lexync-type-size-xl); letter-spacing: var(--lexync-type-tracking-tight); }
@@ -727,6 +730,37 @@ html:has(.lesson-footer) { scroll-padding-bottom: 7rem; }
 .lesson-missed-item p:not(:first-child) { color: var(--web-muted); font-size: var(--lexync-type-size-sm); }
 .lesson-missed-item span { display: inline-block; min-width: 4.5rem; color: var(--web-ink); font-weight: var(--lexync-type-weight-semibold); }
 .lesson-complete-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+.lesson-celebration { position: relative; display: grid; place-items: end center; width: 7rem; height: 7.5rem; margin-bottom: 1.25rem; pointer-events: none; }
+.lesson-celebration-fox { position: relative; z-index: 1; display: block; width: 6rem; height: 6rem; transform-origin: 50% 100%; animation: lesson-fox-jump 900ms var(--lexync-motion-easing-out) both; }
+.lesson-celebration-shadow { position: absolute; bottom: -.35rem; left: 50%; width: 4.5rem; height: .6rem; margin-left: -2.25rem; border-radius: 50%; background: color-mix(in srgb, var(--web-ink) 14%, transparent); animation: lesson-fox-shadow 900ms var(--lexync-motion-easing-out) both; }
+.lesson-celebration-confetti { position: absolute; top: 45%; left: 50%; width: 0; height: 0; }
+.lesson-confetti { position: absolute; top: 0; left: 0; display: block; opacity: 0; animation: lesson-confetti-burst 1000ms cubic-bezier(.16, 1, .3, 1) var(--confetti-delay) both; }
+.lesson-confetti-chip { width: .5rem; height: .5rem; margin: -.25rem; border-radius: 2px; }
+.lesson-confetti-strip { width: .3rem; height: .8rem; margin: -.4rem -.15rem; border-radius: 1px; }
+.lesson-confetti-violet { background: var(--lexync-color-brand-primary); }
+.lesson-confetti-violet-soft { background: color-mix(in srgb, var(--lexync-color-brand-primary) 55%, var(--lexync-color-white)); }
+.lesson-confetti-ember { background: var(--lexync-color-ember-readable); }
+.lesson-confetti-ink { background: var(--web-ink); }
+@keyframes lesson-fox-jump {
+  0% { transform: translateY(0) scale(1.08, .86); }
+  18% { transform: translateY(0) scale(.94, 1.08); }
+  48% { transform: translateY(-2.25rem) scale(.98, 1.03) rotate(-4deg); }
+  76% { transform: translateY(0) scale(1.06, .92); }
+  100% { transform: none; }
+}
+@keyframes lesson-fox-shadow { 0%, 18%, 76%, 100% { transform: none; opacity: 1; } 48% { transform: scale(.55); opacity: .45; } }
+@keyframes lesson-confetti-burst {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(.4); }
+  12% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--confetti-x), calc(var(--confetti-y) + 2.5rem)) rotate(var(--confetti-spin)) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-celebration-fox { animation: lesson-fox-fade var(--lexync-motion-duration-slow) linear both !important; animation-duration: var(--lexync-motion-duration-slow) !important; }
+  .lesson-celebration-shadow { animation: none; }
+  .lesson-celebration-confetti { display: none; }
+}
+@keyframes lesson-fox-fade { from { opacity: 0; } }
 
 @media (max-width: 44rem) {
   .lesson-header { padding-right: 1rem; padding-left: 1rem; }

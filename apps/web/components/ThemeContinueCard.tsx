@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -26,11 +27,9 @@ function parseContinuation(value: unknown): ThemeContinuation | null {
   };
 }
 
-export function ThemeContinueCard({ learningLanguageId, activeLessonId }: { learningLanguageId: string; activeLessonId: string | null }) {
+function useThemeContinuation(learningLanguageId: string, activeLessonId: string | null) {
   const router = useRouter();
   const online = useOnlineStatus();
-  const headingId = useId();
-  const reasonId = useId();
   const [theme, setTheme] = useState<ThemeContinuation | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
@@ -44,10 +43,7 @@ export function ThemeContinueCard({ learningLanguageId, activeLessonId }: { lear
     return () => { active = false; };
   }, [learningLanguageId, activeLessonId]);
 
-  if (!theme) return null;
-  if (proposal) return <ThemeProposal proposal={proposal} onProposal={setProposal} />;
-
-  const resuming = theme.activeLessonId !== null && theme.activeLessonId === activeLessonId;
+  const resuming = theme !== null && theme.activeLessonId !== null && theme.activeLessonId === activeLessonId;
   const blocked = activeLessonId !== null && !resuming;
 
   async function continueTheme() {
@@ -68,6 +64,17 @@ export function ThemeContinueCard({ learningLanguageId, activeLessonId }: { lear
     router.push(result.path);
   }
 
+  return { theme, online, starting, error, proposal, setProposal, resuming, blocked, continueTheme };
+}
+
+export function ThemeContinueCard({ learningLanguageId, activeLessonId }: { learningLanguageId: string; activeLessonId: string | null }) {
+  const headingId = useId();
+  const reasonId = useId();
+  const { theme, online, starting, error, proposal, setProposal, resuming, blocked, continueTheme } = useThemeContinuation(learningLanguageId, activeLessonId);
+
+  if (!theme) return null;
+  if (proposal) return <ThemeProposal proposal={proposal} onProposal={setProposal} />;
+
   return <section className="theme-continue" data-ui="theme-continue" aria-labelledby={headingId}>
     <div className="theme-continue-text">
       <h2 id={headingId}>Continue: {theme.name}</h2>
@@ -79,4 +86,36 @@ export function ThemeContinueCard({ learningLanguageId, activeLessonId }: { lear
     </button>
     {error && <p className="form-notice error theme-continue-error" role="alert">{error}</p>}
   </section>;
+}
+
+export function ThemeContinueTile({ learningLanguageId, activeLessonId, languageName }: { learningLanguageId: string; activeLessonId: string | null; languageName: string }) {
+  const { theme, online, starting, error, proposal, setProposal, resuming, blocked, continueTheme } = useThemeContinuation(learningLanguageId, activeLessonId);
+
+  if (!theme) return null;
+  if (proposal) return <div className="lesson-tile-wide"><ThemeProposal proposal={proposal} onProposal={setProposal} /></div>;
+
+  const state = starting ? 'Opening Lesson…' : blocked ? 'Finish the Lesson in progress first' : !online ? 'Available when you are back online' : resuming ? 'Resume Lesson' : 'Continue';
+  return <>
+    <button className="lesson-tile" type="button" data-ui="lesson-tile-theme" disabled={!online || blocked || starting} onClick={() => void continueTheme()}>
+      <h2>Continue: {theme.name}</h2>
+      <p>Keep learning {languageName} with {theme.name}.{theme.nextPosition ? ` Next: ${theme.nextPosition}` : ''}</p>
+      <p className="lesson-tile-state">{state}</p>
+    </button>
+    {error && <p className="form-notice error lesson-tile-wide" role="alert">{error}</p>}
+  </>;
+}
+
+export function ThemeStartLink() {
+  const [access, setAccess] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.rpc('has_theme_access').then(({ data, error }) => {
+      if (active) setAccess(!error && data === true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  if (!access) return null;
+  return <p className="theme-start-link" data-ui="theme-start-link">Learn through something you love. <Link className="text-link" href="/lessons/theme">Start a Theme</Link></p>;
 }

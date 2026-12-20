@@ -24,8 +24,8 @@ test.describe('web Theme', () => {
     test.setTimeout(90_000);
     const learner = await registerThemeLearner('theme-create', { access: true });
     await signIn(page, learner.account);
-    await page.goto('/lessons');
-    await page.locator('[data-ui="lesson-tile-theme"]').click();
+    await expect(page.locator('[data-ui="lesson-tile-theme"]')).toHaveCount(0);
+    await page.locator('[data-ui="theme-start-link"]').getByRole('link', { name: 'Start a Theme' }).click();
     await expect(page).toHaveURL('/lessons/theme');
 
     await themeCreator(page).getByLabel('Describe your Theme').fill('travelling by train');
