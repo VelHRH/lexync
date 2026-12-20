@@ -52,7 +52,7 @@ export function Fox({ className, accessories = {} }: { className?: string; acces
   </svg>;
 }
 
-export function FoxLoader({ size = 'large' }: { size?: 'large' | 'small' }) {
+export function FoxLoader({ size = 'large', accessories }: { size?: 'large' | 'small'; accessories?: FoxAccessories }) {
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
@@ -61,6 +61,6 @@ export function FoxLoader({ size = 'large' }: { size?: 'large' | 'small' }) {
   }, []);
 
   return <span className={`fox-loader-slot fox-loader-${size}`} aria-hidden="true">
-    {shown && <span className="fox-loader" data-ui="fox-loader" aria-hidden="true"><Fox /></span>}
+    {shown && <span className="fox-loader" data-ui="fox-loader" aria-hidden="true"><Fox accessories={accessories} /></span>}
   </span>;
 }

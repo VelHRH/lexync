@@ -31,6 +31,8 @@ async function registerLearner() {
     });
     if (captureError) throw captureError;
   }
+  const { error: equipError } = await client.rpc('equip_accessory', { p_accessory_id: 'knitted_scarf' });
+  if (equipError) throw equipError;
   return account;
 }
 
@@ -75,6 +77,7 @@ test.describe('Lesson completion celebration', () => {
     await expect(celebration(page)).toBeVisible();
     await expect(celebration(page)).toHaveAttribute('aria-hidden', 'true');
     await expect(celebration(page).locator('.companion-fox')).toHaveCount(1);
+    await expect(celebration(page).locator('.companion-fox [data-accessory="knitted_scarf"]')).toHaveCount(1);
     const names = await animationNames(page);
     expect(names).toContain('lesson-fox-jump');
     expect(names).toContain('lesson-confetti-burst');

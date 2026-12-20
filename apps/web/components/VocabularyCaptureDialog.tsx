@@ -9,7 +9,7 @@ import { captureEntry, captureLibraryId } from '../lib/libraryChanges';
 import { changeLibrary, fetchLibraries, librarySnapshot, refreshLibrary, type LibrarySummary } from '../lib/libraryStore';
 import { normalizeSearchText } from '../lib/searchText';
 import { supabase } from '../lib/supabase';
-import { FoxLoader } from '@lexync/design-system/fox-loader';
+import { CompanionLoader } from './Companion';
 import { SearchablePicker } from './SearchablePicker';
 import { listNames } from './VocabularyEntryMoveDialog';
 import { VocabularyCaptureAudioRecorder, currentAudioClip, storeAudioClip, useAudioClipRecorder, type AudioClipRecording } from './VocabularyAudioClip';
@@ -265,7 +265,7 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
           disabled={!online || saving}
         />}
         <VocabularyCaptureAudioRecorder busy={saving} online={online} recorder={recorder} />
-        {saving && <p className="form-notice vocabulary-capture-pending" role="status"><FoxLoader size="small" />Saving “{expression}”{recorder.preview ? ' and its recording' : ''}…</p>}
+        {saving && <p className="form-notice vocabulary-capture-pending" role="status"><CompanionLoader size="small" />Saving “{expression}”{recorder.preview ? ' and its recording' : ''}…</p>}
         {notice && <p className="form-notice error" role="alert">{notice}</p>}
         <div className="vocabulary-editor-actions">
           <button className="primary-button" type="submit" disabled={saving || !online}>{saving ? 'Saving…' : 'Save Vocabulary Entry'}</button>
