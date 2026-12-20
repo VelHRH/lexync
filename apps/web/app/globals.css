@@ -38,7 +38,7 @@
   --web-measure: 64rem;
   --web-edge: var(--lexync-elevation-edge);
   --web-brand-deep: var(--lexync-color-brand-deep);
-  --web-fox-coat: var(--lexync-color-brand-deep);
+  --web-fox-coat: var(--lexync-fox-coat);
   --web-fox-trim: var(--lexync-color-ground);
   --web-fox-shade: var(--lexync-color-ink);
   --web-fox-knit: var(--lexync-color-brand-primary);
@@ -979,10 +979,10 @@ h1, h2, h3, h4,
   :root[data-theme='light'] .brand-artwork:not(.brand-artwork-fixed) img { content: url('/brand/mark-dark-on-light.png'); }
 }
 
-:root[data-theme='dark'] { --web-fox-coat: var(--lexync-color-ink); --web-fox-shade: var(--lexync-color-ground); }
+:root[data-theme='dark'] { --web-fox-shade: var(--lexync-color-ground); }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --web-fox-coat: var(--lexync-color-ink); --web-fox-shade: var(--lexync-color-ground); }
+  :root:not([data-theme='light']) { --web-fox-shade: var(--lexync-color-ground); }
 }
 
 .library-toolbar { align-items: flex-end; gap: 1rem 1.5rem; }
