@@ -134,7 +134,7 @@ The part of the Learner's profile where they name their Companion and put owned 
 
 ## Author page
 
-The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank, earned Library Achievements (Published Libraries and Library adds, with the date each tier was earned) and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress, progress toward an Achievement tier, Own words, Completed Lessons or Longest Daily Streak Achievements, or private Libraries.
+The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank, earned Library Achievements (Published Libraries and Library adds, with the date each tier was earned), the Companion as it is dressed, with its name if set, and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress, progress toward an Achievement tier, Own words, Completed Lessons or Longest Daily Streak Achievements, the Accessories the Companion owns but does not wear, or private Libraries. A worn Accessory may hint at the Achievement tier behind it; the Learner chooses what the Companion wears, so that is their choice to display.
 
 ## Default Library
 
