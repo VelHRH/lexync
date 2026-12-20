@@ -1333,6 +1333,9 @@ h1, h2, h3, h4,
 .accessory-glint { stroke: var(--lexync-color-white); stroke-opacity: .7; stroke-width: 1.2; }
 .accessory-monocle { stroke-width: 2.2; }
 .accessory-chain { stroke-dasharray: 1.4 1.3; stroke-width: 1; }
+.accessory-stalk { fill: none; stroke: var(--web-fox-knit); stroke-linecap: round; stroke-width: 2; }
+.accessory-cord { fill: none; stroke: var(--web-fox-trim); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.1; }
+.accessory-trim { fill: var(--web-fox-trim); }
 
 .sidebar-companion-streak { display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .sidebar-companion-streak .daily-streak, .sidebar-companion-streak .daily-streak-loading { flex: 1 1 auto; min-width: 0; }

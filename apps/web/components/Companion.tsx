@@ -52,12 +52,79 @@ function Monocle() {
   </g>;
 }
 
+function Beret() {
+  return <g className="accessory" data-accessory="beret">
+    <path className="accessory-knit" d="M-16.4 -2.2Q-19.2 -9.4 -8.2 -12.6Q5 -15.8 15.8 -10.2Q20.6 -7.4 17.8 -3.2Q15.2 -.2 9 -1Q0 -2.6 -9.2 -.8Q-14.8 .2 -16.4 -2.2Z" />
+    <path className="accessory-knit-rib" d="M-14.6 -2.6Q0 -5.4 15.6 -3.2" />
+    <path className="accessory-stalk" d="M1.4 -13.6L2.6 -17.2" />
+  </g>;
+}
+
+function KnitBeanie() {
+  return <g className="accessory" data-accessory="knit_beanie">
+    <path className="accessory-knit" d="M-13.2 -5Q-13.6 -19.4 0 -19.8Q13.6 -19.4 13.2 -5Z" />
+    <circle className="accessory-knit" cx="0" cy="-21.6" r="3.8" />
+    <path className="accessory-knit" d="M-15 -5.4Q0 -8.6 15 -5.4L15.4 .6Q0 -2.6 -15.4 .6Z" />
+    <g className="accessory-knit-rib">
+      <path d="M-10.6 -6.2L-10.8 -.6M-5.4 -7.2L-5.5 -1.6M0 -7.4V-1.8M5.4 -7.2L5.5 -1.6M10.6 -6.2L10.8 -.6" />
+      <path d="M-6.6 -11.4Q0 -13.2 6.6 -11.4" />
+    </g>
+  </g>;
+}
+
+function TopHat() {
+  return <g className="accessory" data-accessory="top_hat">
+    <path className="accessory-knit" d="M-10.4 -2.6L-11.6 -24.4Q-11.6 -25.8 -10 -25.8H10Q11.6 -25.8 11.6 -24.4L10.4 -2.6Z" />
+    <path className="accessory-shade" d="M-10.7 -7.4L-10.9 -11.4H10.9L10.7 -7.4Z" />
+    <path className="accessory-knit" d="M-18.6 -.6Q-19 -3.8 -12.4 -3.6H12.4Q19 -3.8 18.6 -.6Q17.8 1.2 12.2 .8H-12.2Q-17.8 1.2 -18.6 -.6Z" />
+    <path className="accessory-knit-rib" d="M-12.4 -3.6H12.4" />
+  </g>;
+}
+
+function Cap() {
+  return <g className="accessory" data-accessory="cap">
+    <path className="accessory-knit" d="M6.6 -3.6Q16.4 -6.4 25.6 -2.6Q27.2 -1.4 25.2 .2Q16.4 1.8 6.4 .2Z" />
+    <path className="accessory-knit" d="M-13.4 -1.2Q-14.4 -16.8 0 -17.2Q14.4 -16.8 13.4 -1.2Q0 -4.4 -13.4 -1.2Z" />
+    <path className="accessory-knit-rib" d="M0 -17V-3.2M-7 -15.2Q-8.6 -9.4 -8.4 -2.2M7 -15.2Q8.6 -9.4 8.4 -2.2M10.4 -2.6Q12 -1.6 13.2 -1.4" />
+    <circle className="accessory-shade" cx="0" cy="-17.6" r="1.8" />
+  </g>;
+}
+
+function Mortarboard() {
+  return <g className="accessory" data-accessory="mortarboard">
+    <path className="accessory-knit" d="M-11.6 -8.4V-.4Q0 -3.6 11.6 -.4V-8.4Z" />
+    <path className="accessory-knit-rib" d="M-11.6 -6.4Q0 -3.6 11.6 -6.4" />
+    <path className="accessory-knit" d="M-22 -10.6L0 -16.8L22 -10.6L0 -4.4Z" />
+    <path className="accessory-cord" d="M0 -10.6L15.8 -8.2V2.4" />
+    <path className="accessory-trim" d="M14.4 1.6H17.2L18.2 8.4H13.4Z" />
+    <circle className="accessory-trim" cx="0" cy="-10.6" r="1.4" />
+  </g>;
+}
+
+function Crown() {
+  return <g className="accessory" data-accessory="crown">
+    <path className="accessory-knit" d="M-12.8 .2L-14.6 -15L-7.2 -8.4L0 -18.4L7.2 -8.4L14.6 -15L12.8 .2Q0 -2.4 -12.8 .2Z" />
+    <circle className="accessory-knit" cx="-14.6" cy="-16" r="1.8" />
+    <circle className="accessory-knit" cx="0" cy="-19.6" r="1.8" />
+    <circle className="accessory-knit" cx="14.6" cy="-16" r="1.8" />
+    <circle className="accessory-trim" cx="-6.4" cy="-3.8" r="1.3" />
+    <circle className="accessory-trim" cx="0" cy="-4.4" r="1.5" />
+    <circle className="accessory-trim" cx="6.4" cy="-3.8" r="1.3" />
+  </g>;
+}
+
 const accessoryArt: Record<string, { name: string; art: ReactNode }> = {
   knitted_scarf: { name: 'Knitted scarf', art: <KnittedScarf /> },
   round_glasses: { name: 'Round glasses', art: <RoundGlasses /> },
   half_moon_glasses: { name: 'Half-moon glasses', art: <HalfMoonGlasses /> },
   sunglasses: { name: 'Sunglasses', art: <Sunglasses /> },
   monocle: { name: 'Monocle', art: <Monocle /> },
+  beret: { name: 'Beret', art: <Beret /> },
+  knit_beanie: { name: 'Knit beanie', art: <KnitBeanie /> },
+  top_hat: { name: 'Top hat', art: <TopHat /> },
+  cap: { name: 'Cap', art: <Cap /> },
+  mortarboard: { name: 'Mortarboard', art: <Mortarboard /> },
+  crown: { name: 'Crown', art: <Crown /> },
 };
 
 function dressed(equipped: Partial<Record<AccessorySlot, string>>): FoxAccessories {
