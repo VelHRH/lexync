@@ -1336,6 +1336,11 @@ h1, h2, h3, h4,
 .accessory-stalk { fill: none; stroke: var(--web-fox-knit); stroke-linecap: round; stroke-width: 2; }
 .accessory-cord { fill: none; stroke: var(--web-fox-trim); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.1; }
 .accessory-trim { fill: var(--web-fox-trim); }
+.accessory-ruffle { fill: var(--web-fox-trim); stroke: var(--web-fox-knit); stroke-linejoin: round; stroke-width: .9; }
+.accessory-silver { fill: var(--lexync-color-ink-muted); }
+.accessory-gold { fill: var(--lexync-color-ember-readable); }
+.accessory-engraving { fill: none; stroke: var(--web-fox-trim); stroke-opacity: .8; stroke-width: .8; }
+.accessory-whisker { fill: var(--web-fox-trim); }
 
 .sidebar-companion-streak { display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .sidebar-companion-streak .daily-streak, .sidebar-companion-streak .daily-streak-loading { flex: 1 1 auto; min-width: 0; }
