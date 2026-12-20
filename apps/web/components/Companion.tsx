@@ -113,6 +113,124 @@ function Crown() {
   </g>;
 }
 
+function BowTie() {
+  return <g className="accessory" data-accessory="bow_tie">
+    <path className="accessory-knit" d="M-2 1.6Q-6.4 -1.8 -10.2 -.8Q-11.8 3 -10.2 6.8Q-6.4 7.8 -2 4.4Z" />
+    <path className="accessory-knit" d="M2 1.6Q6.4 -1.8 10.2 -.8Q11.8 3 10.2 6.8Q6.4 7.8 2 4.4Z" />
+    <rect className="accessory-knit" x="-2.6" y=".6" width="5.2" height="4.8" rx="1.2" />
+    <path className="accessory-knit-rib" d="M-2.6 2.2L-7.6 1.2M-2.6 3.8L-7.6 4.8M2.6 2.2L7.6 1.2M2.6 3.8L7.6 4.8" />
+  </g>;
+}
+
+function Tie() {
+  return <g className="accessory" data-accessory="tie">
+    <path className="accessory-knit" d="M-2.2 4.4H2.2L4.2 13.8L0 17.8L-4.2 13.8Z" />
+    <path className="accessory-knit" d="M-3.4 -.4H3.4L2.2 4.6H-2.2Z" />
+    <path className="accessory-knit-rib" d="M-2.6 7.6L2.8 5.8M-3.4 11.4L3.6 9M-3.4 15L3.8 12.4" />
+  </g>;
+}
+
+function Bandana() {
+  return <g className="accessory" data-accessory="bandana">
+    <path className="accessory-knit" d="M-17.4 -4.8Q0 2.2 17.4 -4.8L16.8 .6Q8.4 4.6 0 16.2Q-8.4 4.6 -16.8 .6Z" />
+    <path className="accessory-knit-rib" d="M-15.4 .2Q0 5.4 15.4 .2" />
+    <g className="accessory-trim">
+      <circle cx="-4.4" cy="6.8" r=".9" />
+      <circle cx="4.4" cy="6.8" r=".9" />
+      <circle cx="0" cy="10.4" r=".9" />
+      <circle cx="-9.6" cy="3.6" r=".9" />
+      <circle cx="9.6" cy="3.6" r=".9" />
+    </g>
+  </g>;
+}
+
+function StripedScarf() {
+  return <g className="accessory" data-accessory="striped_scarf" transform="scale(-1 1)">
+    <path className="accessory-knit" d="M-17.5 -6.2Q0 3.2 17.5 -6.2L18.6 -.4Q0 9.4 -18.6 -.4Z" />
+    <path className="accessory-knit" d="M5.2 3.4L11.6 3L14.4 15.6Q14.6 16.6 13.6 16.8L8.4 17.6Q7.4 17.7 7.2 16.7Z" />
+    <g className="accessory-trim">
+      <path d="M-10.6 -2.8L-7.6 -2.2L-8 3.8L-11.2 3Z" />
+      <path d="M-1.5 -1.6H1.5L1.5 4.6H-1.5Z" />
+      <path d="M7.6 -2.2L10.6 -2.8L11.2 3L8 3.8Z" />
+      <path d="M5.9 7.2L12.6 6.6L13.1 9L6.3 9.8Z" />
+      <path d="M6.6 12.2L13.6 11.4L14.1 13.8L6.9 14.8Z" />
+    </g>
+    <path className="accessory-knit-rib" d="M8.6 17.6L8.2 20M10.8 17.3L10.6 19.8M13 17L13.2 19.4" />
+  </g>;
+}
+
+function Jabot() {
+  return <g className="accessory" data-accessory="jabot">
+    <path className="accessory-knit" d="M-12.4 -3.8Q0 1.6 12.4 -3.8L12.8 -1Q0 4.6 -12.8 -1Z" />
+    <g className="accessory-ruffle">
+      <path d="M-2.8 2H2.8L5.2 6.4Q2.6 7.8 0 6.6Q-2.6 7.8 -5.2 6.4Z" />
+      <path d="M-3.6 6.2H3.6L6.4 10.8Q3.2 12.4 0 11Q-3.2 12.4 -6.4 10.8Z" />
+      <path d="M-4.4 10.6H4.4L7.4 15.4Q3.7 17.2 0 15.6Q-3.7 17.2 -7.4 15.4Z" />
+    </g>
+    <circle className="accessory-knit" cx="0" cy="2.4" r="1.6" />
+  </g>;
+}
+
+function BoloTie() {
+  return <g className="accessory" data-accessory="bolo_tie">
+    <path className="accessory-cord" d="M-11.4 -3.4Q-4.4 2.4 -1 3.6M11.4 -3.4Q4.4 2.4 1 3.6M-1.2 7.4L-2.2 14.6M1.2 7.4L2.2 14.6" />
+    <path className="accessory-trim" d="M-3.2 14.2H-1.2L-1.4 17.8Q-2.2 18.4 -3 17.8Z" />
+    <path className="accessory-trim" d="M1.2 14.2H3.2L3 17.8Q2.2 18.4 1.4 17.8Z" />
+    <ellipse className="accessory-knit" cx="0" cy="5" rx="3.8" ry="4.4" />
+    <ellipse className="accessory-trim" cx="0" cy="5" rx="1.8" ry="2.2" />
+  </g>;
+}
+
+function MedalRibbon() {
+  return <>
+    <path className="accessory-knit" d="M-10.4 -3.6L-5.8 -4.6L1.4 5.6L-1.4 6.8Z" />
+    <path className="accessory-knit" d="M10.4 -3.6L5.8 -4.6L-1.4 5.6L1.4 6.8Z" />
+  </>;
+}
+
+function SilverMedal() {
+  return <g className="accessory" data-accessory="silver_medal">
+    <MedalRibbon />
+    <circle className="accessory-trim" cx="0" cy="10.6" r="5.8" />
+    <circle className="accessory-silver" cx="0" cy="10.6" r="4.4" />
+    <circle className="accessory-engraving" cx="0" cy="10.6" r="2.5" />
+  </g>;
+}
+
+function GoldMedal() {
+  return <g className="accessory" data-accessory="gold_medal">
+    <MedalRibbon />
+    <circle className="accessory-trim" cx="0" cy="10.6" r="5.8" />
+    <circle className="accessory-gold" cx="0" cy="10.6" r="4.4" />
+    <path className="accessory-trim" d="M0 7.7L.85 9.5L2.8 9.65L1.3 10.9L1.75 12.85L0 11.75L-1.75 12.85L-1.3 10.9L-2.8 9.65L-.85 9.5Z" />
+  </g>;
+}
+
+function ToothbrushMoustache() {
+  return <g className="accessory" data-accessory="toothbrush_moustache">
+    <path className="accessory-whisker" d="M-3.6 2.6H3.6Q4.6 2.6 4.6 3.6V4.6Q4.6 5.8 3.4 5.6Q0 5 -3.4 5.6Q-4.6 5.8 -4.6 4.6V3.6Q-4.6 2.6 -3.6 2.6Z" />
+  </g>;
+}
+
+function HorseshoeMoustache() {
+  return <g className="accessory" data-accessory="horseshoe_moustache">
+    <path className="accessory-whisker" d="M-5.4 3.2Q0 1.6 5.4 3.2Q7.2 3.8 7 5.8L6.4 10.4Q6.2 10.9 5.8 10.4L4.8 6Q0 5.2 -4.8 6L-5.8 10.4Q-6.2 10.9 -6.4 10.4L-7 5.8Q-7.2 3.8 -5.4 3.2Z" />
+  </g>;
+}
+
+function CurledMoustache() {
+  return <g className="accessory" data-accessory="curled_moustache">
+    <path className="accessory-whisker" d="M0 3Q-3 2 -6 3.4Q-9.4 5.2 -11.6 3.4Q-13 2 -12 .4Q-11 1.8 -9.8 1.6Q-7.6 .6 -4.8 1.2Q-2 1.8 0 3Q2 1.8 4.8 1.2Q7.6 .6 9.8 1.6Q11 1.8 12 .4Q13 2 11.6 3.4Q9.4 5.2 6 3.4Q3 2 0 3Z" />
+  </g>;
+}
+
+function Sideburns() {
+  return <g className="accessory" data-accessory="sideburns">
+    <path className="accessory-whisker" d="M-21.4 -18.4Q-25.8 -14.2 -29.4 -6.8L-28.2 -5.2L-27.2 -6.6L-26 -5.4Q-24.6 -11.8 -19.4 -16.8Z" />
+    <path className="accessory-whisker" d="M21.4 -18.4Q25.8 -14.2 29.4 -6.8L28.2 -5.2L27.2 -6.6L26 -5.4Q24.6 -11.8 19.4 -16.8Z" />
+  </g>;
+}
+
 const accessoryArt: Record<string, { name: string; art: ReactNode }> = {
   knitted_scarf: { name: 'Knitted scarf', art: <KnittedScarf /> },
   round_glasses: { name: 'Round glasses', art: <RoundGlasses /> },
@@ -125,6 +243,18 @@ const accessoryArt: Record<string, { name: string; art: ReactNode }> = {
   cap: { name: 'Cap', art: <Cap /> },
   mortarboard: { name: 'Mortarboard', art: <Mortarboard /> },
   crown: { name: 'Crown', art: <Crown /> },
+  bow_tie: { name: 'Bow tie', art: <BowTie /> },
+  tie: { name: 'Tie', art: <Tie /> },
+  bandana: { name: 'Bandana', art: <Bandana /> },
+  striped_scarf: { name: 'Striped scarf', art: <StripedScarf /> },
+  jabot: { name: 'Jabot', art: <Jabot /> },
+  bolo_tie: { name: 'Bolo tie', art: <BoloTie /> },
+  silver_medal: { name: 'Silver medal', art: <SilverMedal /> },
+  gold_medal: { name: 'Gold medal', art: <GoldMedal /> },
+  toothbrush_moustache: { name: 'Toothbrush moustache', art: <ToothbrushMoustache /> },
+  horseshoe_moustache: { name: 'Horseshoe moustache', art: <HorseshoeMoustache /> },
+  curled_moustache: { name: 'Curled moustache', art: <CurledMoustache /> },
+  sideburns: { name: 'Sideburns', art: <Sideburns /> },
 };
 
 function dressed(equipped: Partial<Record<AccessorySlot, string>>): FoxAccessories {

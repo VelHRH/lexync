@@ -29,6 +29,7 @@
   --lexync-color-danger-surface: #fdeae8;
   --lexync-color-info: #4413b0;
   --lexync-color-info-surface: #ece5fe;
+  --lexync-color-ember: #df8256;
   --lexync-color-ember-readable: #9d4a22;
   --lexync-color-ember-soft: #f6ddcb;
   --lexync-color-scrim: rgba(10, 24, 56, 0.45);
@@ -157,6 +158,7 @@
   --lexync-color-danger-surface: #2f1618;
   --lexync-color-info: #bda9ff;
   --lexync-color-info-surface: #1d1a3d;
+  --lexync-color-ember: #df8256;
   --lexync-color-ember-readable: #f2a77f;
   --lexync-color-ember-soft: #2e1d14;
   --lexync-color-scrim: rgba(2, 5, 14, 0.66);
@@ -215,6 +217,7 @@
     --lexync-color-danger-surface: #2f1618;
     --lexync-color-info: #bda9ff;
     --lexync-color-info-surface: #1d1a3d;
+    --lexync-color-ember: #df8256;
     --lexync-color-ember-readable: #f2a77f;
     --lexync-color-ember-soft: #2e1d14;
     --lexync-color-scrim: rgba(2, 5, 14, 0.66);

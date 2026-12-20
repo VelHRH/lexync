@@ -50,6 +50,27 @@ async function expectSidebarWears(page: Page, accessoryId: string, count: number
   await expect(sidebarCompanion.locator(`[data-accessory="${accessoryId}"]`)).toHaveCount(count);
 }
 
+async function completeOneLesson(page: Page) {
+  await page.goto('/lessons');
+  await page.locator('[data-ui="lesson-tile-vocabulary"]').click();
+  await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+  const question = page.getByRole('region', { name: 'Lesson question' });
+  await expect(question).toBeVisible();
+  const questionCount = await page.getByRole('main').getByRole('progressbar').first().evaluate((element) => (element as HTMLProgressElement).max);
+  const complete = page.getByRole('heading', { name: 'Lesson complete', exact: true });
+  for (let answered = 0; answered < questionCount && !(await complete.count()); answered += 1) {
+    const choice = question.getByRole('radio').first();
+    await expect(choice).toBeEnabled();
+    await choice.check();
+    await expect(page.getByRole('main').locator('.lesson-feedback')).toContainText(/Correct|Not quite/);
+    const advance = page.getByRole('main').getByRole('button', { name: 'Continue' });
+    await expect(advance).toBeEnabled();
+    await advance.click();
+    await expect(complete.or(question.getByRole('radio').first())).toBeVisible();
+  }
+  await expect(complete).toBeVisible();
+}
+
 async function profilePage(browser: Browser, account: Account) {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -158,6 +179,38 @@ test('Library Achievements own the matching hats, and an earned hat can be put o
   await expect(cap).toHaveAttribute('aria-pressed', 'false');
   await expect(wardrobe.locator('[data-ui="companion-preview"] [data-accessory="beret"]')).toHaveCount(1);
   await expect(wardrobe.locator('[data-ui="companion-preview"] [data-accessory="cap"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
+test('a completed Lesson owns the first moustache, the streak Accessories stay locked, and the moustache is worn with the scarf', async ({ browser }) => {
+  const learner = credentials('moustache');
+  const { client, learningLanguageId } = await register(learner);
+  await capture(client, learningLanguageId, 4);
+  const page = await profilePage(browser, learner);
+  await completeOneLesson(page);
+  await page.goto('/profile');
+
+  const wardrobe = page.getByRole('region', { name: 'Companion' });
+  const neck = wardrobe.getByRole('list', { name: 'Neck' });
+  const face = wardrobe.getByRole('list', { name: 'Face' });
+  for (const accessory of ['knitted_scarf', 'bow_tie', 'tie', 'bandana', 'striped_scarf', 'jabot', 'bolo_tie', 'silver_medal', 'gold_medal']) {
+    await expect(neck.locator(`[data-accessory="${accessory}"]`)).toHaveCount(1);
+  }
+  for (const accessory of ['toothbrush_moustache', 'horseshoe_moustache', 'curled_moustache', 'sideburns']) {
+    await expect(face.locator(`[data-accessory="${accessory}"]`)).toHaveCount(1);
+  }
+  await expect(neck.locator('[data-ui="wardrobe-accessory"][data-state="locked"]')).toHaveText([/Bow tie.*Unlocks at 3 Longest Daily Streak/, /Tie/, /Bandana/, /Striped scarf/, /Jabot/, /Bolo tie/, /Silver medal/, /Gold medal.*Unlocks at 365 Longest Daily Streak/]);
+  await expect(face.locator('[data-ui="wardrobe-accessory"][data-state="owned"]')).toHaveText([/Toothbrush moustache.*From 1 Completed Lessons/]);
+  await expect(face.locator('[data-ui="wardrobe-accessory"][data-state="locked"]')).toHaveText([/Horseshoe moustache.*Unlocks at 10 Completed Lessons/, /Curled moustache/, /Sideburns.*Unlocks at 500 Completed Lessons/]);
+
+  const moustache = wardrobe.getByRole('button', { name: /Toothbrush moustache/ });
+  await moustache.click();
+  await expect(moustache).toHaveAttribute('aria-pressed', 'true');
+  await expect(wardrobe.getByRole('button', { name: /Knitted scarf/ })).toHaveAttribute('aria-pressed', 'true');
+  const preview = wardrobe.locator('[data-ui="companion-preview"]');
+  await expect(preview.locator('[data-fox-anchor="face"] [data-accessory="toothbrush_moustache"]')).toHaveCount(1);
+  await expect(preview.locator('[data-fox-anchor="neck"] [data-accessory="knitted_scarf"]')).toHaveCount(1);
+  await expectSidebarWears(page, 'toothbrush_moustache', 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 

@@ -41,6 +41,8 @@
   --web-fox-trim: var(--lexync-color-ground);
   --web-fox-shade: var(--lexync-color-ink);
   --web-fox-knit: var(--lexync-color-brand-primary);
+  --web-fox-gold: var(--lexync-color-ember);
+  --web-fox-silver: var(--lexync-color-ink-muted);
   --web-brand-soft: var(--lexync-color-brand-soft);
   --web-brand-sweep: var(--lexync-gradient-brand-sweep);
   --web-glass: var(--lexync-glass-fill);
@@ -1336,6 +1338,11 @@ h1, h2, h3, h4,
 .accessory-stalk { fill: none; stroke: var(--web-fox-knit); stroke-linecap: round; stroke-width: 2; }
 .accessory-cord { fill: none; stroke: var(--web-fox-trim); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.1; }
 .accessory-trim { fill: var(--web-fox-trim); }
+.accessory-ruffle { fill: var(--web-fox-trim); stroke: var(--web-fox-knit); stroke-linejoin: round; stroke-width: .9; }
+.accessory-silver { fill: var(--web-fox-silver); }
+.accessory-gold { fill: var(--web-fox-gold); }
+.accessory-engraving { fill: none; stroke: var(--web-fox-trim); stroke-opacity: .8; stroke-width: .8; }
+.accessory-whisker { fill: var(--web-fox-trim); }
 
 .sidebar-companion-streak { display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .sidebar-companion-streak .daily-streak, .sidebar-companion-streak .daily-streak-loading { flex: 1 1 auto; min-width: 0; }
