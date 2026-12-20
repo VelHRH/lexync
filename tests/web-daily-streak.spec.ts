@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { recordActiveDays } from './support/database';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
@@ -28,7 +29,7 @@ async function registerLearner(prefix: string) {
   if (languageError) throw languageError;
   const learningLanguageId = (language as { id: string }).id;
   await seedEntries(client, learningLanguageId);
-  return { account, client };
+  return { account, client, learnerId: data.session.user.id };
 }
 
 async function seedEntries(client: SupabaseClient, learningLanguageId: string) {
@@ -52,6 +53,20 @@ async function signIn(page: Page, account: ReturnType<typeof credentials>) {
   await page.getByLabel('Password').fill(account.password);
   await page.getByLabel('Password').press('Enter');
   await expect(page).toHaveURL('/');
+}
+
+function localDate(daysAgo: number) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - daysAgo);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: browserTimezone }).format(date);
+}
+
+function streakMoment(page: Page) {
+  return page.locator('[data-ui="daily-streak-extended"]');
+}
+
+function momentAnimations(page: Page) {
+  return streakMoment(page).evaluate((element) => element.getAnimations({ subtree: true }).map((animation) => (animation as CSSAnimation).animationName));
 }
 
 function dailyStreak(page: Page) {
@@ -97,11 +112,15 @@ test.describe('Daily Streak on web', () => {
     await expect(dailyStreak(page)).toHaveAttribute('data-state', 'not-yet-today');
 
     await completeOneLesson(page);
-    const moment = page.locator('[data-ui="daily-streak-extended"]');
+    const moment = streakMoment(page);
     await expect(moment).toBeVisible();
     await expect(moment).toContainText('Daily Streak extended');
     await expect(moment).toContainText('1 day');
     await expect(page.getByRole('status').filter({ has: moment })).toHaveCount(1);
+    const names = await momentAnimations(page);
+    expect(names).toEqual(expect.arrayContaining(['lesson-streak-ignite', 'lesson-streak-spark', 'lesson-streak-glow']));
+    expect(names).not.toContain('lesson-streak-roll-in');
+    await expect(moment.locator('[data-ui="daily-streak-roll"]')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Back to Lessons' }).click();
     await expect(page).toHaveURL('/lessons');
@@ -114,5 +133,43 @@ test.describe('Daily Streak on web', () => {
 
     const { data } = await fixture.client.rpc('daily_streak');
     expect(data).toMatchObject({ current: 1, extended_today: true });
+  });
+
+  test('extending a running streak ignites the flame, raises sparks and rolls the count from the previous day to the new one', async ({ page }) => {
+    const fixture = await registerLearner('streak-roll');
+    recordActiveDays(fixture.learnerId, [2, 1].map(localDate));
+    await signIn(page, fixture.account);
+    await expect(dailyStreak(page)).toHaveAccessibleName('Daily Streak: 2 days, not yet today');
+
+    await completeOneLesson(page);
+    const moment = streakMoment(page);
+    await expect(moment).toBeVisible();
+    await expect(page.getByRole('status').filter({ has: moment })).toMatchAriaSnapshot('- status:\n  - paragraph:\n    - strong: Daily Streak extended\n    - text: 3 days');
+    const roll = moment.locator('[data-ui="daily-streak-roll"]');
+    await expect(roll).toHaveAttribute('aria-hidden', 'true');
+    await expect(roll.locator('[data-roll="from"]')).toHaveText('2');
+    await expect(roll.locator('[data-roll="to"]')).toHaveText('3');
+    const names = await momentAnimations(page);
+    expect(names).toEqual(expect.arrayContaining(['lesson-streak-ignite', 'lesson-streak-spark', 'lesson-streak-glow', 'lesson-streak-roll-out', 'lesson-streak-roll-in']));
+    await expect(page.getByRole('button', { name: 'Start another lesson' })).toBeEnabled();
+    await expect.poll(() => moment.evaluate((element) => element.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length)).toBe(0);
+    await expect(roll.locator('[data-roll="to"]')).toBeInViewport();
+    await expect(roll.locator('[data-roll="from"]')).toHaveCSS('opacity', '0');
+  });
+
+  test('with reduced motion the streak moment only fades in, with no sparks and no rolling count', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const fixture = await registerLearner('streak-reduced');
+    recordActiveDays(fixture.learnerId, [1].map(localDate));
+    await signIn(page, fixture.account);
+
+    await completeOneLesson(page);
+    const moment = streakMoment(page);
+    await expect(moment).toBeVisible();
+    await expect(moment).toContainText('2 days');
+    expect(await momentAnimations(page)).toEqual(['lesson-streak-fade']);
+    await expect(moment.locator('.lesson-streak-sparks')).toBeHidden();
+    await expect(moment.locator('[data-roll="from"]')).toBeHidden();
+    await expect(moment.locator('[data-roll="to"]')).toHaveText('2');
   });
 });
