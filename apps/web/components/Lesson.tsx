@@ -5,10 +5,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
 import { BrandMark } from './BrandArtwork';
-import { newlyExtendedStreak, readDailyStreak, reportLearnerTimezone, streakDays, type DailyStreak } from '../lib/dailyStreak';
-import { StreakFlame } from './DailyStreak';
+import { newlyExtendedStreak, readDailyStreak, reportLearnerTimezone, type DailyStreak } from '../lib/dailyStreak';
 import { DriftingGround } from './DriftingGround';
 import { LessonCelebration, lessonCelebrationMs } from './LessonCelebration';
+import { LessonStreakMoment } from './LessonStreakMoment';
 import { AudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 import { reviewNoticeText, type ReviewNotice } from '../lib/themes/notice';
@@ -503,10 +503,7 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
         <h1 id="lesson-complete-heading">Lesson complete</h1>
         <p className="lesson-score">{lesson.correct_count ?? 0}/{total} · {percentage(lesson)}%</p>
         <div aria-atomic="true" className="lesson-streak-region" role="status">
-          {streakMomentShown && extendedStreak !== null && <p className="lesson-streak" data-ui="daily-streak-extended">
-            <StreakFlame className="streak-flame lesson-streak-flame" />
-            <span className="lesson-streak-text"><strong>Daily Streak extended</strong><span>{streakDays(extendedStreak)}</span></span>
-          </p>}
+          {streakMomentShown && extendedStreak !== null && <LessonStreakMoment days={extendedStreak} />}
         </div>
         {lesson.questions.some((lessonQuestion) => lessonQuestion.is_correct === false) && <section className="lesson-missed" aria-label="Missed answers">
           <h2>Missed answers</h2>
