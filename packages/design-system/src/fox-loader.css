@@ -1,0 +1,24 @@
+:root { --lexync-fox-coat: var(--lexync-color-brand-deep); }
+:root[data-theme='dark'] { --lexync-fox-coat: var(--lexync-color-ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --lexync-fox-coat: var(--lexync-color-ink); }
+}
+
+.fox-loader-slot { display: inline-grid; flex: none; place-items: center; }
+.fox-loader-large { width: 5.5rem; height: 5.5rem; }
+.fox-loader-small { width: 1.75rem; height: 1.75rem; }
+.fox-loader { display: block; width: 100%; height: 100%; color: var(--lexync-fox-coat); animation: fox-loader-enter var(--lexync-motion-duration-slow) var(--lexync-motion-easing-out) both; }
+.fox { display: block; width: 100%; height: 100%; overflow: visible; fill: currentColor; }
+.fox-head, .fox-tail, .fox-eyes { transform-box: view-box; }
+.fox-head { transform-origin: 50px 70px; animation: fox-head-read calc(var(--lexync-motion-duration-deliberate) * 4) var(--lexync-motion-easing-in-out) infinite alternate; }
+.fox-tail { transform-origin: 80px 72px; animation: fox-tail-wag calc(var(--lexync-motion-duration-deliberate) * 2) var(--lexync-motion-easing-in-out) infinite alternate; }
+.fox-eyes { transform-origin: 50px 46px; animation: fox-eyes-blink calc(var(--lexync-motion-duration-deliberate) * 8) var(--lexync-motion-easing-standard) infinite; }
+@keyframes fox-loader-enter { from { opacity: 0; transform: translateY(.25rem); } }
+@keyframes fox-head-read { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(1px); } }
+@keyframes fox-tail-wag { from { transform: rotate(-9deg); } to { transform: rotate(7deg); } }
+@keyframes fox-eyes-blink { 0%, 90%, 100% { transform: none; } 94% { transform: translateY(-1.5px) scaleY(.2); } }
+@media (prefers-reduced-motion: reduce) {
+  .fox-loader { animation: fox-loader-fade var(--lexync-motion-duration-normal) linear both; }
+  .fox-head, .fox-tail, .fox-eyes { animation: none; }
+}
+@keyframes fox-loader-fade { from { opacity: 0; } }

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { FoxLoader } from './FoxLoader';
+import { FoxLoader } from '@lexync/design-system/fox-loader';
 import { LessonInProgressActions } from './LessonInProgressActions';
 import { newWordsReturnText } from '../lib/themes/notice';
 

@@ -1,3 +1,4 @@
+import { FoxLoader } from '@lexync/design-system/fox-loader';
 import { Select } from '@lexync/design-system/select';
 import { canonicalLanguageTag, languageName } from '@lexync/domain';
 import type { Session } from '@supabase/supabase-js';
@@ -21,6 +22,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [learnerStateLoaded, setLearnerStateLoaded] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,6 +52,7 @@ export function App() {
 
   const loadSnapshot = useCallback(async () => {
     const { data, error } = await supabase.rpc('account_learning_snapshot');
+    setLearnerStateLoaded(true);
     if (error) {
       setNoticeTone('error');
       setNotice(error.message);
@@ -208,7 +211,7 @@ export function App() {
     setNotice(enabled ? 'Learning Mode enabled for this site.' : 'Learning Mode disabled for this site.');
   }
 
-  if (loading) return <main className="shell loading"><Brand compact /><p className="status">Opening your private library…</p></main>;
+  if (loading || (session && !learnerStateLoaded)) return <main className="shell loading" aria-busy="true"><FoxLoader /><p className="status" role="status">Opening your private library…</p></main>;
   if (!session) {
     const heading = authMode === 'sign-up' ? 'Create your account.' : authMode === 'forgot-password' ? 'Reset your password.' : 'Welcome back.';
     const submitLabel = authMode === 'sign-up' ? 'Create account' : authMode === 'forgot-password' ? 'Send reset link' : 'Sign in';

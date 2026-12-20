@@ -9,7 +9,7 @@ import { captureEntry, captureLibraryId } from '../lib/libraryChanges';
 import { changeLibrary, fetchLibraries, librarySnapshot, refreshLibrary, type LibrarySummary } from '../lib/libraryStore';
 import { normalizeSearchText } from '../lib/searchText';
 import { supabase } from '../lib/supabase';
-import { FoxLoader } from './FoxLoader';
+import { FoxLoader } from '@lexync/design-system/fox-loader';
 import { SearchablePicker } from './SearchablePicker';
 import { listNames } from './VocabularyEntryMoveDialog';
 import { VocabularyCaptureAudioRecorder, currentAudioClip, storeAudioClip, useAudioClipRecorder, type AudioClipRecording } from './VocabularyAudioClip';
