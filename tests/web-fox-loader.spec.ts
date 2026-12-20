@@ -4,7 +4,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
 
-async function registerLearner({ ambiguousExpression }: { ambiguousExpression?: string } = {}) {
+async function registerLearner({ ambiguousExpression, wearing }: { ambiguousExpression?: string; wearing?: string } = {}) {
   if (!supabasePublishableKey) throw new Error('LEXYNC_SUPABASE_PUBLISHABLE_KEY is required.');
   const account = { email: `fox-loader-${Date.now()}-${crypto.randomUUID()}@example.test`, password: `Lexync-${crypto.randomUUID()}-test` };
   const client = createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: false } });
@@ -25,6 +25,10 @@ async function registerLearner({ ambiguousExpression }: { ambiguousExpression?: 
       });
       if (captureError) throw captureError;
     }
+  }
+  if (wearing) {
+    const { error: equipError } = await client.rpc('equip_accessory', { p_accessory_id: wearing });
+    if (equipError) throw equipError;
   }
   return account;
 }
@@ -134,6 +138,29 @@ test.describe('Fox loader on web', () => {
     await expect(shell.locator('[data-ui="fox-loader"]')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({ timeout: 10_000 });
     await expect(foxLoader(page)).toHaveCount(0);
+  });
+
+  test('dresses the fox in the Learner’s Companion Accessories on a slow app load', async ({ page }) => {
+    await signIn(page, { wearing: 'knitted_scarf' });
+    await page.route('**/rest/v1/learning_languages*', async (route) => {
+      await delay(2_000);
+      await route.continue();
+    });
+
+    await page.goto('/library');
+    const shell = page.locator('[data-ui="product-shell"][aria-busy="true"]');
+    await expect(shell.locator('[data-ui="fox-loader"] [data-accessory="knitted_scarf"]')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('dresses the fox in the Learner’s Companion Accessories while a slow dynamic Lesson is being built', async ({ page }) => {
+    await signIn(page, { wearing: 'knitted_scarf' });
+    await withReadyMaterial(page);
+    await page.reload();
+    await failDynamicLesson(page, 2_000);
+    const region = await requestDynamicLesson(page);
+    await expect(region.locator('[data-ui="fox-loader"] [data-accessory="knitted_scarf"]')).toHaveCount(1);
+    await expect(region.locator('[data-ui="dynamic-lesson-failure"]')).toBeVisible({ timeout: 5_000 });
   });
 
   test('shows no fox on a fast first app load', async ({ page }) => {

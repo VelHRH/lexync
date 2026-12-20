@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { ACCESSORY_SLOT_NAMES, ACCESSORY_SLOTS, accessorySource, COMPANION_NAME_LIMIT, companionLabel, equipAccessory, resetCompanion, setCompanionName, unequipAccessory, useCompanion, type Accessory, type AccessorySlot, type Companion } from '../lib/companion';
-import { Fox, type FoxAccessories } from '@lexync/design-system/fox-loader';
+import { Fox, FoxLoader, type FoxAccessories } from '@lexync/design-system/fox-loader';
 
 function KnittedScarf() {
   return <g className="accessory accessory-knitted-scarf" data-accessory="knitted_scarf">
@@ -268,6 +268,11 @@ function dressed(equipped: Partial<Record<AccessorySlot, string>>): FoxAccessori
 
 export function DressedCompanion({ equipped, className }: { equipped: Partial<Record<AccessorySlot, string>>; className?: string }) {
   return <Fox className={className ? `companion-fox ${className}` : 'companion-fox'} accessories={dressed(equipped)} />;
+}
+
+export function CompanionLoader({ size }: { size?: 'large' | 'small' }) {
+  const companion = useCompanion();
+  return <FoxLoader size={size} accessories={companion ? dressed(companion.equipped) : undefined} />;
 }
 
 export function SidebarCompanion() {

@@ -28,7 +28,7 @@ import { LessonInProgressActions } from './LessonInProgressActions';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { DefaultLibrarySettings } from './DefaultLibrarySettings';
-import { SidebarCompanion } from './Companion';
+import { CompanionLoader, SidebarCompanion } from './Companion';
 import { DailyStreakBadge } from './DailyStreak';
 import { DriftingGround } from './DriftingGround';
 import { FoxLoader } from '@lexync/design-system/fox-loader';
@@ -128,7 +128,7 @@ function AppSidebar({ activeSection, collapsed, onToggle, children }: { activeSe
   </div>;
 }
 
-function AppLoadingShell({ section, message, alert = false, collapsed = false }: { section: string; message: string; alert?: boolean; collapsed?: boolean }) {
+function AppLoadingShell({ section, message, alert = false, collapsed = false, signedIn = false }: { section: string; message: string; alert?: boolean; collapsed?: boolean; signedIn?: boolean }) {
   const activeSection = sectionLabel(section);
 
   return <main className="app-shell" data-design="app-shell" data-ui="product-shell" aria-busy={!alert}>
@@ -138,7 +138,7 @@ function AppLoadingShell({ section, message, alert = false, collapsed = false }:
         <h1 className="visually-hidden" id="app-heading">{activeSection}</h1>
         {alert ? <p className="form-notice error" role="alert">{message}</p> : <>
           <p className="visually-hidden" role="status">{message}</p>
-          <div className="app-loading-fox"><FoxLoader /></div>
+          <div className="app-loading-fox">{signedIn ? <CompanionLoader /> : <FoxLoader />}</div>
         </>}
       </section>
     </div>
@@ -332,13 +332,13 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   if (loading) return <>{publicContent ?? (onboardingPath ? <OnboardingLoadingShell message="Opening your private learning space…" /> : <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Opening your private library…" />)}</>;
   if (!session) return <>{publicContent ?? (onboardingPath ? <OnboardingLoadingShell message="Opening sign in…" /> : <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Opening sign in…" />)}</>;
   if (username && !username.confirmed) return <UsernameOnboarding suggested={username.username} onSaved={(saved) => setUsername({ username: saved, confirmed: true })} />;
-  if (languagesLoading) return onboardingPath ? <OnboardingLoadingShell message="Loading your Learning Languages…" /> : <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Loading your Learning Languages..." />;
+  if (languagesLoading) return onboardingPath ? <OnboardingLoadingShell message="Loading your Learning Languages…" /> : <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Loading your Learning Languages..." signedIn />;
   if (languageError && languages.length === 0) return onboardingPath
     ? <OnboardingLoadingShell message={`Unable to load your Learning Languages: ${languageError}`} alert />
     : <AppLoadingShell collapsed={navigationCollapsed} section={section} message={`Unable to load your Learning Languages: ${languageError}`} alert />;
   if (onboardingPath === canonicalOnboardingPath && languages.length === 0) return <LearningLanguageOnboarding onCreated={() => router.replace('/')} />;
   if (onboardingPath && ((languages.length > 0) || onboardingPath !== canonicalOnboardingPath)) return <OnboardingLoadingShell message="Opening your private library…" />;
-  if (languages.length === 0) return <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Opening onboarding…" />;
+  if (languages.length === 0) return <AppLoadingShell collapsed={navigationCollapsed} section={section} message="Opening onboarding…" signedIn />;
 
   const activeLanguage = languages.find((language) => language.id === activeLanguageId) ?? languages[0];
   const displayedLanguage = activeLanguage;

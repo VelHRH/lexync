@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { FoxLoader } from '@lexync/design-system/fox-loader';
+import { CompanionLoader } from './Companion';
 import { LessonInProgressActions } from './LessonInProgressActions';
 import { newWordsReturnText } from '../lib/themes/notice';
 
@@ -148,7 +148,7 @@ export function ThemeCreator({ accessToken, learningLanguageId, activeLessonId, 
       <LessonInProgressActions lessonId={activeLessonId} onDiscard={() => onDiscardLesson(activeLessonId)} />
     </div>
     : step === 'planning' || step === 'building' ? <div className="dynamic-lesson-building" data-ui="theme-working">
-      <FoxLoader />
+      <CompanionLoader />
       <p className="dynamic-lesson-generating" role="status" aria-live="polite">{step === 'planning' ? 'Planning your Theme…' : 'Building your first Premium Lesson…'}</p>
       <p className="composer-help">This takes a few seconds. Keep this page open.</p>
       <p className="dynamic-lesson-building-request">{step === 'building' && plan ? plan.name : description.trim()}</p>
