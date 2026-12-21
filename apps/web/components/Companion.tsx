@@ -257,17 +257,28 @@ const accessoryArt: Record<string, { name: string; art: ReactNode }> = {
   sideburns: { name: 'Sideburns', art: <Sideburns /> },
 };
 
-function dressed(equipped: Partial<Record<AccessorySlot, string>>): FoxAccessories {
+function dressed(equipped: Partial<Record<AccessorySlot, string>>, tryingOn: Partial<Record<AccessorySlot, string>> = {}): FoxAccessories {
   const layers: FoxAccessories = {};
   for (const slot of ACCESSORY_SLOTS) {
+    const trying = tryingOn[slot];
     const id = equipped[slot];
-    if (id && accessoryArt[id]) layers[slot] = accessoryArt[id].art;
+    if (trying && accessoryArt[trying]) layers[slot] = <g className="accessory-try-on">{accessoryArt[trying].art}</g>;
+    else if (id && accessoryArt[id]) layers[slot] = accessoryArt[id].art;
   }
   return layers;
 }
 
-export function DressedCompanion({ equipped, className }: { equipped: Partial<Record<AccessorySlot, string>>; className?: string }) {
-  return <Fox className={className ? `companion-fox ${className}` : 'companion-fox'} accessories={dressed(equipped)} />;
+export function DressedCompanion({ equipped, tryingOn, className }: { equipped: Partial<Record<AccessorySlot, string>>; tryingOn?: Partial<Record<AccessorySlot, string>>; className?: string }) {
+  return <Fox className={className ? `companion-fox ${className}` : 'companion-fox'} accessories={dressed(equipped, tryingOn)} />;
+}
+
+export function accessoryName(id: string) {
+  return accessoryArt[id]?.name ?? id;
+}
+
+export function AccessoryPreview({ id, slot }: { id: string; slot: AccessorySlot }) {
+  const art = accessoryArt[id]?.art;
+  return <Fox className="companion-fox wardrobe-accessory-fox" accessories={art ? { [slot]: art } : {}} />;
 }
 
 export function CompanionLoader({ size }: { size?: 'large' | 'small' }) {
@@ -324,8 +335,8 @@ function CompanionNameForm({ companion }: { companion: Companion }) {
 }
 
 function WardrobeAccessory({ accessory, busy, online, onToggle }: { accessory: Accessory; busy: boolean; online: boolean; onToggle: (accessory: Accessory) => void }) {
-  const { name, art } = accessoryArt[accessory.id];
-  const preview = <Fox className="companion-fox wardrobe-accessory-fox" accessories={{ [accessory.slot]: art }} />;
+  const name = accessoryName(accessory.id);
+  const preview = <AccessoryPreview id={accessory.id} slot={accessory.slot} />;
 
   if (!accessory.owned) return <li className="wardrobe-accessory" data-ui="wardrobe-accessory" data-state="locked">
     <span className="wardrobe-accessory-preview" aria-hidden="true">{preview}</span>

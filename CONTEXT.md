@@ -128,6 +128,10 @@ An item a Companion can wear in one Accessory slot. Every Accessory comes from e
 
 A place on the Companion that holds at most one Accessory: head, eyes, face or neck. Each Achievement family feeds one slot: Own words the eyes, Completed Lessons the face, Longest Daily Streak the neck, and Published Libraries and Library adds the head.
 
+## Accessory reveal
+
+The one-time moment that shows the Learner an Accessory they own. The starter is never revealed. An Accessory earned before reveals were tracked for the Companion is retroactive and is revealed with every other retroactive Accessory on a single catch-up screen the next time the Learner opens the app. Any other Accessory is revealed as "New Accessory!" after the next Lesson completion, following the celebration and the Daily Streak moment, where the Companion tries it on and the Learner can put it on. Once revealed, an Accessory is never revealed again.
+
 ## Wardrobe
 
 The part of the Learner's profile where they name their Companion and put owned Accessories on or take them off. It shows owned Accessories with the Achievement that gave them, and locked Accessories with the Achievement tier that unlocks them.

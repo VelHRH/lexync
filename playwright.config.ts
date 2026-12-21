@@ -197,6 +197,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'web-accessory-reveal',
+      testMatch: /web-accessory-reveal\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-accessory-reveal-mobile',
+      testMatch: /web-accessory-reveal\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-companion',
       testMatch: /web-companion\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

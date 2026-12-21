@@ -8,7 +8,9 @@ import { BrandMark } from './BrandArtwork';
 import { newlyExtendedStreak, readDailyStreak, reportLearnerTimezone, type DailyStreak } from '../lib/dailyStreak';
 import { DriftingGround } from './DriftingGround';
 import { LessonCelebration, lessonCelebrationMs } from './LessonCelebration';
-import { LessonStreakMoment } from './LessonStreakMoment';
+import { LessonStreakMoment, lessonStreakMomentMs } from './LessonStreakMoment';
+import { LessonAccessoryReveal } from './AccessoryReveal';
+import { readUnrevealedAccessories, type UnrevealedAccessory } from '../lib/companion';
 import { AudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 import { reviewNoticeText, type ReviewNotice } from '../lib/themes/notice';
@@ -184,6 +186,8 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
   const [extendedStreak, setExtendedStreak] = useState<number | null>(null);
   const [unheardQuestionIds, setUnheardQuestionIds] = useState<string[]>([]);
   const [streakMomentShown, setStreakMomentShown] = useState(false);
+  const [earnedAccessories, setEarnedAccessories] = useState<UnrevealedAccessory[] | null>(null);
+  const [accessoryRevealShown, setAccessoryRevealShown] = useState(false);
   const streakBeforeRef = useRef<Promise<DailyStreak | null> | null>(null);
   const lessonRequestId = useRef(0);
   const captureContainerRef = useRef<HTMLElement | null>(null);
@@ -255,11 +259,14 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
   function observeCompletion(previous: LessonState | null, next: LessonState) {
     if (previous?.status !== 'active' || next.status !== 'completed') return;
     const before = streakBeforeRef.current;
-    if (!before) return;
     streakBeforeRef.current = null;
     void (async () => {
-      const [prior, after] = await Promise.all([before, readDailyStreak()]);
-      setExtendedStreak(newlyExtendedStreak(prior, after));
+      const [extended, unrevealed] = await Promise.all([
+        before ? Promise.all([before, readDailyStreak()]).then(([prior, after]) => newlyExtendedStreak(prior, after)) : Promise.resolve(null),
+        readUnrevealedAccessories().catch(() => []),
+      ]);
+      setExtendedStreak(extended);
+      setEarnedAccessories(unrevealed.filter((accessory) => !accessory.retroactive));
     })();
   }
 
@@ -284,6 +291,8 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
       setSelectedChoice('');
       setExtendedStreak(null);
       setStreakMomentShown(false);
+      setEarnedAccessories(null);
+      setAccessoryRevealShown(false);
     });
     if (!lessonId) {
       queueMicrotask(() => {
@@ -418,6 +427,12 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
     const timer = window.setTimeout(() => setStreakMomentShown(true), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : lessonCelebrationMs);
     return () => window.clearTimeout(timer);
   }, [extendedStreak, isComplete]);
+  useEffect(() => {
+    if (!isComplete || !earnedAccessories?.length) return;
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : lessonCelebrationMs + (extendedStreak === null ? 0 : lessonStreakMomentMs);
+    const timer = window.setTimeout(() => setAccessoryRevealShown(true), delay);
+    return () => window.clearTimeout(timer);
+  }, [earnedAccessories, extendedStreak, isComplete]);
 
   const presentedAsListening = Boolean(question && question.question_type === 'listening' && question.audio_clip_path && !unheardQuestionIds.includes(question.id));
   const listening = Boolean(question && presentedAsListening && !questionAnswered(question) && !selectedChoice);
@@ -504,6 +519,9 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
         <p className="lesson-score">{lesson.correct_count ?? 0}/{total} · {percentage(lesson)}%</p>
         <div aria-atomic="true" className="lesson-streak-region" role="status">
           {streakMomentShown && extendedStreak !== null && <LessonStreakMoment days={extendedStreak} />}
+        </div>
+        <div aria-live="polite" className="accessory-reveal-region">
+          {accessoryRevealShown && earnedAccessories && earnedAccessories.length > 0 && <LessonAccessoryReveal accessories={earnedAccessories} />}
         </div>
         {lesson.questions.some((lessonQuestion) => lessonQuestion.is_correct === false) && <section className="lesson-missed" aria-label="Missed answers">
           <h2>Missed answers</h2>

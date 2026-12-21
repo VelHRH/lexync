@@ -7,6 +7,7 @@ import { supabase } from './supabase';
 export type AccessorySlot = 'head' | 'eyes' | 'face' | 'neck';
 export type Accessory = { id: string; slot: AccessorySlot; family: AchievementFamilyKey | null; tier: number | null; owned: boolean; equipped: boolean };
 export type Companion = { name: string | null; equipped: Partial<Record<AccessorySlot, string>>; accessories: Accessory[] };
+export type UnrevealedAccessory = { id: string; slot: AccessorySlot; family: AchievementFamilyKey | null; tier: number | null; retroactive: boolean };
 
 type Row = Record<string, unknown>;
 
@@ -47,7 +48,7 @@ export function parseCompanion(data: unknown): Companion | null {
   return { name: typeof row.name === 'string' ? row.name : null, equipped, accessories };
 }
 
-export function accessorySource(accessory: Accessory) {
+export function accessorySource(accessory: Pick<Accessory, 'family' | 'tier'>) {
   if (accessory.family === null || accessory.tier === null) return 'Starter';
   const family = ACHIEVEMENT_FAMILY_NAMES[accessory.family];
   return `${accessory.tier} ${family}`;
@@ -119,4 +120,26 @@ export function unequipAccessory(slot: AccessorySlot) {
 
 export function setCompanionName(name: string) {
   return save(supabase.rpc('set_companion_name', { p_name: name }));
+}
+
+function parseUnrevealedAccessories(data: unknown): UnrevealedAccessory[] {
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is Row => typeof item === 'object' && item !== null && typeof (item as Row).id === 'string' && isSlot((item as Row).slot)).map((item) => ({
+    id: item.id as string,
+    slot: item.slot as AccessorySlot,
+    family: isAchievementFamily(item.family) ? item.family : null,
+    tier: typeof item.tier === 'number' ? item.tier : null,
+    retroactive: item.retroactive === true,
+  }));
+}
+
+export async function readUnrevealedAccessories() {
+  const { data, error } = await supabase.rpc('unrevealed_accessories');
+  if (error) throw new Error(error.message);
+  return parseUnrevealedAccessories(data);
+}
+
+export async function markAccessoriesRevealed(accessoryIds: string[]) {
+  const { error } = await supabase.rpc('mark_accessories_revealed', { p_accessory_ids: accessoryIds });
+  if (error) throw new Error(error.message);
 }
