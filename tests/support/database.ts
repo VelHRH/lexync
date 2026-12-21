@@ -104,3 +104,8 @@ export function useTodaysThemeGenerations(learnerId: string) {
 select :'learner_id'::uuid from generate_series(1, public.theme_daily_generation_limit());
 `, 'Theme generations could not be recorded.');
 }
+
+export function predateAccessoryReveals(learnerId: string) {
+  runLearnerSql(learnerId, `update public.companions set reveals_since = now() where learner_id = :'learner_id'::uuid;
+`, 'The Accessory reveals could not be predated.');
+}

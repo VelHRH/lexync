@@ -29,6 +29,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { DefaultLibrarySettings } from './DefaultLibrarySettings';
 import { CompanionLoader, SidebarCompanion } from './Companion';
+import { AccessoryCatchUp } from './AccessoryReveal';
 import { DailyStreakBadge } from './DailyStreak';
 import { DriftingGround } from './DriftingGround';
 import { FoxLoader } from '@lexync/design-system/fox-loader';
@@ -453,6 +454,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   return (
     <main className="app-shell" data-design="app-shell" data-ui="product-shell">
       {activeSection === 'Profile' && <DriftingGround />}
+      <AccessoryCatchUp key={`accessory-catch-up-${session.user.id}`} />
       <AppSidebar activeSection={activeSection} collapsed={navigationCollapsed} onToggle={toggleNavigation}>
         <div className="sidebar-companion-streak" key={session.user.id}>
           <SidebarCompanion />
