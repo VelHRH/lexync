@@ -1,5 +1,5 @@
 import { canonicalLanguageTag, preferredAnswerLanguage, type TranslationLanguageUsage } from '@lexync/domain';
-import { createGenerationProvider, GenerationProviderError } from '../../../lib/dynamic-lessons/generation';
+import { createGenerationProvider, GenerationProviderError, type DynamicLessonQuestionCandidate } from '../../../lib/dynamic-lessons/generation';
 import {
   insufficientMaterialMessage,
   MAX_PRACTICE_REQUEST_LENGTH,
@@ -43,8 +43,10 @@ const stepFailureClasses = {
   'embedding provider': 'retryable',
   'practice request embedding': 'retryable',
   'retrieve_dynamic_lesson_context': 'retryable',
+  'Theme Access lookup': 'retryable',
   'generation provider': 'provider',
   'Lesson Question generation': 'provider',
+  'web Lesson Question generation': 'provider',
   'Lesson Question validation': 'provider',
   'Lesson Question assembly': 'provider',
   'create_dynamic_lesson': 'provider',
@@ -165,21 +167,25 @@ export async function POST(request: Request) {
     if (retrievalError || !retrieval) throw retrievalError ?? new Error('Retrieval context is unavailable.');
     const retrievalResult = retrieval as RetrievalResult;
 
-    if (!retrievalResult.sufficient) {
-      return Response.json({ insufficientMaterial: true, error: insufficientMaterialMessage });
-    }
-
     step = 'generation provider';
     const generationProvider = createGenerationProvider();
-    step = 'Lesson Question generation';
-    const candidates = await generationProvider.generateLessonQuestions({
-      practiceRequest,
-      learningLanguageTag,
-      answerLanguageTag,
-      minQuestions: retrievalResult.min_questions,
-      maxQuestions: retrievalResult.max_questions,
-      passages: retrievalResult.passages.map((passage) => ({ id: passage.id, text: passage.text })),
-    });
+    const questionRange = { practiceRequest, learningLanguageTag, answerLanguageTag, minQuestions: retrievalResult.min_questions, maxQuestions: retrievalResult.max_questions };
+    let candidates: DynamicLessonQuestionCandidate[] = [];
+    let passages = retrievalResult.sufficient ? retrievalResult.passages : [];
+    if (passages.length > 0) {
+      step = 'Lesson Question generation';
+      candidates = await generationProvider.generateLessonQuestions({ ...questionRange, passages: passages.map((passage) => ({ id: passage.id, text: passage.text })) });
+    }
+
+    if (Array.isArray(candidates) && candidates.length === 0) {
+      step = 'Theme Access lookup';
+      const { data: access, error: accessError } = await client.rpc('has_theme_access');
+      if (accessError) throw accessError;
+      if (access !== true) return Response.json({ insufficientMaterial: true, themeAccessRequired: true, error: insufficientMaterialMessage });
+      passages = [];
+      step = 'web Lesson Question generation';
+      candidates = await generationProvider.generateWebLessonQuestions(questionRange);
+    }
 
     step = 'Lesson Question validation';
     const validatedQuestions = validateDynamicLessonQuestions(candidates, {
@@ -187,11 +193,11 @@ export async function POST(request: Request) {
       maxQuestions: retrievalResult.max_questions,
       learningLanguageTag,
       answerLanguageTag,
-      passages: retrievalResult.passages.map((passage) => ({ id: passage.id })),
+      passages: passages.map((passage) => ({ id: passage.id })),
     });
 
     step = 'Lesson Question assembly';
-    const passagesById = new Map(retrievalResult.passages.map((passage) => [passage.id, passage]));
+    const passagesById = new Map(passages.map((passage) => [passage.id, passage]));
     const questionsPayload = validatedQuestions.map((question) => ({
       question_type: question.questionType,
       direction: question.direction,

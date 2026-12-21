@@ -412,6 +412,9 @@ button.lesson-tile:disabled .lesson-tile-state { color: var(--web-muted); }
 .dynamic-lesson-building-request { max-width: 46ch; margin: 0; padding-top: .85rem; border-top: var(--lexync-border-regular) solid var(--web-quiet); color: var(--web-muted); font-size: var(--lexync-type-size-sm); font-style: italic; line-height: var(--lexync-type-line-relaxed); }
 .dynamic-lesson-failure { display: flex; flex-direction: column; gap: .6rem; }
 .dynamic-lesson-failure button { align-self: flex-start; }
+.dynamic-lesson-insufficient { display: grid; gap: .5rem; }
+.dynamic-lesson-insufficient p { margin: 0; }
+.dynamic-lesson-insufficient p + p { color: var(--web-muted); }
 .theme-access-required { display: flex; justify-content: center; }
 .theme-loading-composer { height: 4.75rem; border-radius: var(--lexync-radius-xl); }
 .theme-plan { display: grid; gap: 1.25rem; padding: 1.75rem; border: var(--lexync-border-hairline) solid var(--web-glass-border); border-radius: var(--lexync-radius-xl); background: var(--web-surface); box-shadow: var(--web-lift), var(--web-glass-highlight); }

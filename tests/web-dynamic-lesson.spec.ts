@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { grantThemeAccess } from './support/database';
 import { selectLearningLanguage } from './support/language-switcher';
 import { expectNoLearnerFacingTechnicalTerms } from './support/lesson-copy';
 import { selectWord } from './support/text-selection';
@@ -19,6 +20,7 @@ const IRRELEVANT_PRACTICE_REQUEST = 'Can you help me practise ordering food at a
 const INSUFFICIENT_MATERIAL_MESSAGE = 'Your Learning Materials do not contain enough about that yet. Try describing what you want to practise differently, or add another Learning Material.';
 const OFFLINE_MESSAGE = 'You are offline. Creating a Lesson from your Learning Materials requires a connection.';
 const NO_READY_MATERIAL_MESSAGE = 'Add a Learning Material and wait for it to be ready before creating a Lesson from it.';
+const WEB_LESSON_OFFER = 'With Theme Access, a paid feature, Lexync builds a Lesson on anything you ask for from the web, and still draws on your Learning Materials when they match. Theme Access is not part of your account yet.';
 
 function credentials(prefix: string) {
   return { email: `${prefix}-${Date.now()}-${crypto.randomUUID()}@example.test`, password: `Lexync-${crypto.randomUUID()}-test` };
@@ -376,12 +378,44 @@ test.describe('web Dynamic Lesson', () => {
     await expectReadyMaterial(page, 'irrelevant-notes.txt');
     await submitPracticeRequest(page, IRRELEVANT_PRACTICE_REQUEST);
     await expect(dynamicLessonRegion(page).getByRole('status').filter({ hasText: INSUFFICIENT_MATERIAL_MESSAGE })).toBeVisible();
+    await expect(dynamicLessonRegion(page).locator('[data-ui="dynamic-lesson-web-offer"]')).toHaveText(WEB_LESSON_OFFER);
     await expect(page).toHaveURL('/');
     await openLessons(page);
     await expect(resumeLessonLink(page)).toHaveCount(0);
     const { data: overview, error } = await setup.client.rpc('lesson_overview', { p_learning_language_id: setup.learningLanguageId });
     if (error) throw error;
     expect(overview).toBeNull();
+  });
+
+  test('builds a Lesson from the web when Theme Access is held and the Learning Materials do not cover the request', async ({ page }) => {
+    const setup = await registerWithLanguage('dynamic-lesson-web');
+    grantThemeAccess(setup.userId);
+    await seedPreferredAnswerLanguage(setup.client, setup.learningLanguageId);
+    await signIn(page, setup.account);
+    await selectLearningLanguage(page, setup.learningLanguageId);
+    await uploadMaterial(page, 'web-notes.txt', Buffer.from(RELEVANT_FIXTURE_CONTENT, 'utf8'));
+    await expectReadyMaterial(page, 'web-notes.txt');
+    await submitPracticeRequest(page, IRRELEVANT_PRACTICE_REQUEST);
+    await expect(page).toHaveURL(runnerUrl);
+    await expect(lessonQuestion(page)).toBeVisible();
+    const total = await progressValue(page, 'max');
+    expect(total).toBeGreaterThanOrEqual(8);
+    expect(total).toBeLessThanOrEqual(12);
+    await expect(lessonQuestion(page).getByRole('heading', { level: 1 })).not.toContainText(/evaporation|groundwater|atmosphere/i);
+  });
+
+  test('lets a Learner with Theme Access ask for a Lesson before any Learning Material is ready', async ({ page }) => {
+    const setup = await registerWithLanguage('dynamic-lesson-web-unready');
+    grantThemeAccess(setup.userId);
+    await seedPreferredAnswerLanguage(setup.client, setup.learningLanguageId);
+    await signIn(page, setup.account);
+    await selectLearningLanguage(page, setup.learningLanguageId);
+    await waitForMaterialsLoaded(page);
+    await openHome(page);
+    await expect(dynamicLessonRegion(page).getByRole('status').filter({ hasText: NO_READY_MATERIAL_MESSAGE })).toHaveCount(0);
+    await submitPracticeRequest(page, IRRELEVANT_PRACTICE_REQUEST);
+    await expect(page).toHaveURL(runnerUrl);
+    await expect(lessonQuestion(page)).toBeVisible();
   });
 
   test('keeps Dynamic Lesson creation unavailable without a ready Learning Material', async ({ page }) => {
