@@ -2,6 +2,8 @@ import type { CSSProperties } from 'react';
 import { streakDays } from '../lib/dailyStreak';
 import { StreakFlame } from './DailyStreak';
 
+export const lessonStreakMomentMs = 1400;
+
 const sparks = [
   { cx: 5, cy: 20, rise: '-1.9rem', step: 0 },
   { cx: 15, cy: 18, rise: '-2.3rem', step: 1 },

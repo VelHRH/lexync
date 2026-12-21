@@ -7,8 +7,6 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { accessorySource, equipAccessory, markAccessoriesRevealed, readUnrevealedAccessories, useCompanion, type AccessorySlot, type UnrevealedAccessory } from '../lib/companion';
 import { AccessoryPreview, accessoryName, DressedCompanion } from './Companion';
 
-export const lessonStreakMomentMs = 1400;
-
 function latestPerSlot(accessories: UnrevealedAccessory[]) {
   const slots: Partial<Record<AccessorySlot, string>> = {};
   for (const accessory of accessories) slots[accessory.slot] = accessory.id;
