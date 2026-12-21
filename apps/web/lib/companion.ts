@@ -6,7 +6,7 @@ import { supabase } from './supabase';
 
 export type AccessorySlot = 'head' | 'eyes' | 'face' | 'neck';
 export type Accessory = { id: string; slot: AccessorySlot; family: AchievementFamilyKey | null; tier: number | null; owned: boolean; equipped: boolean };
-export type Companion = { name: string | null; equipped: Partial<Record<AccessorySlot, string>>; accessories: Accessory[] };
+export type Companion = { equipped: Partial<Record<AccessorySlot, string>>; accessories: Accessory[] };
 export type UnrevealedAccessory = { id: string; slot: AccessorySlot; family: AchievementFamilyKey | null; tier: number | null; retroactive: boolean };
 
 type Row = Record<string, unknown>;
@@ -19,8 +19,6 @@ export const ACCESSORY_SLOT_NAMES: Record<AccessorySlot, string> = {
   face: 'Face',
   neck: 'Neck',
 };
-
-export const COMPANION_NAME_LIMIT = 40;
 
 function isSlot(value: unknown): value is AccessorySlot {
   return typeof value === 'string' && (ACCESSORY_SLOTS as string[]).includes(value);
@@ -45,17 +43,13 @@ export function parseCompanion(data: unknown): Companion | null {
       equipped: item.equipped === true,
     }))
     : [];
-  return { name: typeof row.name === 'string' ? row.name : null, equipped, accessories };
+  return { equipped, accessories };
 }
 
 export function accessorySource(accessory: Pick<Accessory, 'family' | 'tier'>) {
   if (accessory.family === null || accessory.tier === null) return 'Starter';
   const family = ACHIEVEMENT_FAMILY_NAMES[accessory.family];
   return `${accessory.tier} ${family}`;
-}
-
-export function companionLabel(companion: Companion | null) {
-  return companion?.name ? `${companion.name}, your Companion` : 'Your Companion';
 }
 
 let current: Companion | null = null;
@@ -116,10 +110,6 @@ export function equipAccessory(accessoryId: string) {
 
 export function unequipAccessory(slot: AccessorySlot) {
   return save(supabase.rpc('unequip_accessory', { p_slot: slot }));
-}
-
-export function setCompanionName(name: string) {
-  return save(supabase.rpc('set_companion_name', { p_name: name }));
 }
 
 function parseUnrevealedAccessories(data: unknown): UnrevealedAccessory[] {

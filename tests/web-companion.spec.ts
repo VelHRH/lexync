@@ -36,16 +36,8 @@ async function capture(client: SupabaseClient, learningLanguageId: string, count
   }
 }
 
-function phone() {
-  return test.info().project.name.endsWith('-mobile');
-}
-
 async function expectSidebarWears(page: Page, accessoryId: string, count: number) {
   const sidebarCompanion = page.locator('[data-ui="sidebar-companion"]');
-  if (phone()) {
-    await expect(sidebarCompanion).toBeHidden();
-    return;
-  }
   await expect(sidebarCompanion).toBeVisible();
   await expect(sidebarCompanion.locator(`[data-accessory="${accessoryId}"]`)).toHaveCount(count);
 }
@@ -214,38 +206,12 @@ test('a completed Lesson owns the first moustache, the streak Accessories stay l
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
 
-test('the Companion name is optional and editable', async ({ browser }) => {
-  const learner = credentials('namer');
-  await register(learner);
-  const page = await profilePage(browser, learner);
-
-  const wardrobe = page.getByRole('region', { name: 'Companion' });
-  const name = wardrobe.getByLabel('Companion name');
-  await expect(name).toHaveValue('');
-  await name.fill('Ember');
-  await wardrobe.getByRole('button', { name: 'Save name' }).click();
-  await expect(page.getByText('Your Companion is now called Ember.')).toBeVisible();
-  await expect(wardrobe.locator('[data-ui="companion-preview"]')).toHaveAttribute('aria-label', 'Ember, your Companion');
-  await expect(page.locator('[data-ui="sidebar-companion"]')).toHaveAttribute('aria-label', 'Ember, your Companion');
-
-  await page.reload();
-  const reloaded = page.getByRole('region', { name: 'Companion' }).getByLabel('Companion name');
-  await expect(reloaded).toHaveValue('Ember');
-  await reloaded.fill('');
-  await page.getByRole('region', { name: 'Companion' }).getByRole('button', { name: 'Save name' }).click();
-  await expect(page.getByText('Your Companion no longer has a name.')).toBeVisible();
-  await expect(page.locator('[data-ui="companion-preview"]')).toHaveAttribute('aria-label', 'Your Companion');
-  await expect(page.locator('[data-ui="sidebar-companion"]')).toHaveAttribute('aria-label', 'Your Companion');
-});
-
 test('the author page shows the author\'s dressed Companion without the Achievements behind it', async ({ browser }) => {
   const author = credentials('dresser');
   const { client, learningLanguageId } = await register(author);
   await capture(client, learningLanguageId, 10);
   const equipped = await client.rpc('equip_accessory', { p_accessory_id: 'round_glasses' });
   if (equipped.error) throw equipped.error;
-  const named = await client.rpc('set_companion_name', { p_name: 'Ember' });
-  if (named.error) throw named.error;
   const reader = credentials('visitor');
   await register(reader);
 
@@ -253,23 +219,9 @@ test('the author page shows the author\'s dressed Companion without the Achievem
   await page.goto(`/authors/${author.username}`);
   const companion = page.locator('[data-ui="author-page"] [data-ui="author-companion"]');
   await expect(companion).toBeVisible();
-  await expect(companion.getByRole('img', { name: `Ember, @${author.username}'s Companion` })).toBeVisible();
-  await expect(companion).toContainText('Ember');
+  await expect(companion.getByRole('img', { name: `@${author.username}'s Companion` })).toBeVisible();
   await expect(companion.locator('[data-accessory="round_glasses"]')).toHaveCount(1);
   await expect(companion.locator('[data-accessory="knitted_scarf"]')).toHaveCount(1);
   await expect(page.locator('[data-ui="author-page"]')).not.toContainText('Own words');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-});
-
-test('the author page shows an unnamed Companion as the author\'s Companion', async ({ browser }) => {
-  const author = credentials('plain');
-  await register(author);
-  const reader = credentials('guest');
-  await register(reader);
-
-  const page = await profilePage(browser, reader);
-  await page.goto(`/authors/${author.username}`);
-  const companion = page.locator('[data-ui="author-page"] [data-ui="author-companion"]');
-  await expect(companion.getByRole('img', { name: `@${author.username}'s Companion` })).toBeVisible();
-  await expect(companion.locator('[data-accessory="knitted_scarf"]')).toHaveCount(1);
 });

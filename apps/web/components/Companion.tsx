@@ -1,9 +1,9 @@
 'use client';
 
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { ACCESSORY_SLOT_NAMES, ACCESSORY_SLOTS, accessorySource, COMPANION_NAME_LIMIT, companionLabel, equipAccessory, resetCompanion, setCompanionName, unequipAccessory, useCompanion, type Accessory, type AccessorySlot, type Companion } from '../lib/companion';
+import { ACCESSORY_SLOT_NAMES, ACCESSORY_SLOTS, accessorySource, equipAccessory, resetCompanion, unequipAccessory, useCompanion, type Accessory, type AccessorySlot } from '../lib/companion';
 import { Fox, FoxLoader, type FoxAccessories } from '@lexync/design-system/fox-loader';
 
 function KnittedScarf() {
@@ -290,48 +290,9 @@ export function SidebarCompanion() {
   const companion = useCompanion();
   useEffect(() => () => resetCompanion(), []);
   if (!companion) return <span className="sidebar-companion sidebar-companion-loading" aria-hidden="true" />;
-  return <span className="sidebar-companion" data-ui="sidebar-companion" role="img" aria-label={companionLabel(companion)}>
+  return <span className="sidebar-companion" data-ui="sidebar-companion" role="img" aria-label="Your Companion">
     <DressedCompanion equipped={companion.equipped} />
   </span>;
-}
-
-function CompanionNameForm({ companion }: { companion: Companion }) {
-  const online = useOnlineStatus();
-  const toast = useToast();
-  const [value, setValue] = useState(companion.name ?? '');
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState('');
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (value.trim().length > COMPANION_NAME_LIMIT) {
-      setNotice(`A Companion name can be at most ${COMPANION_NAME_LIMIT} characters.`);
-      return;
-    }
-    setNotice('');
-    setSaving(true);
-    const result = await setCompanionName(value);
-    setSaving(false);
-    if ('error' in result) {
-      setNotice(result.error);
-      return;
-    }
-    setValue(result.companion.name ?? '');
-    toast.success(result.companion.name ? `Your Companion is now called ${result.companion.name}.` : 'Your Companion no longer has a name.');
-  }
-
-  const unchanged = value.trim() === (companion.name ?? '');
-  const describedBy = ['companion-name-hint', notice ? 'companion-name-notice' : ''].filter(Boolean).join(' ');
-
-  return <form className="companion-name-form" data-ui="companion-name-form" onSubmit={submit} noValidate>
-    <label htmlFor="companion-name">Companion name</label>
-    <div className="companion-name-row">
-      <input id="companion-name" name="companion-name" value={value} maxLength={COMPANION_NAME_LIMIT} autoComplete="off" placeholder="No name yet" aria-invalid={Boolean(notice)} aria-describedby={describedBy} onChange={(event) => setValue(event.target.value)} />
-      <button className="secondary-button" type="submit" disabled={saving || !online || unchanged}>{saving ? 'Saving…' : 'Save name'}</button>
-    </div>
-    <p className="companion-name-hint" id="companion-name-hint">Optional. Leave it empty to keep your fox unnamed.</p>
-    {notice && <p className="form-notice error" role="alert" id="companion-name-notice">{notice}</p>}
-  </form>;
 }
 
 function WardrobeAccessory({ accessory, busy, online, onToggle }: { accessory: Accessory; busy: boolean; online: boolean; onToggle: (accessory: Accessory) => void }) {
@@ -381,12 +342,9 @@ export function CompanionWardrobe() {
 
   return <section className="profile-companion" data-ui="profile-companion" aria-labelledby="profile-companion-heading">
     <h2 id="profile-companion-heading">Companion</h2>
-    <div className="profile-companion-stage">
-      <span className="companion-preview" data-ui="companion-preview" role="img" aria-label={companionLabel(companion)}>
-        <DressedCompanion equipped={companion.equipped} />
-      </span>
-      <CompanionNameForm companion={companion} key={companion.name ?? ''} />
-    </div>
+    <span className="companion-preview" data-ui="companion-preview" role="img" aria-label="Your Companion">
+      <DressedCompanion equipped={companion.equipped} />
+    </span>
     <div className="wardrobe" data-ui="wardrobe">
       {slots.map(({ slot, accessories }) => <div className="wardrobe-slot" key={slot}>
         <h3 id={`wardrobe-slot-${slot}`}>{ACCESSORY_SLOT_NAMES[slot]}</h3>

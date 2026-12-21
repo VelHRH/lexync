@@ -6,7 +6,7 @@ import { parseCompanion, type Companion } from './companion';
 import { supabase } from './supabase';
 
 export type LearnerReputation = { reputation: number; rank: string; nextRank: string | null; nextRankAt: number | null };
-export type AuthorCompanion = Pick<Companion, 'name' | 'equipped'>;
+export type AuthorCompanion = Pick<Companion, 'equipped'>;
 export type AuthorPage = { username: string; reputation: number; rank: string; companion: AuthorCompanion; achievements: EarnedAchievementFamily[]; libraries: CatalogueLibrary[] };
 
 type Row = Record<string, unknown>;
@@ -39,7 +39,7 @@ export async function fetchAuthorPage(username: string): Promise<AuthorPage | { 
     username: typeof row.username === 'string' ? row.username : username,
     reputation: points(row.reputation),
     rank: typeof row.rank === 'string' ? row.rank : 'Newcomer',
-    companion: { name: companion?.name ?? null, equipped: companion?.equipped ?? {} },
+    companion: { equipped: companion?.equipped ?? {} },
     achievements: parseEarnedAchievements(row.achievements),
     libraries: Array.isArray(row.libraries) ? row.libraries.filter((item): item is Row => typeof item === 'object' && item !== null).map(parseCatalogueLibrary) : [],
   };
