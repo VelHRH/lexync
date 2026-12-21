@@ -14,7 +14,7 @@ const confetti = Array.from({ length: 18 }, (_, index) => {
     x: `${(Math.cos(radians) * distance).toFixed(2)}rem`,
     y: `${(Math.sin(radians) * distance).toFixed(2)}rem`,
     spin: `${(index % 2 ? 1 : -1) * (240 + index * 23)}deg`,
-    delay: `${(index % 4) * 30}ms`,
+    delay: `${(index * 7 % 18) * 90}ms`,
     tone: ['violet', 'ember', 'ink', 'violet-soft'][index % 4],
     shape: index % 3 === 0 ? 'strip' : 'chip',
   };

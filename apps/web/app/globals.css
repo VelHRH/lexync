@@ -736,7 +736,7 @@ html:has(.lesson-footer) { scroll-padding-bottom: 7rem; }
 .lesson-celebration-fox { position: relative; z-index: 1; display: block; width: 6rem; height: 6rem; transform-origin: 50% 100%; animation: lesson-fox-jump 900ms var(--lexync-motion-easing-out) both; }
 .lesson-celebration-shadow { position: absolute; bottom: -.35rem; left: 50%; width: 4.5rem; height: .6rem; margin-left: -2.25rem; border-radius: 50%; background: color-mix(in srgb, var(--web-ink) 14%, transparent); animation: lesson-fox-shadow 900ms var(--lexync-motion-easing-out) both; }
 .lesson-celebration-confetti { position: absolute; top: 45%; left: 50%; width: 0; height: 0; }
-.lesson-confetti { position: absolute; top: 0; left: 0; display: block; opacity: 0; animation: lesson-confetti-burst 1000ms cubic-bezier(.16, 1, .3, 1) var(--confetti-delay) both; }
+.lesson-confetti { position: absolute; top: 0; left: 0; display: block; opacity: 0; animation: lesson-confetti-burst 1620ms cubic-bezier(.16, 1, .3, 1) var(--confetti-delay) infinite both; }
 .lesson-confetti-chip { width: .5rem; height: .5rem; margin: -.25rem; border-radius: 2px; }
 .lesson-confetti-strip { width: .3rem; height: .8rem; margin: -.4rem -.15rem; border-radius: 1px; }
 .lesson-confetti-violet { background: var(--lexync-color-brand-primary); }

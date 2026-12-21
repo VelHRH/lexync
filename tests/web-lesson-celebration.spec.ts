@@ -72,7 +72,7 @@ function animationNames(page: Page) {
 }
 
 test.describe('Lesson completion celebration', () => {
-  test('the Companion jumps in a confetti burst, then the Daily Streak moment follows without blocking the actions', async ({ page }) => {
+  test('the Companion jumps once while confetti keeps bursting, and the Daily Streak moment follows without blocking the actions', async ({ page }) => {
     await completeOneLesson(page);
     await expect(celebration(page)).toBeVisible();
     await expect(celebration(page)).toHaveAttribute('aria-hidden', 'true');
@@ -83,7 +83,9 @@ test.describe('Lesson completion celebration', () => {
     expect(names).toContain('lesson-confetti-burst');
     await expect(page.getByRole('button', { name: 'Start another lesson' })).toBeEnabled();
     await expect(page.locator('[data-ui="daily-streak-extended"]')).toBeVisible();
-    await expect.poll(() => celebration(page).evaluate((element) => element.getAnimations({ subtree: true }).filter((animation) => ['lesson-fox-jump', 'lesson-confetti-burst'].includes((animation as CSSAnimation).animationName) && animation.playState === 'running').length)).toBe(0);
+    await expect.poll(() => celebration(page).evaluate((element) => element.getAnimations({ subtree: true }).filter((animation) => (animation as CSSAnimation).animationName === 'lesson-fox-jump' && animation.playState === 'running').length)).toBe(0);
+    await page.waitForTimeout(3000);
+    expect(await celebration(page).evaluate((element) => element.getAnimations({ subtree: true }).filter((animation) => (animation as CSSAnimation).animationName === 'lesson-confetti-burst' && animation.playState === 'running').length)).toBe(18);
   });
 
   test('reduced motion replaces the jump and confetti with a fade', async ({ page }) => {
