@@ -84,9 +84,8 @@ export function validateDynamicLessonQuestions(
       fail(`${at} has question type ${JSON.stringify(candidate.questionType)}`);
     }
 
-    if (!Array.isArray(candidate.supportingPassageIds) || !candidate.supportingPassageIds.length) {
-      fail(`${at} cites no supporting passages`);
-    }
+    if (!Array.isArray(candidate.supportingPassageIds)) fail(`${at} has no supporting passages array`);
+    if (context.passages.length > 0 && !candidate.supportingPassageIds.length) fail(`${at} cites no supporting passages`);
     const unknownPassageIds = candidate.supportingPassageIds.filter((id: string) => !passageIds.has(id));
     if (unknownPassageIds.length) fail(`${at} cites ${unknownPassageIds.length} passage ids that were not supplied`);
 

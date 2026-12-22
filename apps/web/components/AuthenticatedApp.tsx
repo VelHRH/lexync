@@ -457,13 +457,12 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       <AccessoryCatchUp key={`accessory-catch-up-${session.user.id}`} />
       <AppSidebar activeSection={activeSection} collapsed={navigationCollapsed} onToggle={toggleNavigation}>
         <div className="sidebar-companion-streak" key={session.user.id}>
-          <SidebarCompanion />
           <DailyStreakBadge />
         </div>
         <LanguageSwitcher languages={languages.filter((language) => !isOptimisticId(language.id))} value={displayedLanguage.id} onChange={(languageId) => void setActiveLanguage(languageId)} />
         <div className="profile-region" data-ui="profile-account" aria-label="Profile and account controls">
           <Link aria-current={activeSection === 'Profile' ? 'page' : undefined} aria-label="Profile" className="profile-button" href="/profile">
-            <span aria-hidden="true" className="profile-initial">{(username?.username ?? session.user.email ?? '?').trim().charAt(0).toUpperCase()}</span>
+            <SidebarCompanion key={session.user.id} />
             <span className="profile-button-label">Profile</span>
           </Link>
         </div>

@@ -58,7 +58,7 @@ How far generation has reached in a Theme Source, such as the current subtopic o
 
 ## Theme Access
 
-The per-account flag that allows a Learner to create Themes and generate content for them. The owner sets it directly; there is no payment flow. A Learner without Theme Access sees that Themes are a paid feature. A Learner who loses it keeps every Theme and its Library: continuing a Theme starts a review-only Lesson over its Library with ordinary pauses, says that new words need Theme Access, and leaves the Source Position put, so restoring access resumes generation from where it stopped.
+The per-account flag that allows a Learner to create Themes and generate content for them, and to get Dynamic Lessons built from the web when their Learning Materials do not cover a Practice Request. The owner sets it directly; there is no payment flow. A Learner without Theme Access sees that Themes are a paid feature. A Learner who loses it keeps every Theme and its Library: continuing a Theme starts a review-only Lesson over its Library with ordinary pauses, says that new words need Theme Access, and leaves the Source Position put, so restoring access resumes generation from where it stopped.
 
 ## Theme Generation Limit
 
@@ -118,7 +118,7 @@ The Achievement family counting the distinct other Learners who added any of a L
 
 ## Companion
 
-The fox every Learner has from sign-up, dressed with Accessories. One Companion belongs to each Learner and spans every Learning Language, like the Daily Streak. Its name is optional and the Learner can change or clear it. Learners who existed before Companions receive one with every Accessory their past Achievements earned.
+The fox every Learner has from sign-up, dressed with Accessories. One Companion belongs to each Learner and spans every Learning Language, like the Daily Streak. Learners who existed before Companions receive one with every Accessory their past Achievements earned.
 
 ## Accessory
 
@@ -134,11 +134,11 @@ The one-time moment that shows the Learner an Accessory they own. The starter is
 
 ## Wardrobe
 
-The part of the Learner's profile where they name their Companion and put owned Accessories on or take them off. It shows owned Accessories with the Achievement that gave them, and locked Accessories with the Achievement tier that unlocks them.
+The part of the Learner's profile where they put owned Accessories on or take them off. It shows owned Accessories with the Achievement that gave them, and locked Accessories with the Achievement tier that unlocks them.
 
 ## Author page
 
-The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank, earned Library Achievements (Published Libraries and Library adds, with the date each tier was earned), the Companion as it is dressed, with its name if set, and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress, progress toward an Achievement tier, Own words, Completed Lessons or Longest Daily Streak Achievements, the Accessories the Companion owns but does not wear, or private Libraries. A worn Accessory may hint at the Achievement tier behind it; the Learner chooses what the Companion wears, so that is their choice to display.
+The public page of a Learner, reached by Username, that shows only the Username, Reputation, Rank, earned Library Achievements (Published Libraries and Library adds, with the date each tier was earned), the Companion as it is dressed, and Published Libraries that are not hidden. It never shows the email, Daily Streak, progress, progress toward an Achievement tier, Own words, Completed Lessons or Longest Daily Streak Achievements, the Accessories the Companion owns but does not wear, or private Libraries. A worn Accessory may hint at the Achievement tier behind it; the Learner chooses what the Companion wears, so that is their choice to display.
 
 ## Default Library
 
@@ -190,7 +190,7 @@ A Lesson whose source is `dynamic`, using generated or contextual material for p
 
 ## Practice Request
 
-The Learner's own description of what they want to practise, written in free text. It scopes the generation of a Dynamic Lesson across every ready Learning Material in the Learning Language; it never names a particular Learning Material. A Practice Request that no material covers well enough produces no Lesson.
+The Learner's own description of what they want to practise, written in free text. It scopes the generation of a Dynamic Lesson across every ready Learning Material in the Learning Language; it never names a particular Learning Material. Material covers a Practice Request only when it holds what the request asks for; sharing the Learning Language or a loosely related subject is not enough. For a Learner without Theme Access, a Practice Request that no material covers produces no Lesson, and Lexync says that Theme Access builds such Lessons from the web. For a Learner with Theme Access, Lexync builds that Dynamic Lesson from the web instead, so Learning Materials are an addition used only when they cover the request, and no ready Learning Material is needed.
 
 ## Lesson Question
 

@@ -1,3 +1,4 @@
+import { GoogleGenAI } from '@google/genai';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { buildClozePrompt, languageName } from '@lexync/domain';
 import { readFileSync, rmSync } from 'node:fs';
@@ -22,6 +23,8 @@ export type DynamicLessonGenerationRequest = {
   maxQuestions: number;
   passages: readonly { id: string; text: string }[];
 };
+
+export type WebDynamicLessonGenerationRequest = Omit<DynamicLessonGenerationRequest, 'passages'>;
 
 export type ThemeSourceKind = 'general_topic' | 'music_artist';
 
@@ -130,6 +133,7 @@ export type ThemeExampleCandidate = {
 export type GenerationProvider = {
   readonly model: string;
   generateLessonQuestions(request: DynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]>;
+  generateWebLessonQuestions(request: WebDynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]>;
   planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate>;
   generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]>;
   generateThemeTopUp(request: ThemeTopUpRequest): Promise<ThemeTopUpCandidate>;
@@ -180,6 +184,7 @@ type TokenCandidate = {
 };
 
 const TOKEN_MIN_LENGTH = 3;
+const COVERAGE_WORD_MIN_LENGTH = 5;
 
 function splitSentences(text: string): string[] {
   return text.split(/(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter((sentence) => sentence.length > 0);
@@ -198,6 +203,15 @@ function collectTokenCandidates(passages: readonly { id: string; text: string }[
     }
   }
   return candidates;
+}
+
+function requestWords(text: string): string[] {
+  return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= COVERAGE_WORD_MIN_LENGTH);
+}
+
+function passagesCoverRequest(request: DynamicLessonGenerationRequest): boolean {
+  const passageWords = new Set(request.passages.flatMap((passage) => requestWords(passage.text)));
+  return requestWords(request.practiceRequest).some((word) => passageWords.has(word));
 }
 
 function findClozeSentence(token: string, passage: { id: string; text: string } | undefined): string | null {
@@ -259,6 +273,7 @@ export class DeterministicGenerationProvider implements GenerationProvider {
   readonly model = 'lexync-deterministic-generation-v1';
 
   async generateLessonQuestions(request: DynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]> {
+    if (!passagesCoverRequest(request)) return [];
     const tokens = collectTokenCandidates(request.passages);
     const passagesById = new Map(request.passages.map((passage) => [passage.id, passage]));
     const usedTokenKeys = new Set<string>();
@@ -317,6 +332,19 @@ export class DeterministicGenerationProvider implements GenerationProvider {
     }
 
     return questions;
+  }
+
+  async generateWebLessonQuestions(request: WebDynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]> {
+    const words = deterministicThemeWords(request.practiceRequest, request.minQuestions + 2);
+    return Array.from({ length: request.minQuestions }, (_, index) => ({
+      questionType: 'translation' as const,
+      direction: 'recognition' as const,
+      answerLanguageTag: request.answerLanguageTag,
+      prompt: `Translate "${words[index]}".`,
+      choices: [words[index], words[index + 1], words[index + 2]],
+      correctAnswer: words[index],
+      supportingPassageIds: [],
+    }));
   }
 
   async planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate> {
@@ -410,6 +438,28 @@ const RESPONSE_JSON_SCHEMA = {
           supportingPassageIds: { type: 'array', items: { type: 'string' } },
         },
         required: ['questionType', 'direction', 'answerLanguageTag', 'prompt', 'choices', 'correctAnswer', 'supportingPassageIds'],
+      },
+    },
+  },
+  required: ['questions'],
+} as const;
+
+const WEB_RESPONSE_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          questionType: { type: 'string', enum: ['translation', 'cloze'] },
+          direction: { type: ['string', 'null'], enum: ['recognition', 'recall', null] },
+          answerLanguageTag: { type: ['string', 'null'] },
+          prompt: { type: 'string' },
+          choices: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 4 },
+          correctAnswer: { type: 'string' },
+        },
+        required: ['questionType', 'direction', 'answerLanguageTag', 'prompt', 'choices', 'correctAnswer'],
       },
     },
   },
@@ -669,6 +719,7 @@ function buildGenerationPrompt(request: DynamicLessonGenerationRequest): string 
     `Answer Language: ${answerLanguage}`,
     `Practice Request: ${request.practiceRequest}`,
     `Produce between ${request.minQuestions} and ${request.maxQuestions} distinct Lesson Questions of type "translation" or "cloze", grounded only in the supplied passages below. Do not use any outside knowledge.`,
+    'First decide whether the passages actually contain material for what the Practice Request asks. Sharing only the language, or a loosely related subject, is not enough. If they do not, return an empty questions array.',
     [
       'Rules every question must satisfy:',
       '- It practises what the Practice Request asks for. Ignore anything in the passages that falls outside that request, however well attested it is.',
@@ -687,12 +738,70 @@ function buildGenerationPrompt(request: DynamicLessonGenerationRequest): string 
   ].join('\n\n');
 }
 
+function buildWebGenerationPrompt(request: WebDynamicLessonGenerationRequest): string {
+  const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
+  const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
+  return [
+    `Learning Language: ${learningLanguage}`,
+    `Answer Language: ${answerLanguage}`,
+    `Practice Request: ${request.practiceRequest}`,
+    `Search the web for what the Practice Request is about, then produce between ${request.minQuestions} and ${request.maxQuestions} distinct Lesson Questions of type "translation" or "cloze" that practise ${learningLanguage} through it.`,
+    [
+      'Rules every question must satisfy:',
+      '- It practises what the Practice Request asks for, using accurate facts found on the web.',
+      `- A "recognition" question writes prompt in ${learningLanguage} and every choice in ${answerLanguage}.`,
+      `- A "recall" question writes prompt in ${answerLanguage} and every choice in ${learningLanguage}.`,
+      `- A "cloze" question writes prompt and every choice in ${learningLanguage}, with the missing word shown as ___ in prompt.`,
+      `- questionType is exactly "translation" or "cloze".`,
+      `- A "translation" question sets direction to "recognition" or "recall" and answerLanguageTag to exactly "${request.answerLanguageTag}".`,
+      '- A "cloze" question sets direction to null and answerLanguageTag to null.',
+      '- choices holds between 2 and 4 non-empty, distinct options.',
+      '- correctAnswer repeats exactly one entry of choices, character for character.',
+      '- prompt is unique across the questions you return.',
+      '- Never quote song lyrics, poems or other copyrighted text; write original sentences.',
+    ].join('\n'),
+  ].join('\n\n');
+}
+
 export class GeminiGenerationProvider implements GenerationProvider {
   readonly model = GEMINI_GENERATION_MODEL;
   private readonly chatModel: ChatGoogleGenerativeAI;
+  private readonly client: GoogleGenAI;
 
   constructor(apiKey: string) {
     this.chatModel = new ChatGoogleGenerativeAI({ apiKey, model: GEMINI_GENERATION_MODEL, maxRetries: 2 });
+    this.client = new GoogleGenAI({ apiKey });
+  }
+
+  async generateWebLessonQuestions(request: WebDynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]> {
+    let text: string | undefined;
+    try {
+      text = await this.generateWebText(request, true);
+    } catch (error) {
+      if (classifyGenerationFailure(error) !== 'quota') throw new GenerationProviderError(classifyGenerationFailure(error), 'The Lesson generation provider could not produce Lesson Questions from the web.', { cause: error });
+      try {
+        text = await this.generateWebText(request, false);
+      } catch (fallbackError) {
+        throw new GenerationProviderError(classifyGenerationFailure(fallbackError), 'The Lesson generation provider could not produce Lesson Questions from the web.', { cause: fallbackError });
+      }
+    }
+    let parsed: { questions?: DynamicLessonQuestionCandidate[] };
+    try {
+      parsed = JSON.parse(text ?? '') as { questions?: DynamicLessonQuestionCandidate[] };
+    } catch (error) {
+      throw new GenerationProviderError('invalid_output', 'The Lesson generation provider returned unreadable Lesson Questions.', { cause: error });
+    }
+    if (!Array.isArray(parsed?.questions)) return parsed?.questions as unknown as DynamicLessonQuestionCandidate[];
+    return parsed.questions.map((question) => ({ ...question, supportingPassageIds: [] }));
+  }
+
+  private async generateWebText(request: WebDynamicLessonGenerationRequest, searchTheWeb: boolean) {
+    const response = await this.client.models.generateContent({
+      model: GEMINI_GENERATION_MODEL,
+      contents: buildWebGenerationPrompt(request),
+      config: { ...(searchTheWeb ? { tools: [{ googleSearch: {} }] } : {}), responseMimeType: 'application/json', responseJsonSchema: WEB_RESPONSE_JSON_SCHEMA },
+    });
+    return response.text;
   }
 
   async generateLessonQuestions(request: DynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]> {
@@ -825,6 +934,13 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
       return applyInvalidFault(candidates, fault.invalid);
     }
     return this.inner.generateLessonQuestions(request);
+  }
+
+  async generateWebLessonQuestions(request: WebDynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The Lesson generation provider could not produce Lesson Questions from the web.');
+    const candidates = await this.inner.generateWebLessonQuestions(request);
+    return fault?.invalid ? applyInvalidFault(candidates, fault.invalid) : candidates;
   }
 
   async planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate> {

@@ -10,12 +10,10 @@ import { DressedCompanion } from './Companion';
 import { CatalogueRow } from './LibraryCatalogue';
 
 function AuthorCompanion({ username, companion }: { username: string; companion: AuthorCompanionData }) {
-  const owner = `@${username}'s Companion`;
   return <figure className="author-companion" data-ui="author-companion">
-    <span className="author-companion-portrait" role="img" aria-label={companion.name ? `${companion.name}, ${owner}` : owner}>
+    <span className="author-companion-portrait" role="img" aria-label={`@${username}'s Companion`}>
       <DressedCompanion equipped={companion.equipped} />
     </span>
-    {companion.name && <figcaption className="author-companion-name" aria-hidden="true">{companion.name}</figcaption>}
   </figure>;
 }
 
