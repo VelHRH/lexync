@@ -55,14 +55,14 @@ select throws_ok(
 select throws_ok(
   format($$select public.create_theme(%L, 'travel', 'Travel', 'general_topic', '{"subtopic":"Airports"}', %L)$$, (select id from spanish), (select jsonb_path_query_array(entries, '$[0 to 6]') from theme_entries)),
   'P0001',
-  'A first Premium Lesson needs between 8 and 12 new Senses.',
-  'a first Premium Lesson cannot have fewer than eight new Senses'
+  'A first Theme Lesson needs between 8 and 12 new Senses.',
+  'a first Theme Lesson cannot have fewer than eight new Senses'
 );
 
 select throws_ok(
   format($$select public.create_theme(%L, 'travel', 'Travel', 'general_topic', '{"subtopic":"Airports"}', %L)$$, (select id from spanish), (select entries || jsonb_build_array(entries -> 0) from theme_entries)),
   'P0001',
-  'A first Premium Lesson needs between 8 and 12 new Senses.',
+  'A first Theme Lesson needs between 8 and 12 new Senses.',
   'repeated Expressions do not count as distinct new Senses'
 );
 
@@ -127,13 +127,13 @@ select is(
    join public.themes on true
    where lessons.id = ((select payload from created) -> 'lesson' ->> 'id')::uuid),
   row('vocabulary', 'active', true, true)::text,
-  'the first Premium Lesson is an active Vocabulary Lesson scoped to the Theme Library'
+  'the first Theme Lesson is an active Vocabulary Lesson scoped to the Theme Library'
 );
 
 select is(
   (select total_count from public.lessons where id = ((select payload from created) -> 'lesson' ->> 'id')::uuid),
   8,
-  'the first Premium Lesson asks every new Sense'
+  'the first Theme Lesson asks every new Sense'
 );
 
 select is(

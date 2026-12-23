@@ -40,7 +40,7 @@ test.describe('deterministic Theme generation', () => {
     expect(plan.name).toBe('Learning Spanish through the football clubs of the Ruhr');
   });
 
-  test('generates a valid first Premium Lesson of distinct Senses with Examples that use them', async () => {
+  test('generates a valid first Theme Lesson of distinct Senses with Examples that use them', async () => {
     const senses = validateThemeSenses(await new DeterministicGenerationProvider().generateThemeSenses(sensesRequest), sensesRequest);
     expect(senses.length).toBeGreaterThanOrEqual(8);
     expect(senses.length).toBeLessThanOrEqual(12);

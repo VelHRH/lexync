@@ -117,7 +117,7 @@ test.describe('web Theme', () => {
       const first = [...lesson.questions].sort((left, right) => left.ordinal - right.ordinal)[0];
       if (first?.question_type === 'listening') listening = { lessonId: lesson.id };
     }
-    if (!listening) throw new Error('No Premium Lesson opened with a Listening question.');
+    if (!listening) throw new Error('No Theme Lesson opened with a Listening question.');
 
     await page.goto(`/lessons/${listening.lessonId}`);
     await expect(lessonQuestion(page).locator('.lesson-direction')).toHaveText('Listening · en');
