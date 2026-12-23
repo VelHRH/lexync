@@ -75,7 +75,7 @@ export type MusicCatalog = {
 
 export const MAX_THEME_TRACKS = 200;
 
-const DETERMINISTIC_RANKING = [[2, 2], [0, 0]];
+const DETERMINISTIC_RANKING = ['Marea', 'Ventana'];
 
 const DETERMINISTIC_ALBUMS = [
   { name: 'Ciudad', releaseDate: '2022-05-20', songs: ['Ventana', 'Camino de vuelta', 'Luz'] },
@@ -91,13 +91,14 @@ export class DeterministicMusicCatalog implements MusicCatalog {
   }
 
   async artistTracks(artistId: string): Promise<MusicTrack[]> {
-    const trackId = (albumIndex: number, songIndex: number) => `${artistId}-album-${albumIndex}-track-${songIndex}`;
-    return orderArtistTracks(DETERMINISTIC_ALBUMS.map((album, albumIndex) => ({
+    const albums = DETERMINISTIC_ALBUMS.map((album, albumIndex) => ({
       id: `${artistId}-album-${albumIndex}`,
       name: album.name,
       releaseDate: album.releaseDate,
-      tracks: album.songs.map((song, songIndex) => ({ id: trackId(albumIndex, songIndex), name: song, discNumber: 1, trackNumber: songIndex + 1 })),
-    })), DETERMINISTIC_RANKING.map(([albumIndex, songIndex]) => trackId(albumIndex, songIndex)));
+      tracks: album.songs.map((song, songIndex) => ({ id: `${artistId}-album-${albumIndex}-track-${songIndex}`, name: song, discNumber: 1, trackNumber: songIndex + 1 })),
+    }));
+    const tracks = albums.flatMap((album) => album.tracks);
+    return orderArtistTracks(albums, DETERMINISTIC_RANKING.flatMap((song) => tracks.find((track) => track.name === song)?.id ?? []));
   }
 }
 
@@ -135,9 +136,9 @@ export class SpotifyMusicCatalog implements MusicCatalog {
   }
 
   async artistTracks(artistId: string): Promise<MusicTrack[]> {
-    const ranked = kworbRanking(artistId);
+    const pendingRanking = kworbRanking(artistId);
     const albums = await this.pages<SpotifyAlbum>(`${SPOTIFY_API}/artists/${encodeURIComponent(artistId)}/albums?${new URLSearchParams({ include_groups: 'album,single', market: this.market, limit: String(SPOTIFY_ALBUM_PAGE) })}`, SPOTIFY_MAX_ALBUMS);
-    const ranking = await ranked;
+    const ranking = await pendingRanking;
     const ordered = albums.slice(0, SPOTIFY_MAX_ALBUMS).sort((left, right) => left.release_date.localeCompare(right.release_date) || left.id.localeCompare(right.id));
     const withTracks: MusicAlbum[] = [];
     for (let start = 0; start < ordered.length; start += SPOTIFY_CONCURRENCY) {
