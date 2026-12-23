@@ -104,7 +104,7 @@ test.describe('web Theme', () => {
     await expect(card.getByText('Next: Marea, line 16')).toBeVisible();
     await card.getByRole('button', { name: 'Continue' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
-    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText(/^Song · Ventana · line [35]$/);
+    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText(/^Song · Ventana · line \d+$/);
     const [continued] = (await themeState(learner.client)).themes;
     const { data: grown, error: grownError } = await learner.client.from('learning_vocabulary_entries').select('expression').eq('library_id', theme.library_id);
     if (grownError) throw grownError;

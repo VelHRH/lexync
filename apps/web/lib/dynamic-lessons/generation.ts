@@ -957,7 +957,7 @@ export class GeminiGenerationProvider implements GenerationProvider {
 
 export type GenerationFault = {
   kind?: GenerationFailureKind;
-  invalid?: 'duplicate-prompts' | 'too-few-questions' | 'empty-choices' | 'no-correct-answer' | 'unknown-passage' | 'unsupported-type' | 'uncited-lyrics';
+  invalid?: 'duplicate-prompts' | 'too-few-questions' | 'empty-choices' | 'no-correct-answer' | 'unknown-passage' | 'unsupported-type';
 };
 
 function applyInvalidFault(candidates: DynamicLessonQuestionCandidate[], invalid: NonNullable<GenerationFault['invalid']>): DynamicLessonQuestionCandidate[] {
@@ -979,8 +979,6 @@ function applyInvalidFault(candidates: DynamicLessonQuestionCandidate[], invalid
       return copies;
     case 'unsupported-type':
       if (copies.length >= 1) copies[0] = { ...copies[0], questionType: 'listening' as unknown as DynamicLessonQuestionCandidate['questionType'] };
-      return copies;
-    case 'uncited-lyrics':
       return copies;
   }
 }
@@ -1057,8 +1055,7 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
   async findSongLyrics(request: SongLyricsRequest): Promise<SongLyricsCandidate> {
     const fault = this.readFault();
     if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not find the song lyrics.');
-    const lyrics = await this.inner.findSongLyrics(request);
-    return fault?.invalid === 'uncited-lyrics' ? { ...lyrics, sources: [] } : lyrics;
+    return this.inner.findSongLyrics(request);
   }
 
   private readFault(): GenerationFault | null {

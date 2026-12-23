@@ -61,7 +61,7 @@ function markAskedExpression(sentence: string, expression: string | null) {
   const asked = expression?.trim();
   const match = asked ? new RegExp(asked.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu').exec(sentence) : null;
   if (!match) return sentence;
-  return <>{sentence.slice(0, match.index)}<mark className="lesson-correction-example-word">{match[0]}</mark>{sentence.slice(match.index + match[0].length)}</>;
+  return <>{sentence.slice(0, match.index)}<mark className="marked lesson-correction-example-word">{match[0]}</mark>{sentence.slice(match.index + match[0].length)}</>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
