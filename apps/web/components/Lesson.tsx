@@ -57,6 +57,13 @@ type LessonState = {
   questions: LessonQuestion[];
 };
 
+function markAskedExpression(sentence: string, expression: string | null) {
+  const asked = expression?.trim();
+  const match = asked ? new RegExp(asked.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu').exec(sentence) : null;
+  if (!match) return sentence;
+  return <>{sentence.slice(0, match.index)}<mark className="marked lesson-correction-example-word">{match[0]}</mark>{sentence.slice(match.index + match[0].length)}</>;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -497,7 +504,7 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
               <p className="lesson-feedback-heading"><span className="lesson-feedback-icon" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d={feedback === 'correct' ? 'm3 8 3 3 7-7' : 'm4 4 8 8m0-8-8 8'} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" /></svg></span>{feedback === 'correct' ? 'Correct' : 'Not quite'}</p>
               {feedback === 'incorrect' && question.correct_answer && <p className="lesson-feedback-row"><span className="lesson-correction-label">Correct answer</span><strong className="lesson-correction-answer">{question.correct_answer}</strong></p>}
               {question.revealed_meaning && <p className="lesson-feedback-row"><span className="lesson-correction-label">Meaning</span><span className="lesson-correction-meaning" lang={question.revealed_meaning_answer_language_tag ?? undefined}>{question.revealed_meaning}</span></p>}
-              {question.question_type === 'cloze' ? question.revealed_example_translation && <p className="lesson-correction-example"><span className="lesson-correction-example-translation" lang={question.revealed_example_translation_answer_language_tag ?? undefined}>{question.revealed_example_translation}</span></p> : question.revealed_example && <p className="lesson-correction-example"><span className="lesson-correction-label">Example</span><span className="lesson-correction-example-sentence" lang={lessonLanguageTag || undefined}>{question.revealed_example}</span>{question.revealed_example_translation && <span className="lesson-correction-example-translation" lang={question.revealed_example_translation_answer_language_tag ?? undefined}>{question.revealed_example_translation}</span>}</p>}
+              {question.question_type === 'cloze' ? question.revealed_example_translation && <p className="lesson-correction-example"><span className="lesson-correction-example-translation" lang={question.revealed_example_translation_answer_language_tag ?? undefined}>{question.revealed_example_translation}</span></p> : question.revealed_example && <p className="lesson-correction-example"><span className="lesson-correction-label">Example</span><span className="lesson-correction-example-sentence" lang={lessonLanguageTag || undefined}>{markAskedExpression(question.revealed_example, question.direction === 'recall' ? question.correct_answer : question.prompt)}</span>{question.revealed_example_translation && <span className="lesson-correction-example-translation" lang={question.revealed_example_translation_answer_language_tag ?? undefined}>{question.revealed_example_translation}</span>}</p>}
             </div>}
           </div>
           {question.audio_clip_path && question.audio_clip_expression && <div className="lesson-correction-audio"><span className="lesson-correction-label">Pronunciation</span><AudioClipPlayer dataUi="lesson-audio-clip" durationMs={question.audio_clip_duration_ms} expression={question.audio_clip_expression} path={question.audio_clip_path} /></div>}

@@ -714,6 +714,7 @@ html:has(.lesson-footer) { scroll-padding-bottom: 7rem; }
 .lesson-correction-audio { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; color: var(--web-muted); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-semibold); }
 .lesson-correction-example { display: grid; gap: .2rem; margin: 0; padding-top: .55rem; border-top: 1px solid var(--lesson-feedback-edge); }
 .lesson-correction-example-sentence { font-family: var(--lexync-type-family-material); font-weight: var(--lexync-type-weight-regular); font-style: italic; overflow-wrap: anywhere; }
+.lesson-correction-example-word { background-color: transparent; color: inherit; font-weight: var(--lexync-type-weight-semibold); }
 .lesson-correction-example-translation { color: var(--web-muted); font-family: var(--lexync-type-family-body); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-regular); overflow-wrap: anywhere; }
 .lesson-footer { position: sticky; bottom: 0; z-index: var(--lexync-z-sticky); min-height: 6rem; display: flex; align-items: center; justify-content: flex-end; padding-bottom: env(safe-area-inset-bottom); }
 .lesson-footer::before { position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); border-top: var(--lexync-border-hairline) solid var(--web-glass-border); background: var(--web-glass-strong); -webkit-backdrop-filter: var(--lexync-glass-blur-strong); backdrop-filter: var(--lexync-glass-blur-strong); pointer-events: none; content: ''; }

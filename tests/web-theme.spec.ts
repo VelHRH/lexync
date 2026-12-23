@@ -55,7 +55,7 @@ test.describe('web Theme', () => {
     expect((await themeState(learner.client)).lessons).toEqual([expect.objectContaining({ status: 'completed', library_id: theme.library_id })]);
   });
 
-  test('plans a music artist Theme starting with its most streamed song and moves line by line through it', async ({ page }) => {
+  test('walks the lyric lines of a music artist Theme, one new word per line, from its most streamed song on', async ({ page }) => {
     test.setTimeout(120_000);
     const learner = await registerThemeLearner('theme-music', { access: true });
     await signIn(page, learner.account);
@@ -69,22 +69,48 @@ test.describe('web Theme', () => {
     await themePlan(page).getByRole('button', { name: 'Start first Lesson' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
     await expect(lessonQuestion(page)).toBeVisible();
-    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Rosalía', 'Song · Marea · line 1']);
+    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Rosalía', 'Song · Marea · line 15']);
 
     const [theme] = (await themeState(learner.client)).themes;
-    expect(theme).toMatchObject({ source_kind: 'music_artist', source_position: { track: 'Marea', album: 'Mar', line: 1, next: { track: 'Marea', line: 2 } } });
-    const { data: examples, error } = await learner.client.from('learning_vocabulary_entries').select('id').eq('library_id', theme.library_id);
+    expect(theme).toMatchObject({ source_kind: 'music_artist', source_position: { trackIndex: 0, track: 'Marea', album: 'Mar', line: 15, next: { trackIndex: 0, track: 'Marea', line: 16 } } });
+    const { data: entries, error } = await learner.client.from('learning_vocabulary_entries').select('expression').eq('library_id', theme.library_id);
     if (error) throw error;
-    expect(examples.length).toBeGreaterThanOrEqual(8);
+    expect(entries).toHaveLength(12);
+
+    const revealed = page.locator('[data-ui="lesson-feedback-card"] .lesson-correction-example:has(.lesson-correction-example-sentence)');
+    let marked = false;
+    for (let attempt = 0; attempt < 12 && !marked; attempt += 1) {
+      await lessonQuestion(page).getByRole('radio').first().check();
+      await expect(page.locator('[data-ui="lesson-feedback-card"]')).toBeVisible();
+      if (await revealed.count()) {
+        const word = (await revealed.locator('mark').textContent()) ?? '';
+        const asked = entries.find((entry) => entry.expression.toLocaleLowerCase() === word.toLocaleLowerCase());
+        expect(asked).toBeTruthy();
+        await expect(revealed.locator('.lesson-correction-example-sentence')).toContainText(word);
+        await expect(revealed.locator('.lesson-correction-example-translation')).toHaveText(/ \(en\)$/);
+        await expect(lessonQuestion(page)).toContainText(`${asked?.expression} (en)`);
+        marked = true;
+      }
+      await page.getByRole('main').getByRole('button', { name: 'Continue' }).click();
+      await expect.poll(async () => await page.getByRole('heading', { name: 'Lesson complete', exact: true }).count() > 0
+        || await lessonQuestion(page).getByRole('radio', { disabled: false }).count() > 0, { timeout: 20_000 }).toBe(true);
+    }
+    expect(marked).toBe(true);
 
     await completeLesson(page);
     await page.goto('/');
     const card = page.locator('[data-ui="theme-continue"]');
     await expect(card.getByRole('heading', { name: 'Continue: Rosalía' })).toBeVisible();
-    await expect(card.getByText('Next: Marea, line 2')).toBeVisible();
+    await expect(card.getByText('Next: Marea, line 16')).toBeVisible();
     await card.getByRole('button', { name: 'Continue' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
-    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText('Song · Marea · line 2');
+    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText(/^Song · Ventana · line \d+$/);
+    const [continued] = (await themeState(learner.client)).themes;
+    const { data: grown, error: grownError } = await learner.client.from('learning_vocabulary_entries').select('expression').eq('library_id', theme.library_id);
+    if (grownError) throw grownError;
+    expect(new Set(grown.map((entry) => entry.expression)).size).toBe(grown.length);
+    expect(grown.length).toBeGreaterThan(12);
+    expect(continued.source_position).toMatchObject({ trackIndex: 1, track: 'Ventana' });
   });
 
   test('gives every generated Vocabulary Entry a synthesised pronunciation that plays in Listening questions', async ({ page }) => {
