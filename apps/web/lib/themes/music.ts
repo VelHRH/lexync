@@ -8,20 +8,37 @@ function songKey(name: string) {
   return name.normalize('NFC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-export function orderArtistTracks(albums: readonly MusicAlbum[]): MusicTrack[] {
+export function orderArtistTracks(albums: readonly MusicAlbum[], ranking: readonly string[] = []): MusicTrack[] {
   const seen = new Set<string>();
   const ordered: MusicTrack[] = [];
   const byRelease = [...albums].sort((left, right) => left.releaseDate.localeCompare(right.releaseDate) || left.id.localeCompare(right.id));
-  for (const album of byRelease) {
-    const tracks = [...album.tracks].sort((left, right) => left.discNumber - right.discNumber || left.trackNumber - right.trackNumber);
-    for (const track of tracks) {
-      const key = songKey(track.name);
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      ordered.push({ id: track.id, name: track.name, album: album.name, releaseDate: album.releaseDate });
-    }
+  const releaseTracks = byRelease.flatMap((album) => [...album.tracks]
+    .sort((left, right) => left.discNumber - right.discNumber || left.trackNumber - right.trackNumber)
+    .map((track) => ({ id: track.id, name: track.name, album: album.name, releaseDate: album.releaseDate })));
+  const byId = new Map(releaseTracks.map((track) => [track.id, track]));
+  const ranked = ranking.flatMap((id) => byId.get(id) ?? []);
+  for (const track of [...ranked, ...releaseTracks]) {
+    const key = songKey(track.name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    ordered.push(track);
   }
   return ordered;
+}
+
+const KWORB_TRACK = /<tr><td class="text"><div>(?:\* )?<a href="https:\/\/open\.spotify\.com\/track\/([^"/?#]+)"/g;
+
+export async function kworbRanking(spotifyArtistId: string, fetchPage: typeof fetch = fetch): Promise<string[]> {
+  try {
+    const response = await fetchPage(`https://kworb.net/spotify/artist/${encodeURIComponent(spotifyArtistId)}_songs.html`, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) return [];
+    const html = await response.text();
+    const table = html.indexOf('Song Title');
+    if (table < 0) return [];
+    return [...html.slice(table).matchAll(KWORB_TRACK)].map((match) => match[1]);
+  } catch {
+    return [];
+  }
 }
 
 export const MUSIC_LINES_PER_TRACK = 3;
@@ -58,6 +75,8 @@ export type MusicCatalog = {
 
 export const MAX_THEME_TRACKS = 200;
 
+const DETERMINISTIC_RANKING = ['Marea', 'Ventana'];
+
 const DETERMINISTIC_ALBUMS = [
   { name: 'Ciudad', releaseDate: '2022-05-20', songs: ['Ventana', 'Camino de vuelta', 'Luz'] },
   { name: 'Primera', releaseDate: '2017-02-03', songs: ['Primera vez'] },
@@ -72,12 +91,14 @@ export class DeterministicMusicCatalog implements MusicCatalog {
   }
 
   async artistTracks(artistId: string): Promise<MusicTrack[]> {
-    return orderArtistTracks(DETERMINISTIC_ALBUMS.map((album, albumIndex) => ({
+    const albums = DETERMINISTIC_ALBUMS.map((album, albumIndex) => ({
       id: `${artistId}-album-${albumIndex}`,
       name: album.name,
       releaseDate: album.releaseDate,
       tracks: album.songs.map((song, songIndex) => ({ id: `${artistId}-album-${albumIndex}-track-${songIndex}`, name: song, discNumber: 1, trackNumber: songIndex + 1 })),
-    })));
+    }));
+    const tracks = albums.flatMap((album) => album.tracks);
+    return orderArtistTracks(albums, DETERMINISTIC_RANKING.flatMap((song) => tracks.find((track) => track.name === song)?.id ?? []));
   }
 }
 
@@ -115,7 +136,9 @@ export class SpotifyMusicCatalog implements MusicCatalog {
   }
 
   async artistTracks(artistId: string): Promise<MusicTrack[]> {
+    const pendingRanking = kworbRanking(artistId);
     const albums = await this.pages<SpotifyAlbum>(`${SPOTIFY_API}/artists/${encodeURIComponent(artistId)}/albums?${new URLSearchParams({ include_groups: 'album,single', market: this.market, limit: String(SPOTIFY_ALBUM_PAGE) })}`, SPOTIFY_MAX_ALBUMS);
+    const ranking = await pendingRanking;
     const ordered = albums.slice(0, SPOTIFY_MAX_ALBUMS).sort((left, right) => left.release_date.localeCompare(right.release_date) || left.id.localeCompare(right.id));
     const withTracks: MusicAlbum[] = [];
     for (let start = 0; start < ordered.length; start += SPOTIFY_CONCURRENCY) {
@@ -125,9 +148,9 @@ export class SpotifyMusicCatalog implements MusicCatalog {
         releaseDate: album.release_date,
         tracks: (await this.pages<SpotifyTrack>(`${SPOTIFY_API}/albums/${encodeURIComponent(album.id)}/tracks?${new URLSearchParams({ market: this.market, limit: String(SPOTIFY_TRACK_PAGE) })}`)).map((track) => ({ id: track.id, name: track.name, discNumber: track.disc_number, trackNumber: track.track_number })),
       }))));
-      if (orderArtistTracks(withTracks).length >= MAX_THEME_TRACKS) break;
+      if (!ranking.length && orderArtistTracks(withTracks).length >= MAX_THEME_TRACKS) break;
     }
-    return orderArtistTracks(withTracks).slice(0, MAX_THEME_TRACKS);
+    return orderArtistTracks(withTracks, ranking).slice(0, MAX_THEME_TRACKS);
   }
 
   private async pages<T>(url: string, limit = Infinity): Promise<T[]> {

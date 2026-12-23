@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { DeterministicGenerationProvider, type ThemeSenseCandidate, type ThemeSensesRequest } from '../../apps/web/lib/dynamic-lessons/generation';
 import { ThemeGenerationError, validateMusicSenses, validateThemePlan } from '../../apps/web/lib/themes/validation';
-import { MUSIC_LINES_PER_TRACK, musicSourcePosition, nextMusicPoint, orderArtistTracks, type MusicAlbum } from '../../apps/web/lib/themes/music';
+import { DeterministicMusicCatalog, kworbRanking, MUSIC_LINES_PER_TRACK, musicSourcePosition, nextMusicPoint, orderArtistTracks, type MusicAlbum } from '../../apps/web/lib/themes/music';
 
 const albums: MusicAlbum[] = [
   {
@@ -48,6 +50,56 @@ test.describe('music artist track order', () => {
     const [debut, opening] = orderArtistTracks(albums);
     expect(debut).toEqual({ id: 't-debut', name: 'Debut', album: 'Debut Single', releaseDate: '2018' });
     expect(opening.album).toBe('Middle Album');
+  });
+});
+
+const kworbPage = readFileSync(join(__dirname, 'fixtures', 'kworb-artist-songs.html'), 'utf8');
+
+function kworbFetch(response: () => Promise<Response>) {
+  const requested: string[] = [];
+  const fetchPage = async (input: string | URL | Request) => {
+    requested.push(String(input));
+    return await response();
+  };
+  return { fetchPage: fetchPage as typeof fetch, requested };
+}
+
+test.describe('music artist stream order', () => {
+  test('reads the artist\'s songs from kworb most streamed first', async () => {
+    const { fetchPage, requested } = kworbFetch(async () => new Response(kworbPage, { status: 200 }));
+    expect(await kworbRanking('artist-1', fetchPage)).toEqual(['t-late-2', 't-feature', 't-debut-album', 't-late-bonus', 't-debut']);
+    expect(requested).toEqual(['https://kworb.net/spotify/artist/artist-1_songs.html']);
+  });
+
+  test('takes ranked songs first, then the remaining songs in release order, each song once', async () => {
+    const { fetchPage } = kworbFetch(async () => new Response(kworbPage, { status: 200 }));
+    expect(orderArtistTracks(albums, await kworbRanking('artist-1', fetchPage)).map((track) => [track.name, track.album])).toEqual([
+      ['Second Late', 'Late Album'],
+      ['debut', 'Middle Album'],
+      ['Bonus', 'Late Album'],
+      ['Opening', 'Middle Album'],
+      ['Closing', 'Middle Album'],
+      ['First Late', 'Late Album'],
+    ]);
+  });
+
+  test('falls back to release order when kworb has no page, fails or changes its layout', async () => {
+    const failures = [
+      async () => new Response('Not Found', { status: 404 }),
+      async () => { throw new TypeError('fetch failed'); },
+      async () => new Response('<html><body><table><tr><td>Streams</td></tr></table></body></html>', { status: 200 }),
+    ];
+    for (const failure of failures) {
+      const ranking = await kworbRanking('artist-1', kworbFetch(failure).fetchPage);
+      expect(ranking).toEqual([]);
+      expect(orderArtistTracks(albums, ranking).map((track) => track.name)).toEqual(orderArtistTracks(albums).map((track) => track.name));
+    }
+  });
+
+  test('ranks the deterministic catalog\'s most streamed song first', async () => {
+    const catalog = new DeterministicMusicCatalog();
+    const artist = await catalog.findArtist('Rosalía');
+    expect((await catalog.artistTracks(artist!.id)).map((track) => track.name)).toEqual(['Marea', 'Ventana', 'Primera vez', 'Orilla', 'Camino de vuelta', 'Luz']);
   });
 });
 
