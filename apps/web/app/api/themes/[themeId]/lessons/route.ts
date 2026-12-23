@@ -61,7 +61,7 @@ async function reviewOnlyLesson(client: SupabaseClient, themeId: string, notice:
   if (error || !data) {
     const failure = continuationFailure(error);
     if (failure) return failure;
-    logThemeFailure('review-only Premium Lesson', error ?? 'no Lesson returned');
+    logThemeFailure('review-only Theme Lesson', error ?? 'no Lesson returned');
     return Response.json({ error: themeNextLessonRetryError, retryable: true }, { status: 502 });
   }
   return Response.json({ lesson: (data as ContinuedTheme).lesson, reviewOnly: true, ...notice });

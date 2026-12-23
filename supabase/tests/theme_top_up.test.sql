@@ -97,7 +97,7 @@ insert into state values ('plan', public.theme_top_up_plan((select value #>> '{}
 select is(
   (select value ->> 'availableSenseCount' from state where key = 'plan')::integer,
   0,
-  'every Sense asked in the first Premium Lesson is paused'
+  'every Sense asked in the first Theme Lesson is paused'
 );
 
 select is(
@@ -157,7 +157,7 @@ select throws_ok(
     pg_temp.words(array['hotel'])
   ),
   'P0001',
-  'A Premium Lesson needs at least 8 unpaused Senses.',
+  'A Theme Lesson needs at least 8 unpaused Senses.',
   'a top-up that still leaves too few unpaused Senses is refused'
 );
 
@@ -195,7 +195,7 @@ select set_config('app.lesson_max_questions', '8', true);
 select is(
   (select value -> 'reviewOnly' from state where key = 'second'),
   'false'::jsonb,
-  'a topped-up Premium Lesson brings new words'
+  'a topped-up Theme Lesson brings new words'
 );
 
 select is(
@@ -246,7 +246,7 @@ select is(
 select is(
   (select source_position from public.themes where id = (select value #>> '{}' from state where key = 'theme')::uuid),
   '{"subtopic":"Hotels","step":2}'::jsonb,
-  'resuming a Premium Lesson does not advance the Source Position'
+  'resuming a Theme Lesson does not advance the Source Position'
 );
 
 select public.discard_lesson((select value -> 'lesson' ->> 'id' from state where key = 'second')::uuid);
@@ -298,7 +298,7 @@ insert into state values ('without learned', public.continue_theme(
 select is(
   (select total_count from public.lessons where id = (select value -> 'lesson' ->> 'id' from state where key = 'without learned')::uuid),
   20,
-  'a Premium Lesson starts with Learned words excluded instead of refusing'
+  'a Theme Lesson starts with Learned words excluded instead of refusing'
 );
 
 select is(
@@ -312,7 +312,7 @@ select is(
       and entries.expression = 'maleta'
   ),
   0::bigint,
-  'a Premium Lesson with Learned words excluded never asks a Learned Sense'
+  'a Theme Lesson with Learned words excluded never asks a Learned Sense'
 );
 
 select public.discard_lesson((select value -> 'lesson' ->> 'id' from state where key = 'without learned')::uuid);
@@ -325,19 +325,19 @@ insert into state values ('review only', public.continue_theme((select value #>>
 select is(
   (select value -> 'reviewOnly' from state where key = 'review only'),
   'true'::jsonb,
-  'without new content a Premium Lesson starts review-only'
+  'without new content a Theme Lesson starts review-only'
 );
 
 select is(
   (select total_count from public.lessons where id = (select value -> 'lesson' ->> 'id' from state where key = 'review only')::uuid),
   8,
-  'a review-only Premium Lesson still asks a full Lesson'
+  'a review-only Theme Lesson still asks a full Lesson'
 );
 
 select is(
   (select source_position from public.themes where id = (select value #>> '{}' from state where key = 'theme')::uuid),
   '{"subtopic":"Stations","step":3}'::jsonb,
-  'a review-only Premium Lesson leaves the Source Position unchanged'
+  'a review-only Theme Lesson leaves the Source Position unchanged'
 );
 
 select public.discard_lesson((select value -> 'lesson' ->> 'id' from state where key = 'review only')::uuid);
@@ -388,7 +388,7 @@ select is(
       and entries.expression in ('playa', 'arena', 'ola')
   ),
   3::bigint,
-  'every newly generated Sense is asked in its Premium Lesson'
+  'every newly generated Sense is asked in its Theme Lesson'
 );
 
 select public.discard_lesson((select value -> 'lesson' ->> 'id' from state where key = 'third')::uuid);
@@ -399,8 +399,8 @@ select set_config('app.lesson_max_questions', '100', true);
 select throws_ok(
   format($$select public.continue_theme(%L, null, null)$$, (select value #>> '{}' from state where key = 'theme')),
   'P0001',
-  'Lexync could not prepare your next Premium Lesson just now. Please try again.',
-  'a review-only Premium Lesson is refused when the Library cannot fill a Lesson'
+  'Lexync could not prepare your next Theme Lesson just now. Please try again.',
+  'a review-only Theme Lesson is refused when the Library cannot fill a Lesson'
 );
 
 select set_config('request.jwt.claim.sub', '32100000-0000-0000-0000-000000000002', true);

@@ -149,7 +149,7 @@ export function ThemeCreator({ accessToken, learningLanguageId, activeLessonId, 
     </div>
     : step === 'planning' || step === 'building' ? <div className="dynamic-lesson-building" data-ui="theme-working">
       <CompanionLoader />
-      <p className="dynamic-lesson-generating" role="status" aria-live="polite">{step === 'planning' ? 'Planning your Theme…' : 'Building your first Premium Lesson…'}</p>
+      <p className="dynamic-lesson-generating" role="status" aria-live="polite">{step === 'planning' ? 'Planning your Theme…' : 'Building your first Theme Lesson…'}</p>
       <p className="composer-help">This takes a few seconds. Keep this page open.</p>
       <p className="dynamic-lesson-building-request">{step === 'building' && plan ? plan.name : description.trim()}</p>
     </div>

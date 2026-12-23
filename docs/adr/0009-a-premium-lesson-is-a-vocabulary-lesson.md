@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted on 2026-12-15.
+Accepted on 2026-12-15. ADR 0012 renames the Premium Lesson to Theme Lesson.
 
 ## Context
 

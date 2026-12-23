@@ -29,7 +29,7 @@ test.describe('web Theme continuation', () => {
     expect(lessons).toEqual([expect.objectContaining({ status: 'active', library_id: created.theme.libraryId })]);
   });
 
-  test('a second Premium Lesson brings new words and shows where the Theme is', async ({ page }) => {
+  test('a second Theme Lesson brings new words and shows where the Theme is', async ({ page }) => {
     const learner = await registerThemeLearner('theme-continue-top-up', { access: true });
     const created = await createTheme(learner, 'Trains', 'Night trains');
     await discardLesson(learner, created.lesson.id);
@@ -133,7 +133,7 @@ test.describe('web Theme continuation', () => {
   test.describe('in UTC', () => {
     test.use({ timezoneId: 'UTC' });
 
-    test('over the daily generation limit a Premium Lesson reviews and says when new words return', async ({ page }) => {
+    test('over the daily generation limit a Theme Lesson reviews and says when new words return', async ({ page }) => {
       const learner = await registerThemeLearner('theme-continue-limit', { access: true });
       const created = await createTheme(learner, 'Trains', 'Night trains');
       await discardLesson(learner, created.lesson.id);

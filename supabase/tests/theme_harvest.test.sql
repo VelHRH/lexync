@@ -165,7 +165,7 @@ select is(
       and bridge.expression = 'frase'
   ),
   1::bigint,
-  'a harvested Sense is asked in its Premium Lesson'
+  'a harvested Sense is asked in its Theme Lesson'
 );
 
 select is(
@@ -187,7 +187,7 @@ select is(
       and questions.sense_id = (select value #>> '{}' from state where key = 'maleta sense')::uuid
   ),
   'Otra maleta nueva.',
-  'the Premium Lesson uses the new Example for the Sense whose Examples were paused'
+  'the Theme Lesson uses the new Example for the Sense whose Examples were paused'
 );
 
 select set_config('request.jwt.claim.sub', '32200000-0000-0000-0000-000000000002', true);

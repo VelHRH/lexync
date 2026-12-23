@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { armGenerationFault, clearGenerationFault } from './support/generation-faults';
 import { createTheme, discardLesson, planTheme, registerThemeLearner, signIn, themeCreator, themePlan, themeState } from './support/themes';
 
-const FIRST_LESSON_RETRY_MESSAGE = 'Lexync could not build your first Premium Lesson just now. Please try again.';
+const FIRST_LESSON_RETRY_MESSAGE = 'Lexync could not build your first Theme Lesson just now. Please try again.';
 const PLAN_RETRY_MESSAGE = 'Lexync could not plan that Theme just now. Please try again.';
 
 function themeFailure(page: Parameters<typeof themeCreator>[0]) {
@@ -53,7 +53,7 @@ test.describe('web Theme recovery', () => {
     expect((await themeState(learner.client)).themes).toEqual([]);
   });
 
-  test('a failed top-up starts a review-only Premium Lesson and keeps the Source Position', async ({ page }) => {
+  test('a failed top-up starts a review-only Theme Lesson and keeps the Source Position', async ({ page }) => {
     const learner = await registerThemeLearner('theme-recovery-top-up', { access: true });
     const created = await createTheme(learner, 'Trains', 'Night trains');
     await discardLesson(learner, created.lesson.id);

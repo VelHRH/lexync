@@ -183,7 +183,7 @@ select pg_temp.round_with_attach(round) from generate_series(1, 40) as round;
 
 select ok(
   (select count(*) from generated_questions where question_type = 'listening') > 0,
-  'synthesised Audio Clips attached to a started Premium Lesson bring Listening questions into it'
+  'synthesised Audio Clips attached to a started Theme Lesson bring Listening questions into it'
 );
 
 select is(
