@@ -110,7 +110,21 @@ test.describe('web Theme continuation', () => {
     await expect(options.getByRole('option').first()).not.toContainText('Theme');
     await options.getByRole('option', { name: /Trains/ }).click();
 
-    await expect(page.locator('[data-ui="library-meta"]')).toContainText('Theme');
+    await expect(page.locator('[data-ui="library-meta"]')).toContainText('Theme Libraries stay private');
+    await page.getByRole('button', { name: 'Library actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Rename Library' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /Publish Library/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await page.locator('[data-ui="library-switcher"] button').first().click();
+    await options.getByRole('option').first().click();
+    await expect(page.locator('[data-ui="library-meta"]')).not.toContainText('stay private');
+    await page.getByRole('button', { name: 'Library actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Publish Library' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.locator('[data-ui="library-switcher"] button').first().click();
+    await options.getByRole('option', { name: /Trains/ }).click();
     await page.getByRole('button', { name: 'Continue Theme' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
     await expect(page.locator('.lesson-scope')).toHaveText(['Library · Trains', 'Subtopic · Trains: part 2']);

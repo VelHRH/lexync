@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(15);
 
 insert into auth.users (id, raw_user_meta_data)
 values
@@ -51,27 +51,36 @@ select (public.create_theme(
 ) -> 'theme' ->> 'libraryId')::uuid as id;
 grant select on theme_library to authenticated;
 
-select throws_ok(
-  format($$select public.publish_library(%L)$$, (select id from theme_library)),
-  'P0001',
-  'A Library needs at least 10 Vocabulary Entries to be published. This one has 8.',
-  'a Theme Library follows the existing 10 Vocabulary Entry publishing rule'
-);
-
 select public.capture_learning_language_entry((select id from spanish), 'en', expression, translation, null, null, false, null, (select id from theme_library))
 from (values ('playa', 'beach'), ('hotel', 'hotel')) as extra(expression, translation);
 
-select is(
-  public.publish_library((select id from theme_library))->>'visibility',
-  'published',
-  'a Theme Library can be published'
+select throws_ok(
+  format($$select public.publish_library(%L)$$, (select id from theme_library)),
+  'P0001',
+  'A Theme Library stays private and cannot be published.',
+  'publishing a Theme Library is refused'
 );
 
 select is(
-  (select count(*) from public.themes where library_id = (select id from theme_library)),
-  1::bigint,
-  'publishing keeps the Theme on its owner''s account'
+  (select visibility from public.libraries where id = (select id from theme_library)),
+  'private',
+  'the refused Theme Library stays private'
 );
+
+reset role;
+
+select throws_ok(
+  format($$update public.libraries set visibility = 'published' where id = %L$$, (select id from theme_library)),
+  'P0001',
+  'A Theme Library stays private and cannot be published.',
+  'the database refuses publishing a Theme Library from any client'
+);
+
+alter table public.libraries disable trigger refuse_publishing_theme_library;
+update public.libraries set visibility = 'published' where id = (select id from theme_library);
+alter table public.libraries enable trigger refuse_publishing_theme_library;
+
+set local role authenticated;
 
 select set_config('request.jwt.claim.sub', 'f6f6f6f6-f6f6-f6f6-f6f6-f6f6f6f6f6f6', true);
 
@@ -134,6 +143,26 @@ select throws_ok(
 );
 
 reset role;
+
+select public.unpublish_theme_libraries();
+
+select is(
+  (select visibility from public.libraries where id = (select id from theme_library)),
+  'private',
+  'the migration unpublishes an already published Theme Library'
+);
+
+select is(
+  (select count(*) from public.themes where library_id = (select id from theme_library)),
+  1::bigint,
+  'unpublishing keeps the Theme on its owner''s account'
+);
+
+select is(
+  (select count(*) from public.learning_vocabulary_entries where library_id = (select id from copy_library)),
+  10::bigint,
+  'the Library Copy made before unpublishing stays intact for its owner'
+);
 
 select throws_ok(
   format(

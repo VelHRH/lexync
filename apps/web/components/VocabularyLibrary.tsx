@@ -444,6 +444,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
           <p className="library-meta" data-ui="library-meta">
             <span>{languageLabel}</span>
             {shownLibrary?.isTheme && <span>Theme</span>}
+            {shownLibrary?.isTheme && !shownLibrary.published && <span data-ui="theme-library-private">Theme Libraries stay private</span>}
             {shownLibrary?.published && <span>Published</span>}
             {shownLibrary && shownLibrary.addCount > 0 && <span>{shownLibrary.addCount} {shownLibrary.addCount === 1 ? 'Learner' : 'Learners'} added</span>}
             {shownLibrary?.sourceAuthorUsername && <span>Added from @{shownLibrary.sourceAuthorUsername}</span>}
@@ -459,7 +460,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
             actions={[
               { key: 'create', label: 'New Library', disabled: !online },
               { key: 'rename', label: 'Rename Library', disabled: !online },
-              ...(shownLibrary.isCopy ? [] : [shownLibrary.published ? { key: 'unpublish', label: 'Unpublish Library', disabled: !online } : { key: 'publish', label: 'Publish Library', disabled: !online }]),
+              ...(shownLibrary.isCopy || (shownLibrary.isTheme && !shownLibrary.published) ? [] : [shownLibrary.published ? { key: 'unpublish', label: 'Unpublish Library', disabled: !online } : { key: 'publish', label: 'Publish Library', disabled: !online }]),
               { key: 'delete', label: 'Delete Library', danger: true },
             ]}
             open={libraryMenuOpen}
