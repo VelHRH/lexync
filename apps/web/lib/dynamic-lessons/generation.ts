@@ -42,19 +42,11 @@ export type ThemePlanCandidate = {
   artistName?: string;
 };
 
-export type ThemeSong = {
-  artist: string;
-  track: string;
-  album: string;
-  line: number;
-};
-
 export type ThemeSensesRequest = {
   description: string;
   name: string;
   sourceKind: ThemeSourceKind;
   subtopic: string;
-  song?: ThemeSong;
   learningLanguageTag: string;
   answerLanguageTag: string;
   minSenses: number;
@@ -95,6 +87,27 @@ export type SimilarArtistRequest = {
 
 export type SimilarArtistCandidate = {
   artistName: string;
+};
+
+export type SongLyricsRequest = {
+  artist: string;
+  track: string;
+  album: string;
+  learningLanguageTag: string;
+  answerLanguageTag: string;
+  avoidExpressions: readonly string[];
+};
+
+export type SongLyricLineCandidate = {
+  text: string;
+  translation: string;
+  expression: string;
+  expressionTranslation: string;
+};
+
+export type SongLyricsCandidate = {
+  sources: string[];
+  lines: SongLyricLineCandidate[];
 };
 
 export type ThemeHarvestRequest = {
@@ -140,6 +153,7 @@ export type GenerationProvider = {
   harvestThemeSenses(request: ThemeHarvestRequest): Promise<ThemeSenseCandidate[]>;
   generateThemeExamples(request: ThemeExamplesRequest): Promise<ThemeExampleCandidate[]>;
   proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate>;
+  findSongLyrics(request: SongLyricsRequest): Promise<SongLyricsCandidate>;
 };
 
 export type GenerationFailureKind = 'timeout' | 'quota' | 'transport' | 'provider' | 'invalid_output';
@@ -269,6 +283,9 @@ function deterministicThemeWords(seedText: string, count: number): string[] {
   return [...words];
 }
 
+const DETERMINISTIC_LYRIC_LINES = 16;
+const DETERMINISTIC_LYRIC_REPEAT = 4;
+
 export class DeterministicGenerationProvider implements GenerationProvider {
   readonly model = 'lexync-deterministic-generation-v1';
 
@@ -360,7 +377,7 @@ export class DeterministicGenerationProvider implements GenerationProvider {
   async generateThemeSenses(request: ThemeSensesRequest): Promise<ThemeSenseCandidate[]> {
     const count = Math.max(request.minSenses, Math.min(request.maxSenses, DETERMINISTIC_THEME_SENSE_COUNT));
     const avoided = new Set((request.avoidExpressions ?? []).map((expression) => expression.normalize('NFC').toLocaleLowerCase()));
-    const label = request.song ? `«${request.song.track}», line ${request.song.line}` : request.subtopic;
+    const label = request.subtopic;
     return deterministicThemeWords(`${request.name}|${label}`, count + avoided.size)
       .filter((expression) => !avoided.has(expression))
       .slice(0, count)
@@ -419,7 +436,45 @@ export class DeterministicGenerationProvider implements GenerationProvider {
   async proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate> {
     return { artistName: `${request.artistName} Revival` };
   }
+
+  async findSongLyrics(request: SongLyricsRequest): Promise<SongLyricsCandidate> {
+    const avoided = new Set(request.avoidExpressions.map((expression) => expression.normalize('NFC').toLocaleLowerCase()));
+    const words = deterministicThemeWords(`${request.artist}|${request.track}`, DETERMINISTIC_LYRIC_LINES * 2);
+    const lines: SongLyricLineCandidate[] = [];
+    for (let index = 0; index < DETERMINISTIC_LYRIC_LINES; index += 1) {
+      const pair = index % DETERMINISTIC_LYRIC_REPEAT === DETERMINISTIC_LYRIC_REPEAT - 1 ? words.slice((index - 1) * 2, index * 2) : words.slice(index * 2, index * 2 + 2);
+      const text = `${pair[0].charAt(0).toLocaleUpperCase()}${pair[0].slice(1)} ${pair[1]}`;
+      const expression = pair.find((word) => !avoided.has(word)) ?? '';
+      lines.push({
+        text,
+        translation: `${text} (${request.answerLanguageTag})`,
+        expression,
+        expressionTranslation: expression ? `${expression} (${request.answerLanguageTag})` : '',
+      });
+    }
+    return { sources: [`https://lyrics.example/${encodeURIComponent(request.artist)}/${encodeURIComponent(request.track)}`], lines };
+  }
 }
+
+const SONG_LYRICS_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    lines: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          text: { type: 'string' },
+          translation: { type: 'string' },
+          expression: { type: 'string' },
+          expressionTranslation: { type: 'string' },
+        },
+        required: ['text', 'translation', 'expression', 'expressionTranslation'],
+      },
+    },
+  },
+  required: ['lines'],
+} as const;
 
 const RESPONSE_JSON_SCHEMA = {
   type: 'object',
@@ -614,28 +669,24 @@ function buildThemePlanPrompt(request: ThemePlanRequest): string {
   ].join('\n\n');
 }
 
-function buildThemeSongSensesPrompt(request: ThemeSensesRequest & { song: ThemeSong }): string {
+function buildSongLyricsPrompt(request: SongLyricsRequest): string {
   const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
   const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
-  const avoided = (request.avoidExpressions ?? []).slice(0, THEME_TOP_UP_AVOID_LIMIT);
+  const avoided = request.avoidExpressions.slice(0, THEME_TOP_UP_AVOID_LIMIT);
   return [
     `Learning Language: ${learningLanguage}`,
     `Answer Language: ${answerLanguage}`,
-    `Theme: ${request.name}`,
-    `Theme request: ${request.description}`,
-    `Artist: ${request.song.artist}`,
-    `Song: ${request.song.track} (from ${request.song.album})`,
-    `Part of the song: line ${request.song.line}`,
-    `Produce between ${request.minSenses} and ${request.maxSenses} useful vocabulary items a Learner would meet around this part of the song: its themes, imagery and mood.`,
+    `Artist: ${request.artist}`,
+    `Song: ${request.track} (from ${request.album})`,
+    'Search the web for a page that publishes the lyrics of this song, and return the lyrics line by line in the order they are sung.',
     [
-      'Rules every item must satisfy:',
-      `- expression is a word or short phrase in ${learningLanguage}, in its dictionary form.`,
-      `- translation is its meaning in ${answerLanguage}.`,
-      `- example is one original sentence in ${learningLanguage} that names the song "${request.song.track}" exactly as written and contains expression exactly as written.`,
-      `- exampleTranslation translates example into ${answerLanguage}.`,
-      '- expression is unique across the items you return.',
-      '- expression is none of the known expressions listed below.',
-      '- Never quote or paraphrase lyric lines of the song or any other copyrighted text.',
+      'Rules every line must satisfy:',
+      '- Take lines only from a lyrics page you found with search. If no search result holds the lyrics of this song, return no lines.',
+      '- Never write lyrics from memory, never complete missing lines, and never invent lines.',
+      '- text is one lyric line exactly as published.',
+      `- translation translates text into ${answerLanguage}.`,
+      `- expression is one useful word or short phrase in ${learningLanguage} that appears in text exactly as written, is none of the known expressions listed below, and differs from the expression of every other line; it is an empty string when the line has none.`,
+      `- expressionTranslation is the meaning of expression in ${answerLanguage} as used in the line, or an empty string when expression is empty.`,
     ].join('\n'),
     `Known expressions: ${avoided.length ? avoided.join(', ') : 'none'}`,
   ].join('\n\n');
@@ -656,7 +707,6 @@ function buildSimilarArtistPrompt(request: SimilarArtistRequest): string {
 }
 
 function buildThemeSensesPrompt(request: ThemeSensesRequest): string {
-  if (request.song) return buildThemeSongSensesPrompt({ ...request, song: request.song });
   const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
   const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
   return [
@@ -882,11 +932,32 @@ export class GeminiGenerationProvider implements GenerationProvider {
       throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not suggest a similar artist.', { cause: error });
     }
   }
+
+  async findSongLyrics(request: SongLyricsRequest): Promise<SongLyricsCandidate> {
+    let response: Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>;
+    try {
+      response = await this.client.models.generateContent({
+        model: GEMINI_GENERATION_MODEL,
+        contents: buildSongLyricsPrompt(request),
+        config: { tools: [{ googleSearch: {} }], responseMimeType: 'application/json', responseJsonSchema: SONG_LYRICS_JSON_SCHEMA },
+      });
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not find the song lyrics.', { cause: error });
+    }
+    const sources = (response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []).flatMap((chunk) => chunk.web?.uri ? [chunk.web.uri] : []);
+    let parsed: { lines?: SongLyricLineCandidate[] };
+    try {
+      parsed = JSON.parse(response.text ?? '') as { lines?: SongLyricLineCandidate[] };
+    } catch (error) {
+      throw new GenerationProviderError('invalid_output', 'The generation provider returned unreadable song lyrics.', { cause: error });
+    }
+    return { sources, lines: Array.isArray(parsed?.lines) ? parsed.lines : [] };
+  }
 }
 
 export type GenerationFault = {
   kind?: GenerationFailureKind;
-  invalid?: 'duplicate-prompts' | 'too-few-questions' | 'empty-choices' | 'no-correct-answer' | 'unknown-passage' | 'unsupported-type';
+  invalid?: 'duplicate-prompts' | 'too-few-questions' | 'empty-choices' | 'no-correct-answer' | 'unknown-passage' | 'unsupported-type' | 'uncited-lyrics';
 };
 
 function applyInvalidFault(candidates: DynamicLessonQuestionCandidate[], invalid: NonNullable<GenerationFault['invalid']>): DynamicLessonQuestionCandidate[] {
@@ -908,6 +979,8 @@ function applyInvalidFault(candidates: DynamicLessonQuestionCandidate[], invalid
       return copies;
     case 'unsupported-type':
       if (copies.length >= 1) copies[0] = { ...copies[0], questionType: 'listening' as unknown as DynamicLessonQuestionCandidate['questionType'] };
+      return copies;
+    case 'uncited-lyrics':
       return copies;
   }
 }
@@ -979,6 +1052,13 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
     const fault = this.readFault();
     if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not suggest a similar artist.');
     return this.inner.proposeSimilarArtist(request);
+  }
+
+  async findSongLyrics(request: SongLyricsRequest): Promise<SongLyricsCandidate> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not find the song lyrics.');
+    const lyrics = await this.inner.findSongLyrics(request);
+    return fault?.invalid === 'uncited-lyrics' ? { ...lyrics, sources: [] } : lyrics;
   }
 
   private readFault(): GenerationFault | null {

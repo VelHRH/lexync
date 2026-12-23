@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createGenerationProvider, type ThemeSensesRequest, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
+import { createGenerationProvider, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
 import { authenticatedClient } from '../../../../../lib/learning-materials/server';
 import { attachThemeAudioClips } from '../../../../../lib/themes/audio';
 import {
@@ -16,16 +16,15 @@ import {
 } from '../../../../../lib/themes/server';
 import {
   createMusicCatalog,
-  musicPointFrom,
-  musicSourcePosition,
-  nextMusicPoint,
+  musicResumePoint,
   parseMusicThemeSource,
   type MusicArtist,
   type MusicThemeSource,
 } from '../../../../../lib/themes/music';
+import { walkLyricLines } from '../../../../../lib/themes/lyrics';
 import { createSpeechProvider } from '../../../../../lib/themes/speech';
 import { prepareThemeTopUp, type PreparedThemeTopUp, type ThemeAdvance, type ThemeTopUpPlan } from '../../../../../lib/themes/top-up';
-import { validateMusicSenses, validateThemeTopUp } from '../../../../../lib/themes/validation';
+import { validateThemeTopUp } from '../../../../../lib/themes/validation';
 
 type RouteContext = { params: Promise<{ themeId: string }> };
 
@@ -125,8 +124,8 @@ export async function POST(request: Request, context: RouteContext) {
   const previousStep = typeof plan.sourcePosition.step === 'number' ? plan.sourcePosition.step : 1;
   const step = previousStep + 1;
   const music = plan.sourceKind === 'music_artist' ? parseMusicThemeSource(plan.source) : null;
-  const musicPoint = music && !music.declined ? nextMusicPoint(music.tracks.length, musicPointFrom(plan.sourcePosition)) : null;
-  if (music && !music.declined && !musicPoint) {
+  const musicResume = music && !music.declined ? musicResumePoint(music.tracks, plan.sourcePosition) : null;
+  if (music && !music.declined && !musicResume) {
     const proposal = await proposeSimilarArtist(client, themeId, music, languageContext.learningLanguageTag);
     if (proposal) return Response.json({ proposal: { artistName: proposal.name, previousArtistName: music.artist.name } });
   }
@@ -143,19 +142,8 @@ export async function POST(request: Request, context: RouteContext) {
     const provider = createGenerationProvider();
     const advance: ThemeAdvance = async (need) => {
       if (plan.sourceKind === 'music_artist') {
-        if (!music || !musicPoint) throw new Error('the Theme Source has no next song');
-        const track = music.tracks[musicPoint.trackIndex];
-        const sensesRequest: ThemeSensesRequest = {
-          description: plan.description,
-          name: plan.name,
-          sourceKind: plan.sourceKind,
-          subtopic: track.name,
-          song: { artist: music.artist.name, track: track.name, album: track.album, line: musicPoint.line },
-          ...languageContext,
-          ...need,
-        };
-        const senses = validateMusicSenses(await provider.generateThemeSenses(sensesRequest), sensesRequest);
-        return { sourcePosition: musicSourcePosition(music.tracks, musicPoint, step), senses };
+        if (!music || !musicResume) throw new Error('the Theme Source has no next song');
+        return walkLyricLines({ provider, source: music, resume: musicResume, need, languages: languageContext, step });
       }
       const topUpRequest: ThemeTopUpRequest = {
         description: plan.description,
@@ -169,7 +157,7 @@ export async function POST(request: Request, context: RouteContext) {
       const candidate = validateThemeTopUp(await provider.generateThemeTopUp(topUpRequest), topUpRequest);
       return { sourcePosition: { subtopic: candidate.subtopic, step }, senses: candidate.senses };
     };
-    const topUp = await prepareThemeTopUp({ provider, plan, languages: languageContext, advance });
+    const topUp = await prepareThemeTopUp({ provider, plan: music ? { ...plan, shownExamples: [] } : plan, languages: languageContext, advance });
     const { data, error } = await continueTheme(client, themeId, topUp);
     if (error || !data) {
       const failure = continuationFailure(error);

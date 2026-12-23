@@ -117,12 +117,3 @@ export function validateThemeExamples(candidates: readonly ThemeExampleCandidate
   }
   return examples;
 }
-
-export function validateMusicSenses(candidates: readonly ThemeSenseCandidate[], request: Pick<ThemeSensesRequest, 'minSenses' | 'maxSenses' | 'avoidExpressions' | 'song'>): ThemeSenseCandidate[] {
-  if (!Array.isArray(candidates)) fail('the provider did not return an array of Senses');
-  if (!request.song) fail('the song is missing');
-  const song = expressionKey(request.song.track);
-  const avoided = new Set((request.avoidExpressions ?? []).map(expressionKey));
-  const naming = candidates.filter((sense) => expressionKey(trimmedText(sense?.example)).includes(song) && !avoided.has(expressionKey(trimmedText(sense?.expression))));
-  return validateThemeSenses(naming.slice(0, request.maxSenses), { minSenses: request.minSenses, maxSenses: request.maxSenses });
-}

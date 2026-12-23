@@ -41,30 +41,9 @@ export async function kworbRanking(spotifyArtistId: string, fetchPage: typeof fe
   }
 }
 
-export const MUSIC_LINES_PER_TRACK = 3;
+export type MusicResume = { trackIndex: number; line: number };
 
-export type MusicPoint = { trackIndex: number; line: number };
-
-export type MusicSourcePosition = MusicPoint & { step: number; track: string; album: string; next: { track: string; line: number } | null };
-
-export function nextMusicPoint(trackCount: number, current: MusicPoint | null): MusicPoint | null {
-  if (!current || current.trackIndex < 0) return trackCount > 0 ? { trackIndex: 0, line: 1 } : null;
-  if (current.line < MUSIC_LINES_PER_TRACK) return { trackIndex: current.trackIndex, line: current.line + 1 };
-  return current.trackIndex + 1 < trackCount ? { trackIndex: current.trackIndex + 1, line: 1 } : null;
-}
-
-export function musicSourcePosition(tracks: readonly MusicTrack[], point: MusicPoint, step: number): MusicSourcePosition {
-  const track = tracks[point.trackIndex];
-  const next = nextMusicPoint(tracks.length, point);
-  return {
-    step,
-    trackIndex: point.trackIndex,
-    track: track.name,
-    album: track.album,
-    line: point.line,
-    next: next ? { track: tracks[next.trackIndex].name, line: next.line } : null,
-  };
-}
+export type MusicSourcePosition = MusicResume & { step: number; track: string; album: string; next: (MusicResume & { track: string }) | null };
 
 export type MusicArtist = { id: string; name: string };
 
@@ -224,13 +203,20 @@ export function parseMusicThemeSource(value: unknown): MusicThemeSource | null {
   };
 }
 
-export function musicPointFrom(position: unknown): MusicPoint | null {
-  if (!position || typeof position !== 'object') return null;
-  const { trackIndex, line } = position as Record<string, unknown>;
-  if (typeof trackIndex !== 'number' || typeof line !== 'number' || trackIndex < 0) return null;
-  return { trackIndex, line };
+export function musicResumePoint(tracks: readonly MusicTrack[], position: unknown): MusicResume | null {
+  if (!tracks.length) return null;
+  if (!position || typeof position !== 'object') return { trackIndex: 0, line: 1 };
+  const { trackIndex, next } = position as Record<string, unknown>;
+  if (typeof trackIndex !== 'number' || trackIndex < 0) return { trackIndex: 0, line: 1 };
+  if (!next || typeof next !== 'object') return null;
+  const point = next as Record<string, unknown>;
+  if (typeof point.trackIndex === 'number' && typeof point.line === 'number') {
+    return point.trackIndex >= 0 && point.trackIndex < tracks.length && point.line >= 1 ? { trackIndex: point.trackIndex, line: point.line } : null;
+  }
+  const legacy = tracks.findIndex((track, index) => index >= trackIndex && track.name === point.track);
+  return legacy >= 0 ? { trackIndex: legacy, line: 1 } : null;
 }
 
 export function musicStartPosition(tracks: readonly MusicTrack[], step: number) {
-  return { step, trackIndex: -1, track: '', album: '', line: 0, next: tracks.length ? { track: tracks[0].name, line: 1 } : null };
+  return { step, trackIndex: -1, track: '', album: '', line: 0, next: tracks.length ? { trackIndex: 0, track: tracks[0].name, line: 1 } : null };
 }

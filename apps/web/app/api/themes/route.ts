@@ -19,9 +19,10 @@ import {
   themePlanFieldsError,
   themeRequestError,
 } from '../../../lib/themes/server';
-import { createMusicCatalog, musicSourcePosition, type MusicThemeSource } from '../../../lib/themes/music';
+import { walkLyricLines } from '../../../lib/themes/lyrics';
+import { createMusicCatalog, type MusicSourcePosition, type MusicThemeSource } from '../../../lib/themes/music';
 import { createSpeechProvider } from '../../../lib/themes/speech';
-import { trimmedText, validateMusicSenses, validateThemeSenses } from '../../../lib/themes/validation';
+import { trimmedText, validateThemeSenses } from '../../../lib/themes/validation';
 
 export async function POST(request: Request) {
   let authenticated: Awaited<ReturnType<typeof authenticatedClient>> = null;
@@ -85,21 +86,26 @@ export async function POST(request: Request) {
     }
   }
 
-  const firstSong = source ? source.tracks[0] : null;
   const sensesRequest = {
     description,
     name,
     sourceKind,
-    subtopic: firstSong ? firstSong.name : firstSubtopic,
-    ...(source && firstSong ? { song: { artist: source.artist.name, track: firstSong.name, album: firstSong.album, line: 1 } } : {}),
+    subtopic: firstSubtopic,
     ...context,
     minSenses: FIRST_THEME_LESSON_MIN_SENSES,
     maxSenses: FIRST_THEME_LESSON_MAX_SENSES,
   };
   let senses: ThemeSenseCandidate[];
+  let musicPosition: MusicSourcePosition | null = null;
   try {
-    const candidates = await createGenerationProvider().generateThemeSenses(sensesRequest);
-    senses = source ? validateMusicSenses(candidates, sensesRequest) : validateThemeSenses(candidates, sensesRequest);
+    const provider = createGenerationProvider();
+    if (source) {
+      const walk = await walkLyricLines({ provider, source, resume: { trackIndex: 0, line: 1 }, need: { minSenses: FIRST_THEME_LESSON_MIN_SENSES, maxSenses: FIRST_THEME_LESSON_MAX_SENSES, avoidExpressions: [] }, languages: context, step: 1 });
+      senses = walk.senses;
+      musicPosition = walk.sourcePosition;
+    } else {
+      senses = validateThemeSenses(await provider.generateThemeSenses(sensesRequest), sensesRequest);
+    }
   } catch (error) {
     return themeGenerationFailed('Theme Sense generation', error, themeFirstLessonRetryError);
   }
@@ -109,7 +115,7 @@ export async function POST(request: Request) {
     p_description: description,
     p_name: name,
     p_source_kind: sourceKind,
-    p_source_position: source ? musicSourcePosition(source.tracks, { trackIndex: 0, line: 1 }, 1) : { subtopic: firstSubtopic, step: 1 },
+    p_source_position: musicPosition ?? { subtopic: firstSubtopic, step: 1 },
     p_entries: senses,
     ...(source ? { p_source: source } : {}),
   });
