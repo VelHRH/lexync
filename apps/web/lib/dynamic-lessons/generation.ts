@@ -59,6 +59,7 @@ export type ThemeSenseCandidate = {
   translation: string;
   example: string;
   exampleTranslation: string;
+  song?: string;
 };
 
 export type ThemeTopUpRequest = {
