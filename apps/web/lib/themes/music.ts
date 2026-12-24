@@ -49,12 +49,19 @@ export type MusicArtist = { id: string; name: string };
 
 export type MusicCatalog = {
   findArtist(name: string): Promise<MusicArtist | null>;
+  findArtists(name: string): Promise<MusicArtist[]>;
   artistTracks(artistId: string): Promise<MusicTrack[]>;
 };
 
 export const MAX_THEME_TRACKS = 200;
 
 const DETERMINISTIC_RANKING = ['Marea', 'Ventana'];
+
+const DETERMINISTIC_NAMESAKES: Record<string, string[]> = { nirvana: ['Nirvana', 'Nirvana (UK)'] };
+
+function artistKey(name: string) {
+  return name.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+}
 
 const DETERMINISTIC_ALBUMS = [
   { name: 'Ciudad', releaseDate: '2022-05-20', songs: ['Ventana', 'Camino de vuelta', 'Luz'] },
@@ -64,9 +71,13 @@ const DETERMINISTIC_ALBUMS = [
 
 export class DeterministicMusicCatalog implements MusicCatalog {
   async findArtist(name: string): Promise<MusicArtist | null> {
+    return (await this.findArtists(name))[0] ?? null;
+  }
+
+  async findArtists(name: string): Promise<MusicArtist[]> {
     const clean = name.trim().replace(/\s+/g, ' ');
-    if (!clean) return null;
-    return { id: `deterministic-${encodeURIComponent(clean.toLocaleLowerCase())}`, name: clean };
+    if (!clean) return [];
+    return (DETERMINISTIC_NAMESAKES[artistKey(clean)] ?? [clean]).map((artist) => ({ id: `deterministic-${encodeURIComponent(artist.toLocaleLowerCase())}`, name: artist }));
   }
 
   async artistTracks(artistId: string): Promise<MusicTrack[]> {
@@ -104,14 +115,18 @@ export class SpotifyMusicCatalog implements MusicCatalog {
   }
 
   async findArtist(name: string): Promise<MusicArtist | null> {
+    return (await this.findArtists(name))[0] ?? null;
+  }
+
+  async findArtists(name: string): Promise<MusicArtist[]> {
     const clean = name.trim();
-    if (!clean) return null;
+    if (!clean) return [];
     const params = new URLSearchParams({ q: clean, type: 'artist', market: this.market, limit: '5' });
     const body = await this.get<{ artists?: SpotifyPage<{ id: string; name: string }> }>(`${SPOTIFY_API}/search?${params}`);
-    const artists = body.artists?.items ?? [];
-    const wanted = clean.normalize('NFC').toLocaleLowerCase();
-    const artist = artists.find((item) => item.name.normalize('NFC').toLocaleLowerCase() === wanted) ?? artists[0];
-    return artist ? { id: artist.id, name: artist.name } : null;
+    const artists = (body.artists?.items ?? []).map((item) => ({ id: item.id, name: item.name }));
+    const wanted = artistKey(clean);
+    const namesakes = artists.filter((artist) => artistKey(artist.name) === wanted);
+    return namesakes.length ? namesakes : artists;
   }
 
   async artistTracks(artistId: string): Promise<MusicTrack[]> {

@@ -17,12 +17,79 @@ import {
   themeLanguageContext,
   themeLessonInProgressError,
   themePlanFieldsError,
+  themePlanRetryError,
   themeRequestError,
+  type ThemeLanguageContext,
 } from '../../../lib/themes/server';
 import { walkLyricLines } from '../../../lib/themes/lyrics';
-import { createMusicCatalog, type MusicSourcePosition, type MusicThemeSource } from '../../../lib/themes/music';
+import { createMusicCatalog, type MusicArtist, type MusicSourcePosition, type MusicThemeSource, type MusicTrack } from '../../../lib/themes/music';
 import { createSpeechProvider } from '../../../lib/themes/speech';
-import { trimmedText, validateThemeSenses } from '../../../lib/themes/validation';
+import { trimmedText, validateThemePlan, validateThemeSenses } from '../../../lib/themes/validation';
+
+type Authenticated = NonNullable<Awaited<ReturnType<typeof authenticatedClient>>>;
+
+type ResolvedTheme = { sourceKind: ThemeSourceKind; name: string; firstSubtopic: string; source: MusicThemeSource | null };
+
+type Resolution = { theme: ResolvedTheme } | { response: Response };
+
+async function resolveDescription(client: Authenticated['client'], description: string, context: ThemeLanguageContext): Promise<Resolution> {
+  const refused = await themeGenerationRefusal(client);
+  if (refused) return { response: refused };
+  let plan;
+  try {
+    plan = validateThemePlan(await createGenerationProvider().planTheme({ description, ...context }));
+  } catch (error) {
+    return { response: themeGenerationFailed('Theme plan', error, themePlanRetryError) };
+  }
+  const generalTopic = { theme: { sourceKind: 'general_topic' as const, name: plan.name, firstSubtopic: plan.firstSubtopic, source: null } };
+  const catalog = plan.sourceKind === 'music_artist' ? createMusicCatalog() : null;
+  if (!catalog || !plan.artistName) return generalTopic;
+  try {
+    const artists = await catalog.findArtists(plan.artistName);
+    if (artists.length > 1) {
+      return { response: Response.json({ plan: { sourceKind: 'music_artist', name: plan.name, summary: plan.summary, artists } }) };
+    }
+    const [artist] = artists;
+    const tracks = artist ? await catalog.artistTracks(artist.id) : [];
+    if (!artist || !tracks.length) return generalTopic;
+    return { theme: { sourceKind: 'music_artist', name: plan.name, firstSubtopic: tracks[0].name, source: musicSource(artist, tracks) } };
+  } catch (error) {
+    logThemeFailure('music catalog', error);
+    return { response: Response.json({ error: themePlanRetryError, retryable: true }, { status: 502 }) };
+  }
+}
+
+function musicSource(artist: MusicArtist, tracks: MusicTrack[]): MusicThemeSource {
+  return { artist, tracks, previousArtists: [] };
+}
+
+async function resolvePlan(plan: Record<string, unknown>): Promise<Resolution> {
+  const name = trimmedText(plan.name);
+  const sourceKind: ThemeSourceKind | null = plan.sourceKind === 'music_artist' ? 'music_artist' : plan.sourceKind === 'general_topic' ? 'general_topic' : null;
+  const artist = plan.artist && typeof plan.artist === 'object' ? plan.artist as Record<string, unknown> : {};
+  const artistId = trimmedText(artist.id);
+  const artistName = trimmedText(artist.name);
+  const firstSubtopic = trimmedText(plan.firstSubtopic);
+  if (!sourceKind) return { response: Response.json({ error: themeRequestError }, { status: 400 }) };
+  if (sourceKind === 'music_artist' && (!artistId || !artistName)) return { response: Response.json({ error: themeRequestError }, { status: 400 }) };
+  if (!name || name.length > MAX_THEME_NAME_LENGTH || (sourceKind === 'general_topic' && (!firstSubtopic || firstSubtopic.length > MAX_THEME_DESCRIPTION_LENGTH))) {
+    return { response: Response.json({ error: themePlanFieldsError }, { status: 400 }) };
+  }
+  if (sourceKind === 'general_topic') return { theme: { sourceKind, name, firstSubtopic, source: null } };
+  const catalog = createMusicCatalog();
+  if (!catalog) {
+    logThemeFailure('music catalog', 'the music catalog is not configured');
+    return { response: Response.json({ error: themeFirstLessonRetryError, retryable: true }, { status: 502 }) };
+  }
+  try {
+    const tracks = await catalog.artistTracks(artistId);
+    if (!tracks.length) throw new Error('the artist has no songs');
+    return { theme: { sourceKind, name, firstSubtopic: tracks[0].name, source: musicSource({ id: artistId, name: artistName }, tracks) } };
+  } catch (error) {
+    logThemeFailure('music catalog', error);
+    return { response: Response.json({ error: themeFirstLessonRetryError, retryable: true }, { status: 502 }) };
+  }
+}
 
 export async function POST(request: Request) {
   let authenticated: Awaited<ReturnType<typeof authenticatedClient>> = null;
@@ -36,21 +103,11 @@ export async function POST(request: Request) {
 
   const payload = await readThemeRequest(request);
   if (!payload) return Response.json({ error: themeRequestError }, { status: 400 });
-  const plan = payload.plan && typeof payload.plan === 'object' ? payload.plan as Record<string, unknown> : {};
+  const plan = payload.plan && typeof payload.plan === 'object' ? payload.plan as Record<string, unknown> : null;
   const learningLanguageId = trimmedText(payload.learningLanguageId);
   const description = trimmedText(payload.description);
-  const name = trimmedText(plan.name);
-  const firstSubtopic = trimmedText(plan.firstSubtopic);
-  const sourceKind: ThemeSourceKind | null = plan.sourceKind === 'music_artist' ? 'music_artist' : plan.sourceKind === 'general_topic' ? 'general_topic' : null;
-  const artist = plan.artist && typeof plan.artist === 'object' ? plan.artist as Record<string, unknown> : {};
-  const artistId = trimmedText(artist.id);
-  const artistName = trimmedText(artist.name);
-  if (!learningLanguageId || !sourceKind) return Response.json({ error: themeRequestError }, { status: 400 });
-  if (sourceKind === 'music_artist' && (!artistId || !artistName)) return Response.json({ error: themeRequestError }, { status: 400 });
+  if (!learningLanguageId) return Response.json({ error: themeRequestError }, { status: 400 });
   if (!description || description.length > MAX_THEME_DESCRIPTION_LENGTH) return Response.json({ error: themeDescriptionError }, { status: 400 });
-  if (!name || name.length > MAX_THEME_NAME_LENGTH || !firstSubtopic || firstSubtopic.length > MAX_THEME_DESCRIPTION_LENGTH) {
-    return Response.json({ error: themePlanFieldsError }, { status: 400 });
-  }
 
   const { client, user } = authenticated;
   const context = await themeLanguageContext(client, user.id, learningLanguageId);
@@ -66,25 +123,12 @@ export async function POST(request: Request) {
     return Response.json({ error: themeRequestError, retryable: true }, { status: 500 });
   }
   if (activeLessonCount) return Response.json({ error: themeLessonInProgressError, lessonInProgress: true }, { status: 409 });
+
+  const resolution = plan ? await resolvePlan(plan) : await resolveDescription(client, description, context);
+  if ('response' in resolution) return resolution.response;
+  const { sourceKind, name, firstSubtopic, source } = resolution.theme;
   const refused = await themeGenerationRefusal(client);
   if (refused) return refused;
-
-  let source: MusicThemeSource | null = null;
-  if (sourceKind === 'music_artist') {
-    const catalog = createMusicCatalog();
-    if (!catalog) {
-      logThemeFailure('music catalog', 'the music catalog is not configured');
-      return Response.json({ error: themeFirstLessonRetryError, retryable: true }, { status: 502 });
-    }
-    try {
-      const tracks = await catalog.artistTracks(artistId);
-      if (!tracks.length) throw new Error('the artist has no songs');
-      source = { artist: { id: artistId, name: artistName }, tracks, previousArtists: [] };
-    } catch (error) {
-      logThemeFailure('music catalog', error);
-      return Response.json({ error: themeFirstLessonRetryError, retryable: true }, { status: 502 });
-    }
-  }
 
   const sensesRequest = {
     description,

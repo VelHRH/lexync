@@ -1,6 +1,6 @@
 begin;
 
-select plan(17);
+select plan(16);
 
 insert into auth.users (id) values
   ('25400000-0000-0000-0000-000000000001'),
@@ -119,23 +119,6 @@ select is(
   (select count(*) from generated_questions where learner_id = auth.uid() and question_type = 'listening'),
   0::bigint,
   'a Learner with no Audio Clips is never asked a Listening question'
-);
-
-select throws_ok(
-  $$select public.create_dynamic_lesson(current_setting('test.silent_ll')::uuid, (
-    select jsonb_agg(jsonb_build_object(
-      'question_type', 'listening',
-      'prompt', 'casa',
-      'direction', 'recognition',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('house', 'dog'),
-      'correct_answer', 'house',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', ordinal, 'similarity', 0.9, 'passage_text', 'A retrieved passage.'))
-    ))
-    from generate_series(1, 8) as ordinal
-  ))$$,
-  null,
-  'a Dynamic Lesson never accepts a Listening question'
 );
 
 select set_config('request.jwt.claim.sub', '25400000-0000-0000-0000-000000000001', true);

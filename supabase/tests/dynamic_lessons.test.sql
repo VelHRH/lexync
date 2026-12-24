@@ -1,6 +1,34 @@
 begin;
 
-select plan(59);
+select plan(34);
+
+create function pg_temp.seed_dynamic_lesson(p_learning_language_id uuid, p_questions jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_lesson_id uuid;
+  new_question_id uuid;
+  entry record;
+begin
+  insert into public.lessons (learner_id, learning_language_id, source, status, total_count, correct_count)
+  values ((select auth.uid()), p_learning_language_id, 'dynamic', 'active', jsonb_array_length(p_questions), 0)
+  returning id into new_lesson_id;
+  for entry in select value, ordinality from jsonb_array_elements(p_questions) with ordinality as entries(value, ordinality) loop
+    insert into public.lesson_questions (lesson_id, learner_id, ordinal, prompt, question_type, direction, answer_language_tag, choices, correct_answer)
+    values (new_lesson_id, (select auth.uid()), entry.ordinality, entry.value->>'prompt', entry.value->>'question_type', entry.value->>'direction', entry.value->>'answer_language_tag',
+      array(select jsonb_array_elements_text(entry.value->'choices')), entry.value->>'correct_answer')
+    returning id into new_question_id;
+    insert into public.lesson_question_passages (lesson_id, question_id, learner_id, passage_id, material_id, passage_ordinal, similarity, passage_text)
+    select new_lesson_id, new_question_id, (select auth.uid()), (passage->>'passage_id')::uuid, (passage->>'material_id')::uuid, (passage->>'passage_ordinal')::integer, (passage->>'similarity')::real, passage->>'passage_text'
+    from jsonb_array_elements(entry.value->'passages') as passages(passage);
+  end loop;
+  return public.lesson_by_id(new_lesson_id);
+end;
+$$;
+grant execute on function pg_temp.seed_dynamic_lesson(uuid, jsonb) to authenticated;
 
 select ok(
   to_regprocedure('public.retrieve_dynamic_lesson_context(uuid, jsonb, text)') is not null,
@@ -175,72 +203,10 @@ select is(
   'the sub-threshold passage mixed in with above-threshold passages is excluded from the returned set'
 );
 
-set local role postgres;
-insert into public.lessons (id, learner_id, learning_language_id, source, status, total_count)
-values ('12200000-0000-0000-0000-000000000041', '12200000-0000-0000-0000-000000000001', '12200000-0000-0000-0000-000000000011', 'vocabulary', 'active', 1);
-insert into public.lesson_questions (id, lesson_id, learner_id, ordinal, prompt, question_type, direction, answer_language_tag, choices, correct_answer)
-values ('12200000-0000-0000-0000-000000000042', '12200000-0000-0000-0000-000000000041', '12200000-0000-0000-0000-000000000001', 1, 'vocabulary active prompt', 'translation', 'recognition', 'en', array['a', 'b'], 'a');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '12200000-0000-0000-0000-000000000001', true);
-select set_config('app.lesson_min_questions', '2', true);
-select set_config('app.lesson_max_questions', '2', true);
 
-select is(
-  (public.create_dynamic_lesson('12200000-0000-0000-0000-000000000011'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'dynamic translation prompt',
-      'direction', 'recognition',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('casa', 'house'),
-      'correct_answer', 'house',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.91, 'passage_text', 'Sample retrieved passage text one.'))
-    ),
-    jsonb_build_object(
-      'question_type', 'cloze',
-      'prompt', 'dynamic cloze prompt ____',
-      'choices', jsonb_build_array('casa', 'perro'),
-      'correct_answer', 'casa',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.88, 'passage_text', 'Sample retrieved passage text two.'))
-    )
-  ))->>'id'),
-  '12200000-0000-0000-0000-000000000041',
-  'an active Vocabulary Lesson is resumed instead of creating a Dynamic Lesson'
-);
-select is(
-  (public.create_dynamic_lesson('12200000-0000-0000-0000-000000000011'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'dynamic translation prompt',
-      'direction', 'recognition',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('casa', 'house'),
-      'correct_answer', 'house',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.91, 'passage_text', 'Sample retrieved passage text one.'))
-    ),
-    jsonb_build_object(
-      'question_type', 'cloze',
-      'prompt', 'dynamic cloze prompt ____',
-      'choices', jsonb_build_array('casa', 'perro'),
-      'correct_answer', 'casa',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.88, 'passage_text', 'Sample retrieved passage text two.'))
-    )
-  ))->>'source'),
-  'vocabulary',
-  'the resumed Lesson keeps its original vocabulary source'
-);
-select is(
-  (select count(*) from public.lessons where learner_id = '12200000-0000-0000-0000-000000000001' and learning_language_id = '12200000-0000-0000-0000-000000000011'),
-  1::bigint,
-  'resuming an active Vocabulary Lesson creates no new Lesson row'
-);
-select is(
-  (select count(*) from public.lesson_questions where lesson_id = '12200000-0000-0000-0000-000000000041'),
-  1::bigint,
-  'resuming an active Vocabulary Lesson leaves its Lesson Questions untouched'
-);
-
-select set_config('test.dynamic_first_id', (public.create_dynamic_lesson('12200000-0000-0000-0000-000000000012'::uuid, jsonb_build_array(
+select set_config('test.dynamic_first_id', (pg_temp.seed_dynamic_lesson('12200000-0000-0000-0000-000000000012'::uuid, jsonb_build_array(
   jsonb_build_object(
     'question_type', 'translation',
     'prompt', 'first dynamic translation prompt',
@@ -259,39 +225,6 @@ select set_config('test.dynamic_first_id', (public.create_dynamic_lesson('122000
   )
 ))->>'id'), true);
 select set_config('test.dynamic_first_question_ids', (select string_agg(id::text, ',' order by ordinal) from public.lesson_questions where lesson_id = current_setting('test.dynamic_first_id')::uuid), true);
-
-select is(
-  (public.create_dynamic_lesson('12200000-0000-0000-0000-000000000012'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'second dynamic translation prompt',
-      'direction', 'recall',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('libro', 'book'),
-      'correct_answer', 'book',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.93, 'passage_text', 'Sample retrieved passage text five.'))
-    ),
-    jsonb_build_object(
-      'question_type', 'cloze',
-      'prompt', 'second dynamic cloze prompt ____',
-      'choices', jsonb_build_array('libro', 'mesa'),
-      'correct_answer', 'mesa',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.87, 'passage_text', 'Sample retrieved passage text six.'))
-    )
-  ))->>'id'),
-  current_setting('test.dynamic_first_id'),
-  'an active Dynamic Lesson is resumed with the same Lesson id'
-);
-select is(
-  (select string_agg(id::text, ',' order by ordinal) from public.lesson_questions where lesson_id = current_setting('test.dynamic_first_id')::uuid),
-  current_setting('test.dynamic_first_question_ids'),
-  'resuming an active Dynamic Lesson leaves the same Lesson Questions in place'
-);
-select is(
-  (select count(*) from public.lessons where learner_id = '12200000-0000-0000-0000-000000000001' and learning_language_id = '12200000-0000-0000-0000-000000000012'),
-  1::bigint,
-  'resuming an active Dynamic Lesson creates no second Lesson row'
-);
 
 select is(
   (public.start_or_resume_vocabulary_lesson('12200000-0000-0000-0000-000000000012'::uuid)->>'id'),
@@ -314,219 +247,7 @@ select is(
   'the ordinary Vocabulary Lesson entry point does not prune the Dynamic Lesson Questions'
 );
 
-select throws_ok(
-  $$select public.create_dynamic_lesson('12200000-0000-0000-0000-000000000013'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'only one question',
-      'direction', 'recognition',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('a', 'b'),
-      'correct_answer', 'a',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.9, 'passage_text', 'text'))
-    )
-  ))$$,
-  'P0001',
-  'Lesson questions are invalid.',
-  'too few Questions are rejected'
-);
-select throws_ok(
-  $$select public.create_dynamic_lesson('12200000-0000-0000-0000-000000000013'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'duplicate prompt text',
-      'direction', 'recognition',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('a', 'b'),
-      'correct_answer', 'a',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.9, 'passage_text', 'text'))
-    ),
-    jsonb_build_object(
-      'question_type', 'cloze',
-      'prompt', 'duplicate prompt text',
-      'choices', jsonb_build_array('c', 'd'),
-      'correct_answer', 'c',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.9, 'passage_text', 'text'))
-    )
-  ))$$,
-  'P0001',
-  'Lesson questions are invalid.',
-  'duplicate prompts are rejected'
-);
-select throws_ok(
-  $$select public.create_dynamic_lesson('12200000-0000-0000-0000-000000000013'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'wrong correct answer prompt',
-      'direction', 'recognition',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('a', 'b'),
-      'correct_answer', 'c',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.9, 'passage_text', 'text'))
-    ),
-    jsonb_build_object(
-      'question_type', 'cloze',
-      'prompt', 'valid companion cloze prompt',
-      'choices', jsonb_build_array('c', 'd'),
-      'correct_answer', 'c',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.9, 'passage_text', 'text'))
-    )
-  ))$$,
-  'P0001',
-  'Lesson questions are invalid.',
-  'a correct answer absent from its own choices is rejected'
-);
-select throws_ok(
-  $$select public.create_dynamic_lesson('12200000-0000-0000-0000-000000000013'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'cloze',
-      'prompt', 'cloze prompt with a direction ____',
-      'direction', 'recognition',
-      'choices', jsonb_build_array('a', 'b'),
-      'correct_answer', 'a',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.9, 'passage_text', 'text'))
-    ),
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'valid companion translation prompt',
-      'direction', 'recall',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('c', 'd'),
-      'correct_answer', 'c',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.9, 'passage_text', 'text'))
-    )
-  ))$$,
-  'P0001',
-  'Lesson questions are invalid.',
-  'a Cloze Question carrying a direction is rejected'
-);
-select throws_ok(
-  $$select public.create_dynamic_lesson('12200000-0000-0000-0000-000000000013'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'translation prompt without an answer language',
-      'direction', 'recognition',
-      'choices', jsonb_build_array('a', 'b'),
-      'correct_answer', 'a',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.9, 'passage_text', 'text'))
-    ),
-    jsonb_build_object(
-      'question_type', 'cloze',
-      'prompt', 'second valid companion cloze prompt',
-      'choices', jsonb_build_array('c', 'd'),
-      'correct_answer', 'c',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.9, 'passage_text', 'text'))
-    )
-  ))$$,
-  'P0001',
-  'Lesson questions are invalid.',
-  'a translation Question missing an Answer Language is rejected'
-);
-select is(
-  (select count(*) from public.lessons where learner_id = '12200000-0000-0000-0000-000000000001' and learning_language_id = '12200000-0000-0000-0000-000000000013'),
-  0::bigint,
-  'no Lesson row persists after rejecting invalid Dynamic Lesson payloads'
-);
-select is(
-  (select count(*) from public.lesson_questions where lesson_id in (select id from public.lessons where learning_language_id = '12200000-0000-0000-0000-000000000013')),
-  0::bigint,
-  'no Lesson Question row persists after rejecting invalid Dynamic Lesson payloads'
-);
-select is(
-  (select count(*) from public.lesson_question_passages where lesson_id in (select id from public.lessons where learning_language_id = '12200000-0000-0000-0000-000000000013')),
-  0::bigint,
-  'no Lesson Question Passage row persists after rejecting invalid Dynamic Lesson payloads'
-);
-
-set local role postgres;
-create or replace function public.dynamic_lesson_rollback_sentinel()
-returns trigger
-language plpgsql
-as $fn$
-begin
-  if new.prompt = 'rollback sentinel prompt' then
-    raise exception 'Simulated Lesson Question insert failure.';
-  end if;
-  return new;
-end;
-$fn$;
-create trigger dynamic_lesson_rollback_sentinel
-before insert on public.lesson_questions
-for each row execute function public.dynamic_lesson_rollback_sentinel();
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '12200000-0000-0000-0000-000000000001', true);
-
-select throws_ok(
-  $$select public.create_dynamic_lesson('12200000-0000-0000-0000-000000000013'::uuid, jsonb_build_array(
-    jsonb_build_object(
-      'question_type', 'cloze',
-      'prompt', 'rollback companion cloze prompt ____',
-      'choices', jsonb_build_array('a', 'b'),
-      'correct_answer', 'a',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.9, 'passage_text', 'text'))
-    ),
-    jsonb_build_object(
-      'question_type', 'translation',
-      'prompt', 'rollback sentinel prompt',
-      'direction', 'recognition',
-      'answer_language_tag', 'en',
-      'choices', jsonb_build_array('c', 'd'),
-      'correct_answer', 'c',
-      'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.9, 'passage_text', 'text'))
-    )
-  ))$$,
-  'P0001',
-  'Simulated Lesson Question insert failure.',
-  'a failure injected mid-insert raises instead of partially persisting'
-);
-
-set local role postgres;
-drop trigger dynamic_lesson_rollback_sentinel on public.lesson_questions;
-drop function public.dynamic_lesson_rollback_sentinel();
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '12200000-0000-0000-0000-000000000001', true);
-
-select is(
-  (select count(*) from public.lessons where learner_id = '12200000-0000-0000-0000-000000000001' and learning_language_id = '12200000-0000-0000-0000-000000000013'),
-  0::bigint,
-  'a mid-insert failure leaves no Lesson row behind'
-);
-select is(
-  (select count(*) from public.lesson_questions where lesson_id in (select id from public.lessons where learning_language_id = '12200000-0000-0000-0000-000000000013')),
-  0::bigint,
-  'a mid-insert failure leaves no Lesson Question row behind'
-);
-select is(
-  (select count(*) from public.lesson_question_passages where lesson_id in (select id from public.lessons where learning_language_id = '12200000-0000-0000-0000-000000000013')),
-  0::bigint,
-  'a mid-insert failure leaves no Lesson Question Passage row behind'
-);
-
-select set_config('test.dynamic_retry_id', (public.create_dynamic_lesson('12200000-0000-0000-0000-000000000013'::uuid, jsonb_build_array(
-  jsonb_build_object(
-    'question_type', 'cloze',
-    'prompt', 'retry companion cloze prompt ____',
-    'choices', jsonb_build_array('a', 'b'),
-    'correct_answer', 'a',
-    'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 0, 'similarity', 0.9, 'passage_text', 'text'))
-  ),
-  jsonb_build_object(
-    'question_type', 'translation',
-    'prompt', 'retry translation prompt',
-    'direction', 'recognition',
-    'answer_language_tag', 'en',
-    'choices', jsonb_build_array('c', 'd'),
-    'correct_answer', 'c',
-    'passages', jsonb_build_array(jsonb_build_object('passage_id', gen_random_uuid(), 'material_id', gen_random_uuid(), 'passage_ordinal', 1, 'similarity', 0.9, 'passage_text', 'text'))
-  )
-))->>'id'), true);
-select is(
-  (select source from public.lessons where id = current_setting('test.dynamic_retry_id')::uuid),
-  'dynamic',
-  'a retry after the trigger is removed succeeds with no poisoned state left behind'
-);
-
-select set_config('test.dynamic_valid_id', (public.create_dynamic_lesson('12200000-0000-0000-0000-000000000014'::uuid, jsonb_build_array(
+select set_config('test.dynamic_valid_id', (pg_temp.seed_dynamic_lesson('12200000-0000-0000-0000-000000000014'::uuid, jsonb_build_array(
   jsonb_build_object(
     'question_type', 'translation',
     'prompt', 'valid dynamic translation prompt',
@@ -545,31 +266,6 @@ select set_config('test.dynamic_valid_id', (public.create_dynamic_lesson('122000
   )
 ))->>'id'), true);
 
-select is(
-  (select source from public.lessons where id = current_setting('test.dynamic_valid_id')::uuid),
-  'dynamic',
-  'a valid Dynamic Lesson payload creates a Lesson with the dynamic source'
-);
-select is(
-  (select count(*) from public.lesson_questions where lesson_id = current_setting('test.dynamic_valid_id')::uuid),
-  2::bigint,
-  'a valid Dynamic Lesson payload creates one Lesson Question per supplied Question'
-);
-select is(
-  (select array_agg(ordinal order by ordinal) from public.lesson_questions where lesson_id = current_setting('test.dynamic_valid_id')::uuid),
-  array[1, 2],
-  'Dynamic Lesson Questions receive sequential ordinals starting at one'
-);
-select is(
-  (select count(*) from public.lesson_questions where lesson_id = current_setting('test.dynamic_valid_id')::uuid and sense_id is null and vocabulary_entry_id is null),
-  2::bigint,
-  'Dynamic Lesson Questions omit Vocabulary Entry and Sense links'
-);
-select is(
-  (select count(*) from public.lesson_question_passages where lesson_id = current_setting('test.dynamic_valid_id')::uuid),
-  2::bigint,
-  'a valid Dynamic Lesson payload persists one Lesson Question Passage row per supplied passage'
-);
 set local role postgres;
 select throws_ok(
   $$insert into public.lessons (learner_id, learning_language_id, source, status, total_count) values ('12200000-0000-0000-0000-000000000001', '12200000-0000-0000-0000-000000000014', 'dynamic', 'active', 1)$$,
@@ -610,7 +306,7 @@ values ('learning-materials', '12200000-0000-0000-0000-000000000001/12200000-000
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '12200000-0000-0000-0000-000000000001', true);
 
-select set_config('test.deletion_proof_id', (public.create_dynamic_lesson('12200000-0000-0000-0000-000000000015'::uuid, jsonb_build_array(
+select set_config('test.deletion_proof_id', (pg_temp.seed_dynamic_lesson('12200000-0000-0000-0000-000000000015'::uuid, jsonb_build_array(
   jsonb_build_object(
     'question_type', 'translation',
     'prompt', 'deletion proof translation prompt',

@@ -78,50 +78,48 @@ function delay(milliseconds: number) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function withReadyMaterial(page: Page) {
-  await page.route('**/rest/v1/learning_materials*', (route) => route.request().method() === 'HEAD'
-    ? route.fulfill({ status: 200, headers: { 'content-range': '*/1', 'access-control-expose-headers': 'content-range' } })
-    : route.continue());
+async function withThemeAccess(page: Page) {
+  await page.route('**/rest/v1/rpc/has_theme_access*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: 'true' }));
 }
 
-async function failDynamicLesson(page: Page, afterMilliseconds: number) {
-  await page.route('**/api/dynamic-lessons', async (route: Route) => {
+async function failTheme(page: Page, afterMilliseconds: number) {
+  await page.route('**/api/themes', async (route: Route) => {
     await delay(afterMilliseconds);
-    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'A Lesson could not be created right now. Please try again.', retryable: true }) });
+    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'A Theme could not be created right now. Please try again.', retryable: true }) });
   });
 }
 
-async function requestDynamicLesson(page: Page) {
-  const region = page.locator('[data-ui="dynamic-lesson-request"]');
+async function requestTheme(page: Page) {
+  const region = page.locator('[data-ui="theme-composer"]');
   await region.getByLabel('What do you want to practise?').fill('Ordering food');
-  await region.getByRole('button', { name: 'Create lesson' }).click();
+  await region.getByRole('button', { name: 'Start Theme' }).click();
   return region;
 }
 
 test.describe('Fox loader on web', () => {
-  test('shows the fox while a slow dynamic Lesson is being built', async ({ page }) => {
+  test('shows the fox while a slow Theme is being built', async ({ page }) => {
     await signIn(page);
-    await withReadyMaterial(page);
+    await withThemeAccess(page);
     await page.reload();
-    await failDynamicLesson(page, 2_000);
+    await failTheme(page, 2_000);
 
-    const region = await requestDynamicLesson(page);
-    await expect(region.getByRole('status').filter({ hasText: 'Building your Lesson from your Learning Materials…' })).toBeVisible();
+    const region = await requestTheme(page);
+    await expect(region.getByRole('status').filter({ hasText: 'Building your first Theme Lesson…' })).toBeVisible();
     await expect(foxLoader(page)).toBeVisible();
     await expect(foxLoader(page)).toHaveAttribute('aria-hidden', 'true');
-    await expect(region.locator('[data-ui="dynamic-lesson-failure"]')).toBeVisible({ timeout: 5_000 });
+    await expect(region.locator('[data-ui="theme-failure"]')).toBeVisible({ timeout: 5_000 });
     await expect(foxLoader(page)).toHaveCount(0);
   });
 
-  test('shows no fox when the dynamic Lesson answers within 300 ms', async ({ page }) => {
+  test('shows no fox when the Theme answers within 300 ms', async ({ page }) => {
     await watchForFox(page);
     await signIn(page);
-    await withReadyMaterial(page);
+    await withThemeAccess(page);
     await page.reload();
-    await failDynamicLesson(page, 0);
+    await failTheme(page, 0);
 
-    const region = await requestDynamicLesson(page);
-    await expect(region.locator('[data-ui="dynamic-lesson-failure"]')).toBeVisible();
+    const region = await requestTheme(page);
+    await expect(region.locator('[data-ui="theme-failure"]')).toBeVisible();
     await delay(500);
     expect(await foxWasSeen(page)).toBe(false);
   });
@@ -153,14 +151,14 @@ test.describe('Fox loader on web', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({ timeout: 10_000 });
   });
 
-  test('dresses the fox in the Learner’s Companion Accessories while a slow dynamic Lesson is being built', async ({ page }) => {
+  test('dresses the fox in the Learner’s Companion Accessories while a slow Theme is being built', async ({ page }) => {
     await signIn(page, { wearing: 'knitted_scarf' });
-    await withReadyMaterial(page);
+    await withThemeAccess(page);
     await page.reload();
-    await failDynamicLesson(page, 2_000);
-    const region = await requestDynamicLesson(page);
+    await failTheme(page, 2_000);
+    const region = await requestTheme(page);
     await expect(region.locator('[data-ui="fox-loader"] [data-accessory="knitted_scarf"]')).toHaveCount(1);
-    await expect(region.locator('[data-ui="dynamic-lesson-failure"]')).toBeVisible({ timeout: 5_000 });
+    await expect(region.locator('[data-ui="theme-failure"]')).toBeVisible({ timeout: 5_000 });
   });
 
   test('shows no fox on a fast first app load', async ({ page }) => {
@@ -199,18 +197,18 @@ test.describe('Fox loader on web', () => {
 
   test('loops the fox only while motion is allowed', async ({ page }) => {
     await signIn(page);
-    await withReadyMaterial(page);
-    await failDynamicLesson(page, 3_000);
+    await withThemeAccess(page);
+    await failTheme(page, 3_000);
 
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.reload();
-    await requestDynamicLesson(page);
+    await requestTheme(page);
     await expect(foxLoader(page)).toBeVisible();
     expect(await loopingAnimations(page)).toBeGreaterThan(0);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
-    await requestDynamicLesson(page);
+    await requestTheme(page);
     await expect(foxLoader(page)).toBeVisible();
     expect(await loopingAnimations(page)).toBe(0);
   });

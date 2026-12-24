@@ -109,3 +109,41 @@ export function predateAccessoryReveals(learnerId: string) {
   runLearnerSql(learnerId, `update public.companions set reveals_since = now() where learner_id = :'learner_id'::uuid;
 `, 'The Accessory reveals could not be predated.');
 }
+
+export type LegacyDynamicQuestion = { prompt: string; choices: string[]; correctAnswer: string; selectedAnswer?: string };
+
+export function seedDynamicLesson(learnerId: string, learningLanguageId: string, questions: LegacyDynamicQuestion[], status: 'active' | 'completed'): string {
+  const databaseUrl = process.env.LEXYNC_SUPABASE_DB_URL;
+  if (!databaseUrl) throw new Error('LEXYNC_SUPABASE_DB_URL is required.');
+  const lessonId = crypto.randomUUID();
+  const answered = status === 'completed';
+  const correctCount = answered ? questions.filter((question) => (question.selectedAnswer ?? question.correctAnswer) === question.correctAnswer).length : 0;
+  const result = spawnSync('psql', [
+    databaseUrl,
+    '--no-psqlrc',
+    '--quiet',
+    '--set', 'ON_ERROR_STOP=1',
+    '--set', `lesson_id=${lessonId}`,
+    '--set', `learner_id=${learnerId}`,
+    '--set', `learning_language_id=${learningLanguageId}`,
+    '--set', `status=${status}`,
+    '--set', `correct_count=${correctCount}`,
+    '--set', `questions=${JSON.stringify(questions)}`,
+  ], {
+    encoding: 'utf8',
+    input: `insert into public.lessons (id, learner_id, learning_language_id, source, status, total_count, correct_count, completed_at)
+values (:'lesson_id'::uuid, :'learner_id'::uuid, :'learning_language_id'::uuid, 'dynamic', :'status', jsonb_array_length(:'questions'::jsonb), :'correct_count'::integer, case when :'status' = 'completed' then now() end);
+insert into public.lesson_questions (lesson_id, learner_id, ordinal, prompt, question_type, direction, answer_language_tag, choices, correct_answer, selected_answer, is_correct, answered_at, continued_at)
+select :'lesson_id'::uuid, :'learner_id'::uuid, entries.ordinality, entries.value->>'prompt', 'translation', 'recognition', 'en',
+  array(select jsonb_array_elements_text(entries.value->'choices')), entries.value->>'correctAnswer',
+  case when :'status' = 'completed' then coalesce(entries.value->>'selectedAnswer', entries.value->>'correctAnswer') end,
+  case when :'status' = 'completed' then coalesce(entries.value->>'selectedAnswer', entries.value->>'correctAnswer') = entries.value->>'correctAnswer' end,
+  case when :'status' = 'completed' then now() end,
+  case when :'status' = 'completed' then now() end
+from jsonb_array_elements(:'questions'::jsonb) with ordinality as entries(value, ordinality);
+`,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(result.stderr || 'The Dynamic Lesson could not be seeded.');
+  return lessonId;
+}

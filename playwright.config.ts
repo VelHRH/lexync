@@ -302,19 +302,9 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
-      name: 'web-dynamic-lesson',
-      testMatch: /web-dynamic-lesson\.spec\.ts/,
+      name: 'web-legacy-dynamic-lesson',
+      testMatch: /web-legacy-dynamic-lesson\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      name: 'web-dynamic-lesson-mobile',
-      testMatch: /web-dynamic-lesson\.spec\.ts/,
-      use: { ...devices['Pixel 7'] },
-    },
-    {
-      name: 'web-dynamic-lesson-recovery',
-      testMatch: /web-dynamic-lesson-recovery\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:3001' },
     },
     {
       name: 'web-theme',
@@ -340,7 +330,6 @@ export default defineConfig({
       name: 'web-theme-recovery',
       testMatch: /web-theme-recovery\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:3001' },
-      dependencies: ['api-response-security'],
     },
     {
       name: 'web-toasts',
@@ -405,12 +394,6 @@ export default defineConfig({
     {
       name: 'bundle-security',
       testMatch: /security\/client-bundle\.spec\.ts/,
-    },
-    {
-      name: 'api-response-security',
-      testMatch: /security\/api-responses\.spec\.ts/,
-      use: { baseURL: 'http://127.0.0.1:3001' },
-      dependencies: ['web-dynamic-lesson-recovery'],
     },
     {
       name: 'design-system-contract',

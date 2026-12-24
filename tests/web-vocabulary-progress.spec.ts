@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { grantThemeAccess } from './support/database';
 import { selectLearningLanguage } from './support/language-switcher';
 import { fileEntry, practiceStreaks, practiseCollection, seedCollection, defaultVocabulary, seedEntries as seedCapturedEntries } from './support/vocabulary-progress';
 
@@ -26,10 +27,10 @@ async function registerLearner(prefix: string, languageTag = 'es') {
   const account = credentials(prefix);
   const client = createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: false } });
   const { data, error } = await client.auth.signUp({ email: account.email, password: account.password });
-  if (error || !data.session) throw error ?? new Error('The local learner session is missing.');
+  if (error || !data.session || !data.user) throw error ?? new Error('The local learner session is missing.');
   const { data: language, error: languageError } = await client.rpc('create_learning_language', { p_language_tag: languageTag });
   if (languageError) throw languageError;
-  return { account, client, learningLanguageId: (language as { id: string }).id };
+  return { account, client, learningLanguageId: (language as { id: string }).id, userId: data.user.id };
 }
 
 async function addLearningLanguage(client: SupabaseClient, languageTag: string) {
@@ -99,11 +100,11 @@ test.describe('Vocabulary Progress plaque', () => {
     const fixture = await registerLearner('progress-placement');
     await seedEntries(fixture.client, fixture.learningLanguageId);
     await signIn(page, fixture.account);
-    await expect(page.getByRole('textbox', { name: 'What do you want to practise?' })).toBeVisible();
+    await expect(page.locator('[data-ui="theme-composer"]')).toBeVisible();
     await expect(plaque(page)).toHaveCount(0);
     await openLessonsHub(page);
     const plaqueBox = await plaque(page).boundingBox();
-    const tileBox = await page.locator('[data-ui="lesson-tile-dynamic"]').boundingBox();
+    const tileBox = await page.locator('[data-ui="lesson-tile-new-theme"]').boundingBox();
     expect(plaqueBox && tileBox && plaqueBox.y + plaqueBox.height <= tileBox.y, 'the plaque must sit above the Lesson tiles').toBe(true);
     const trigger = plaque(page).getByRole('button', { name: 'About Vocabulary Progress States' });
     await trigger.click();
@@ -183,6 +184,7 @@ test.describe('Lessons hub entry from the front door', () => {
   test('offers a Vocabulary Lesson under the composer on the front door', async ({ page }) => {
     const fixture = await registerLearner('progress-front-door');
     await seedEntries(fixture.client, fixture.learningLanguageId);
+    grantThemeAccess(fixture.userId);
     await signIn(page, fixture.account);
     const composer = page.getByRole('textbox', { name: 'What do you want to practise?' });
     await expect(composer).toBeVisible();
@@ -200,7 +202,7 @@ test.describe('Lessons hub entry from the front door', () => {
     await seedEntries(fixture.client, fixture.learningLanguageId);
     await signIn(page, fixture.account);
     const lessons = page.locator('[data-ui="task-navigation"]').getByRole('link', { name: 'Lessons', exact: true });
-    await expect(page.getByRole('textbox', { name: 'What do you want to practise?' })).toBeVisible();
+    await expect(page.locator('[data-ui="theme-composer"]')).toBeVisible();
     await expect(lessons).not.toHaveAttribute('aria-current', 'page');
     for (const path of ['/lessons', '/lessons/dynamic', '/lessons/history']) {
       await page.goto(path);

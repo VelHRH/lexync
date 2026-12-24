@@ -1,6 +1,27 @@
 begin;
 
-select plan(38);
+select plan(36);
+
+create function pg_temp.seed_dynamic_lesson(p_learning_language_id uuid, p_questions jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_lesson_id uuid;
+begin
+  insert into public.lessons (learner_id, learning_language_id, source, status, total_count, correct_count)
+  values ((select auth.uid()), p_learning_language_id, 'dynamic', 'active', jsonb_array_length(p_questions), 0)
+  returning id into new_lesson_id;
+  insert into public.lesson_questions (lesson_id, learner_id, ordinal, prompt, question_type, direction, answer_language_tag, choices, correct_answer)
+  select new_lesson_id, (select auth.uid()), entries.ordinality, entries.value->>'prompt', entries.value->>'question_type', entries.value->>'direction', entries.value->>'answer_language_tag',
+    array(select jsonb_array_elements_text(entries.value->'choices')), entries.value->>'correct_answer'
+  from jsonb_array_elements(p_questions) with ordinality as entries(value, ordinality);
+  return public.lesson_by_id(new_lesson_id);
+end;
+$$;
+grant execute on function pg_temp.seed_dynamic_lesson(uuid, jsonb) to authenticated;
 
 select has_column('public', 'lesson_questions', 'revealed_meaning', 'a Lesson Question can record a revealed meaning snapshot');
 select col_is_null('public', 'lesson_questions', 'revealed_meaning', 'the revealed meaning snapshot is nullable');
@@ -326,7 +347,7 @@ select set_config('app.lesson_max_questions', '2', true);
 
 select set_config(
   'test.e_lesson_id',
-  (public.create_dynamic_lesson(current_setting('test.e_ll')::uuid, jsonb_build_array(
+  (pg_temp.seed_dynamic_lesson(current_setting('test.e_ll')::uuid, jsonb_build_array(
     jsonb_build_object(
       'question_type', 'cloze',
       'prompt', 'dynamic meaning cloze prompt ____',
@@ -352,16 +373,6 @@ select set_config(
   true
 );
 
-select is(
-  (select revealed_meaning from public.lesson_questions where id = current_setting('test.e_cloze_question_id')::uuid),
-  null,
-  'a Dynamic Lesson Cloze Question stores no revealed meaning snapshot'
-);
-select is(
-  (select revealed_meaning_answer_language_tag from public.lesson_questions where id = current_setting('test.e_cloze_question_id')::uuid),
-  null,
-  'a Dynamic Lesson Cloze Question stores no revealed meaning Answer Language tag'
-);
 select is(
   (public.lesson_overview(current_setting('test.e_ll')::uuid)->'questions'->0->>'revealed_meaning'),
   null,

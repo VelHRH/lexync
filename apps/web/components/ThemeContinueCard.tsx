@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -103,19 +102,4 @@ export function ThemeContinueTile({ learningLanguageId, activeLessonId, language
     </button>
     {error && <p className="form-notice error lesson-tile-wide" role="alert">{error}</p>}
   </>;
-}
-
-export function ThemeStartLink() {
-  const [access, setAccess] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void supabase.rpc('has_theme_access').then(({ data, error }) => {
-      if (active) setAccess(!error && data === true);
-    });
-    return () => { active = false; };
-  }, []);
-
-  if (!access) return null;
-  return <p className="theme-start-link" data-ui="theme-start-link">Learn through something you love. <Link className="text-link" href="/lessons/theme">Start a Theme</Link></p>;
 }
