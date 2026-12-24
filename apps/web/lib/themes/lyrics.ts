@@ -47,7 +47,7 @@ export async function walkLyricLines({ provider, source, resume, need, languages
       const key = expressionKey(expression);
       if (!text || !translation || !expression || !expressionTranslation || taken.has(key) || !expressionKey(text).includes(key)) continue;
       taken.add(key);
-      senses.push({ expression, translation: expressionTranslation, example: text, exampleTranslation: translation });
+      senses.push({ expression, translation: expressionTranslation, example: text, exampleTranslation: translation, song: track.name });
       last = { trackIndex, line };
     }
     next = line <= lines.length ? { trackIndex, line } : trackIndex + 1 < source.tracks.length ? { trackIndex: trackIndex + 1, line: 1 } : null;

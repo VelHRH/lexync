@@ -49,8 +49,8 @@ test.describe('walking the lyric lines of a music artist Theme', () => {
     });
     const walk = await walkLyricLines({ provider, source, resume: { trackIndex: 0, line: 1 }, need: { minSenses: 2, maxSenses: 12, avoidExpressions: ['Cuchillo'] }, languages, step: 1 });
     expect(walk.senses).toEqual([
-      { expression: 'miró', translation: 'miró (en)', example: 'Me miró malamente', exampleTranslation: 'Me miró malamente (en)' },
-      { expression: 'noche', translation: 'noche (en)', example: 'Mira cómo la noche cae', exampleTranslation: 'Mira cómo la noche cae (en)' },
+      { expression: 'miró', translation: 'miró (en)', example: 'Me miró malamente', exampleTranslation: 'Me miró malamente (en)', song: 'Malamente' },
+      { expression: 'noche', translation: 'noche (en)', example: 'Mira cómo la noche cae', exampleTranslation: 'Mira cómo la noche cae (en)', song: 'Malamente' },
     ]);
     expect(requests[0]).toEqual({ artist: 'Rosalía', track: 'Malamente', album: 'El Mal Querer', ...languages, avoidExpressions: ['Cuchillo'] });
   });
@@ -71,6 +71,12 @@ test.describe('walking the lyric lines of a music artist Theme', () => {
     expect(walk.senses.map((sense) => sense.example)).toEqual(['Un sueño de cristal', 'Ya no hay luna', 'Pienso en tu mirá']);
     expect(requests.map((request) => request.track)).toEqual(['Malamente', 'Pienso en tu mirá']);
     expect(walk.sourcePosition).toEqual({ step: 3, trackIndex: 1, track: 'Pienso en tu mirá', album: 'El Mal Querer', line: 1, next: { trackIndex: 1, track: 'Pienso en tu mirá', line: 2 } });
+  });
+
+  test('names the song each new word was taken from', async () => {
+    const { provider } = lyricsProvider({ Malamente: malamente, 'Pienso en tu mirá': mirada });
+    const walk = await walkLyricLines({ provider, source, resume: { trackIndex: 0, line: 4 }, need: { minSenses: 3, maxSenses: 3, avoidExpressions: [] }, languages, step: 3 });
+    expect(walk.senses.map((sense) => [sense.expression, sense.song])).toEqual([['luna', 'Malamente'], ['mirá', 'Pienso en tu mirá'], ['fuego', 'Pienso en tu mirá']]);
   });
 
   test('points at the next song when the maximum is reached on a song\'s last line', async () => {

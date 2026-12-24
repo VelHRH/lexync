@@ -111,6 +111,29 @@ test.describe('web Theme', () => {
     expect(new Set(grown.map((entry) => entry.expression)).size).toBe(grown.length);
     expect(grown.length).toBeGreaterThan(12);
     expect(continued.source_position).toMatchObject({ trackIndex: 1, track: 'Ventana' });
+
+    const { data: songs, error: songsError } = await learner.client
+      .from('collections')
+      .select('id,name,collection_memberships(learning_vocabulary_entries(expression))')
+      .eq('library_id', theme.library_id)
+      .order('name');
+    if (songsError) throw songsError;
+    expect(songs.map((song) => song.name)).toEqual(['Marea', 'Ventana']);
+    const [marea, ventana] = songs.map((song) => song.collection_memberships.map((membership) => (membership.learning_vocabulary_entries as unknown as { expression: string }).expression).sort());
+    expect(marea).toEqual(expect.arrayContaining(entries.map((entry) => entry.expression)));
+    expect(ventana.length).toBeGreaterThan(0);
+    expect([...marea, ...ventana].sort()).toEqual(grown.map((entry) => entry.expression).sort());
+
+    await completeLesson(page);
+    await page.goto(`/library?library=${theme.library_id}&collection=${songs[0].id}`);
+    await expect(page.locator('.library-scope').getByText('Filtered by Marea')).toBeVisible();
+    await page.locator('.library-scope').getByRole('button', { name: 'Practise', exact: true }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(lessonQuestion(page)).toBeVisible();
+    const practiceId = new URL(page.url()).pathname.split('/').pop();
+    const { data: practice, error: practiceError } = await learner.client.from('lessons').select('collection_id,source').eq('id', practiceId).single();
+    if (practiceError) throw practiceError;
+    expect(practice).toEqual({ collection_id: songs[0].id, source: 'vocabulary' });
   });
 
   test('gives every generated Vocabulary Entry a synthesised pronunciation that plays in Listening questions', async ({ page }) => {
