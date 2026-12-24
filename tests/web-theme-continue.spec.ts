@@ -1,9 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
 import { revokeThemeAccess, useTodaysThemeGenerations } from './support/database';
-import { createTheme, discardLesson, planTheme, registerThemeLearner, signIn, themeState } from './support/themes';
+import { createTheme, discardLesson, planTheme, registerThemeLearner, signIn, themeState, type ThemeLearner } from './support/themes';
 
 function continueCard(page: Page) {
   return page.locator('[data-ui="theme-continue"]');
+}
+
+async function finishLesson(page: Page, learner: ThemeLearner, lessonId: string) {
+  const { data: questions, error } = await learner.client.from('lesson_questions').select('id,correct_answer').eq('lesson_id', lessonId).order('ordinal');
+  if (error) throw error;
+  for (const question of ((questions ?? []) as Array<{ id: string; correct_answer: string }>).slice(0, -1)) {
+    const { error: submitError } = await learner.client.rpc('submit_lesson_answer', { p_lesson_id: lessonId, p_question_id: question.id, p_selected_choice: question.correct_answer });
+    if (submitError) throw submitError;
+    const { error: continueError } = await learner.client.rpc('continue_lesson_question', { p_lesson_id: lessonId, p_question_id: question.id });
+    if (continueError) throw continueError;
+  }
+  await page.goto(`/lessons/${lessonId}`);
+  const question = page.getByRole('region', { name: 'Lesson question' });
+  await question.getByRole('radio').first().check();
+  await page.getByRole('main').getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Lesson complete', exact: true })).toBeVisible();
 }
 
 test.describe('web Theme continuation', () => {
@@ -46,6 +62,39 @@ test.describe('web Theme continuation', () => {
     expect(lessons.filter((lesson) => lesson.status === 'active')).toEqual([expect.objectContaining({ library_id: created.theme.libraryId })]);
     const { count } = await learner.client.from('learning_vocabulary_entries').select('id', { count: 'exact', head: true }).eq('library_id', created.theme.libraryId);
     expect(count).toBeGreaterThan(8);
+  });
+
+  test('finishing a Theme Lesson offers to continue the same Theme', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-complete-continue', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    await signIn(page, learner.account);
+    await finishLesson(page, learner, created.lesson.id);
+
+    const actions = page.locator('.lesson-complete-actions');
+    await expect(actions.getByRole('button').first()).toHaveText('Continue Trains');
+    await actions.getByRole('button', { name: 'Continue Trains' }).click();
+    await expect(page).not.toHaveURL(new RegExp(created.lesson.id));
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('region', { name: 'Lesson question' })).toBeVisible();
+    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Trains', 'Subtopic · Trains: part 2']);
+    await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveCount(0);
+    const { lessons } = await themeState(learner.client);
+    expect(lessons.filter((lesson) => lesson.status === 'active')).toEqual([expect.objectContaining({ library_id: created.theme.libraryId })]);
+  });
+
+  test('without Theme Access continuing from the completion screen reviews and says why', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-complete-continue-unpaid', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    revokeThemeAccess(learner.userId);
+    await signIn(page, learner.account);
+    await finishLesson(page, learner, created.lesson.id);
+
+    await page.locator('.lesson-complete-actions').getByRole('button', { name: 'Continue Trains' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}\?notice=theme-access$/);
+    await expect(page.getByRole('region', { name: 'Lesson question' })).toBeVisible();
+    await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveText('New words need Theme Access. This Lesson reviews words you already have.');
+    const { themes } = await themeState(learner.client);
+    expect(themes[0].source_position).toEqual({ subtopic: 'Night trains', step: 1 });
   });
 
   test('the home page shows no Continue card without a Theme', async ({ page }) => {

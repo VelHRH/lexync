@@ -2,6 +2,7 @@
 
 import { languageName } from '@lexync/domain';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
 import { BrandMark } from './BrandArtwork';
@@ -14,6 +15,8 @@ import { readUnrevealedAccessories, type UnrevealedAccessory } from '../lib/comp
 import { AudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 import { reviewNoticeText, type ReviewNotice } from '../lib/themes/notice';
+import { continueThemeLesson, type ThemeArtistProposal } from '../lib/themes/continue';
+import { ThemeProposal } from './ThemeProposal';
 
 type LessonQuestionType = 'translation' | 'cloze' | 'listening';
 type LessonDirection = 'recognition' | 'recall';
@@ -181,6 +184,11 @@ function captureBlockText(block: Element) {
 export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPractiseSomethingElse, onLessonStarted }: { lessonId: string; languages: { id: string; language_tag: string }[]; reviewNotice?: ReviewNotice | null; onExit: () => void; onPractiseSomethingElse: () => void; onLessonStarted: (startedLessonId: string) => void }) {
   const [lesson, setLesson] = useState<LessonState | null>(null);
   const [themePosition, setThemePosition] = useState('');
+  const [lessonTheme, setLessonTheme] = useState<{ id: string; name: string; libraryId: string } | null>(null);
+  const [continuingTheme, setContinuingTheme] = useState(false);
+  const [themeProposal, setThemeProposal] = useState<ThemeArtistProposal | null>(null);
+  const [themeError, setThemeError] = useState('');
+  const router = useRouter();
   const [questionId, setQuestionId] = useState<string | null>(null);
   const [selectedChoice, setSelectedChoice] = useState('');
   const [loading, setLoading] = useState(true);
@@ -209,12 +217,14 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
   useEffect(() => {
     if (!lessonLibraryId) return;
     let active = true;
-    void supabase.from('themes').select('source_kind,source_position').eq('library_id', lessonLibraryId).maybeSingle().then(({ data }) => {
+    void supabase.from('themes').select('id,name,source_kind,source_position').eq('library_id', lessonLibraryId).maybeSingle().then(({ data }) => {
       const position = data?.source_position as { subtopic?: unknown; track?: unknown; line?: unknown } | null | undefined;
       const label = data?.source_kind === 'music_artist'
         ? (typeof position?.track === 'string' && position.track && typeof position.line === 'number' ? `Song · ${position.track} · line ${position.line}` : '')
         : (typeof position?.subtopic === 'string' && position.subtopic ? `Subtopic · ${position.subtopic}` : '');
-      if (active) setThemePosition(label);
+      if (!active) return;
+      setThemePosition(label);
+      setLessonTheme(typeof data?.id === 'string' && typeof data.name === 'string' ? { id: data.id, name: data.name, libraryId: lessonLibraryId } : null);
     });
     return () => { active = false; };
   }, [lessonLibraryId]);
@@ -300,6 +310,9 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
       setStreakMomentShown(false);
       setEarnedAccessories(null);
       setAccessoryRevealShown(false);
+      setContinuingTheme(false);
+      setThemeProposal(null);
+      setThemeError('');
     });
     if (!lessonId) {
       queueMicrotask(() => {
@@ -422,6 +435,21 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
     setStartingAnother(false);
   }
 
+  async function continueTheme() {
+    if (!continuableTheme || continuingTheme) return;
+    setContinuingTheme(true);
+    setThemeError('');
+    const result = await continueThemeLesson({ id: continuableTheme.id });
+    if ('path' in result) {
+      router.push(result.path);
+      return;
+    }
+    setContinuingTheme(false);
+    if ('proposal' in result) setThemeProposal(result.proposal);
+    else setThemeError(`“${continuableTheme.name}” could not be continued. ${result.error}`);
+  }
+
+  const continuableTheme = lessonTheme && lessonTheme.libraryId === lessonLibraryId ? lessonTheme : null;
   const lessonLanguageTag = lesson ? languages.find((language) => language.id === lesson.learning_language_id)?.language_tag ?? '' : '';
   const question = lesson && questionId ? lesson.questions.find((candidate) => candidate.id === questionId) ?? null : null;
   const pendingQuestion = lesson ? firstPending(lesson) : null;
@@ -538,7 +566,8 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
             <p><span>Correct</span><strong>{lessonQuestion.correct_answer}</strong></p>
           </div>)}
         </section>}
-        <div className="lesson-complete-actions">{lesson.source === 'dynamic' ? <button className="primary-button" type="button" onClick={onPractiseSomethingElse}>Practise something else</button> : <><button className="primary-button" type="button" disabled={startingAnother} onClick={() => void startAnotherLesson()}>{startingAnother ? 'Starting…' : 'Start another lesson'}</button><button className="secondary-button" type="button" onClick={onExit}>Back to Lessons</button></>}</div>
+        {themeProposal && lesson.source !== 'dynamic' ? <ThemeProposal proposal={themeProposal} onProposal={setThemeProposal} /> : <div className="lesson-complete-actions">{lesson.source === 'dynamic' ? <button className="primary-button" type="button" onClick={onPractiseSomethingElse}>Practise something else</button> : continuableTheme ? <><button className="primary-button" type="button" data-ui="lesson-continue-theme" disabled={!online || continuingTheme} onClick={() => void continueTheme()}>{continuingTheme ? 'Opening Lesson…' : `Continue ${continuableTheme.name}`}</button><button className="secondary-button" type="button" onClick={onExit}>Back to Lessons</button></> : <><button className="primary-button" type="button" disabled={startingAnother} onClick={() => void startAnotherLesson()}>{startingAnother ? 'Starting…' : 'Start another lesson'}</button><button className="secondary-button" type="button" onClick={onExit}>Back to Lessons</button></>}</div>}
+        {themeError && <p className="form-notice error" role="alert">{themeError}</p>}
       </section>}
     </div>
   </main>;
