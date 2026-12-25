@@ -19,9 +19,8 @@ import { AuthorPage } from './AuthorPage';
 import { ExtensionRecommendation } from './ExtensionRecommendation';
 import { LessonHistory } from './LessonHistory';
 import { LearningMaterials } from './LearningMaterials';
-import { DynamicLessonRequest } from './DynamicLessonRequest';
-import { ThemeContinueCard, ThemeContinueTile, ThemeStartLink } from './ThemeContinueCard';
-import { ThemeCreator } from './ThemeCreator';
+import { ThemeComposer } from './ThemeComposer';
+import { ThemeContinueCard, ThemeContinueTile } from './ThemeContinueCard';
 import { VocabularyProgressPlaque } from './VocabularyProgressPlaque';
 import { VocabularyProgressSurface } from './VocabularyProgressSurface';
 import { LessonInProgressActions } from './LessonInProgressActions';
@@ -89,8 +88,7 @@ function lessonSourceLabel(source: string) {
 function sectionLabel(section: string) {
   const normalized = section.toLowerCase();
   if (normalized === 'lessons') return 'Lessons';
-  if (normalized === 'dynamic') return 'Dynamic Lesson';
-  if (normalized === 'theme') return 'Theme';
+  if (normalized === 'dynamic') return 'New Theme';
   if (normalized === 'history') return 'Lesson history';
   if (normalized === 'materials') return 'Learning Materials';
   if (normalized === 'profile') return 'Profile';
@@ -182,11 +180,9 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const [lessonLoading, setLessonLoading] = useState(true);
   const [lessonError, setLessonError] = useState('');
   const [languageDraft, setLanguageDraft] = useState('');
-  const [readyMaterialCount, setReadyMaterialCount] = useState<number | null>(null);
   const [username, setUsername] = useState<LearnerUsername | null | undefined>(undefined);
 
   const lessonRequestId = useRef(0);
-  const materialRequestId = useRef(0);
   const navigationCollapsed = useSyncExternalStore(subscribeNavigationCollapsed, navigationCollapsedSnapshot, () => navigationCollapsedDefault);
   const toggleNavigation = useCallback(() => storeNavigationCollapsed(!navigationCollapsedSnapshot()), []);
 
@@ -215,21 +211,6 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   }, []);
 
   const effectiveLessonLanguageId = activeLanguageId;
-
-  const refreshReadyMaterialCount = useCallback(async (learningLanguageId: string) => {
-    const requestId = ++materialRequestId.current;
-    if (!learningLanguageId) {
-      if (requestId === materialRequestId.current) setReadyMaterialCount(0);
-      return;
-    }
-    const { count, error } = await supabase
-      .from('learning_materials')
-      .select('id', { count: 'exact', head: true })
-      .eq('learning_language_id', learningLanguageId)
-      .eq('status', 'ready');
-    if (requestId !== materialRequestId.current) return;
-    setReadyMaterialCount(error ? 0 : count ?? 0);
-  }, []);
 
   const refreshLessonState = useCallback(async (learningLanguageId: string) => {
     const requestId = ++lessonRequestId.current;
@@ -295,8 +276,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   useEffect(() => {
     if (!session || !effectiveLessonLanguageId) return;
     queueMicrotask(() => void refreshLessonState(effectiveLessonLanguageId));
-    queueMicrotask(() => void refreshReadyMaterialCount(effectiveLessonLanguageId));
-  }, [effectiveLessonLanguageId, refreshLessonState, refreshReadyMaterialCount, session]);
+  }, [effectiveLessonLanguageId, refreshLessonState, session]);
 
   useEffect(() => {
     if (!session) return;
@@ -347,18 +327,12 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const lessonAvailable = eligibleSenseCount >= lessonReadiness.requiredSenseCount;
   const lessonInProgress = activeLesson !== null;
   const vocabularyTileBlocked = lessonInProgress || (!lessonLoading && !lessonAvailable);
-  const dynamicTileBlocked = lessonInProgress || readyMaterialCount === 0;
   const vocabularyTileState = lessonLoading
     ? 'Checking availability…'
     : lessonInProgress ? 'Finish the Lesson in progress first'
     : lessonAvailable ? `${eligibleSenseCount} Senses ready`
     : lessonReadiness.includesLearnedSenses ? 'Needs at least two eligible Senses'
     : `Not enough words for a Lesson of at least ${lessonReadiness.requiredSenseCount} questions`;
-  const dynamicTileState = readyMaterialCount === null
-    ? 'Checking your Learning Materials…'
-    : lessonInProgress ? 'Finish the Lesson in progress first'
-    : readyMaterialCount === 0 ? 'Add a Learning Material first'
-    : `${readyMaterialCount} Learning Materials ready`;
 
   async function signOut() {
     setSigningOut(true);
@@ -468,21 +442,19 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
         </div>
       </AppSidebar>
       <div className="app-main">
-        <section className={`app-content app-content-canvas${activeSection === 'Dynamic Lesson' || activeSection === 'Theme' ? ' app-content-focused' : ''}`} aria-labelledby="app-heading">
-          {activeSection === 'Author' ? null : activeSection === 'Dynamic Lesson' || activeSection === 'Theme' || activeSection === 'My library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
+        <section className={`app-content app-content-canvas${activeSection === 'New Theme' ? ' app-content-focused' : ''}`} aria-labelledby="app-heading">
+          {activeSection === 'Author' ? null : activeSection === 'New Theme' || activeSection === 'My library' ? <h1 className="visually-hidden" id="app-heading">{activeSection}</h1> : <div className="page-heading">
             <div className="page-heading-text">
               <h1 id="app-heading">{activeSection}</h1>
               <p className="eyebrow">{activeSection === 'Profile' ? 'Your learning across every Learning Language' : languageLabel}</p>
             </div>
             {activeSection === 'Profile' && <Link className="secondary-button" href="/settings">Settings</Link>}
           </div>}
-          {activeSection === 'Dynamic Lesson' && <>
+          {activeSection === 'New Theme' && <>
             <ThemeContinueCard key={`theme-continue-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} activeLessonId={lessonLoading ? null : activeLesson?.id ?? null} />
-            <DynamicLessonRequest key={`dynamic-lesson-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} readyMaterialCount={readyMaterialCount} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
-            <ThemeStartLink />
+            <ThemeComposer key={`theme-composer-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
             <ExtensionRecommendation extensionId={extensionId} />
           </>}
-          {activeSection === 'Theme' && <ThemeCreator key={`theme-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} activeLessonId={activeLesson?.id ?? null} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />}
           {activeSection === 'Lessons' && activeLesson && <section className="lesson-progress-banner" data-ui="lesson-in-progress" aria-labelledby="lesson-in-progress-heading">
             <div className="lesson-progress-banner-text">
               <h2 id="lesson-in-progress-heading">Lesson in progress</h2>
@@ -492,10 +464,10 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           </section>}
           {activeSection === 'Lessons' && <VocabularyProgressPlaque key={`vocabulary-progress-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} />}
           {activeSection === 'Lessons' && <div className="lesson-tiles" data-ui="visual-primitive">
-            <Link className="lesson-tile" data-ui="lesson-tile-dynamic" href="/lessons/dynamic" aria-disabled={dynamicTileBlocked || undefined} tabIndex={dynamicTileBlocked ? -1 : undefined}>
-              <h2>Dynamic Lesson</h2>
-              <p>Describe what you want to practise and Lexync builds a Lesson from your own reading.</p>
-              <p className="lesson-tile-state">{dynamicTileState}</p>
+            <Link className="lesson-tile" data-ui="lesson-tile-new-theme" href="/lessons/dynamic" aria-disabled={lessonInProgress || undefined} tabIndex={lessonInProgress ? -1 : undefined}>
+              <h2>New Theme</h2>
+              <p>Describe what you want to practise and Lexync builds a Theme around it, with a Library that keeps growing.</p>
+              <p className="lesson-tile-state">{lessonInProgress ? 'Finish the Lesson in progress first' : 'Describe what you want to practise'}</p>
             </Link>
             <Link className="lesson-tile" data-ui="lesson-tile-vocabulary" href="/lessons/vocabulary" aria-disabled={vocabularyTileBlocked || undefined} tabIndex={vocabularyTileBlocked ? -1 : undefined}>
               <h2>Vocabulary Lesson</h2>
@@ -510,8 +482,8 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             </Link>
           </div>}
           {activeSection === 'Learning Materials' && <div className="learning-materials-page">
-            <p className="page-lede">Learning Materials are the private reading texts your Dynamic Lessons are built from. Add one here, then ask for practice on <Link className="text-link" href="/lessons/dynamic">Dynamic Lesson</Link>.</p>
-            <LearningMaterials key={`learning-materials-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} onMaterialsChanged={setReadyMaterialCount} />
+            <p className="page-lede">Learning Materials are the private reading texts you keep for this Learning Language.</p>
+            <LearningMaterials key={`learning-materials-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} />
           </div>}
           {activeSection === 'Profile' && <LearnerProfile key={session.user.id} activeLanguageId={activeLanguage.id} languages={languages} username={username?.username ?? null} />}
           {lessonError && activeSection === 'Lessons' && <p className="form-notice error" role="alert">Unable to load Lesson: {lessonError}</p>}
@@ -561,7 +533,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
               </div>
             </div>
           </section>}
-          {!['Dynamic Lesson', 'Theme', 'Lesson history', 'Lessons', 'Learning Materials', 'My library', 'Catalogue', 'Author', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
+          {!['New Theme', 'Lesson history', 'Lessons', 'Learning Materials', 'My library', 'Catalogue', 'Author', 'Profile', 'Settings', 'Vocabulary Progress'].includes(activeSection) && <p className="app-empty">Your {activeSection.toLowerCase()} will appear here as you build your language library.</p>}
         </section>
       </div>
     </main>

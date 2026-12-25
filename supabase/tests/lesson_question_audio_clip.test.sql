@@ -1,6 +1,27 @@
 begin;
 
-select plan(13);
+select plan(12);
+
+create function pg_temp.seed_dynamic_lesson(p_learning_language_id uuid, p_questions jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_lesson_id uuid;
+begin
+  insert into public.lessons (learner_id, learning_language_id, source, status, total_count, correct_count)
+  values ((select auth.uid()), p_learning_language_id, 'dynamic', 'active', jsonb_array_length(p_questions), 0)
+  returning id into new_lesson_id;
+  insert into public.lesson_questions (lesson_id, learner_id, ordinal, prompt, question_type, direction, answer_language_tag, choices, correct_answer)
+  select new_lesson_id, (select auth.uid()), entries.ordinality, entries.value->>'prompt', entries.value->>'question_type', entries.value->>'direction', entries.value->>'answer_language_tag',
+    array(select jsonb_array_elements_text(entries.value->'choices')), entries.value->>'correct_answer'
+  from jsonb_array_elements(p_questions) with ordinality as entries(value, ordinality);
+  return public.lesson_by_id(new_lesson_id);
+end;
+$$;
+grant execute on function pg_temp.seed_dynamic_lesson(uuid, jsonb) to authenticated;
 
 insert into auth.users (id) values ('17000000-0000-0000-0000-000000000001');
 
@@ -190,7 +211,7 @@ where entries.learner_id = auth.uid()
 
 select set_config(
   'test.dynamic_lesson',
-  (public.create_dynamic_lesson(current_setting('test.dynamic_ll')::uuid, jsonb_build_array(
+  (pg_temp.seed_dynamic_lesson(current_setting('test.dynamic_ll')::uuid, jsonb_build_array(
     jsonb_build_object(
       'question_type', 'cloze',
       'prompt', 'dynamic audio cloze prompt ____',
@@ -211,11 +232,6 @@ select set_config(
   true
 );
 
-select is(
-  (select count(*) from public.lesson_questions where lesson_id = current_setting('test.dynamic_lesson')::uuid and vocabulary_entry_id is not null),
-  0::bigint,
-  'a Dynamic Lesson Question stands behind no Vocabulary Entry even while the Learner owns a recorded word'
-);
 
 select set_config(
   'test.dynamic_question',

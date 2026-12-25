@@ -80,10 +80,10 @@ test('a Learner without a chosen username is asked once and can change it in Set
   const chosen = freshUsername();
   await username.fill(chosen);
   await page.getByRole('button', { name: 'Save username' }).click();
-  await expect(page.getByRole('heading', { name: 'Dynamic Lesson' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New Theme' })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Dynamic Lesson' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New Theme' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Choose your username' })).toHaveCount(0);
 
   await page.goto('/settings');

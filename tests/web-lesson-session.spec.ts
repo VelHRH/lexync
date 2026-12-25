@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { seedDynamicLesson } from './support/database';
 import { expectActiveLearningLanguage } from './support/language-switcher';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
@@ -870,20 +871,12 @@ test.describe('web Lesson', () => {
     const entry = await captureEntry(fixture.client, fixture.learningLanguageId, 'casa', 'house');
     await signIn(page, fixture.account);
     await recordPronunciation(page, fixture, entry.vocabularyEntryId);
-    const { data, error } = await fixture.client.rpc('create_dynamic_lesson', {
-      p_learning_language_id: fixture.learningLanguageId,
-      p_questions: Array.from({ length: 8 }, (_unused, index) => ({
-        answer_language_tag: 'en',
-        choices: ['casa', 'house'],
-        correct_answer: 'house',
-        direction: 'recognition',
-        passages: [{ material_id: crypto.randomUUID(), passage_id: crypto.randomUUID(), passage_ordinal: index, passage_text: `Dynamic pronunciation passage ${index}.`, similarity: 0.9 }],
-        prompt: `dynamic pronunciation prompt ${index}`,
-        question_type: 'translation',
-      })),
-    });
-    if (error) throw error;
-    await page.goto(`/lessons/${(data as { id: string }).id}`);
+    const lessonId = seedDynamicLesson(fixture.learnerId, fixture.learningLanguageId, Array.from({ length: 8 }, (_unused, index) => ({
+      choices: ['casa', 'house'],
+      correctAnswer: 'house',
+      prompt: `dynamic pronunciation prompt ${index}`,
+    })), 'active');
+    await page.goto(`/lessons/${lessonId}`);
     await expect(lessonQuestion(page)).toBeVisible();
 
     await answerCurrentQuestion(page);

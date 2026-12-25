@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { revokeThemeAccess, useTodaysThemeGenerations } from './support/database';
-import { createTheme, discardLesson, planTheme, registerThemeLearner, signIn, themeState, type ThemeLearner } from './support/themes';
+import { composeTheme, createTheme, discardLesson, registerThemeLearner, signIn, themeState, type ThemeLearner } from './support/themes';
 
 function continueCard(page: Page) {
   return page.locator('[data-ui="theme-continue"]');
@@ -31,7 +31,7 @@ test.describe('web Theme continuation', () => {
     await expect(continueCard(page)).toBeVisible();
     await expect(continueCard(page).getByRole('heading', { name: 'Continue: Trains' })).toBeVisible();
     await expect(continueCard(page)).toContainText('Next: Night trains');
-    await expect(page.locator('[data-ui="theme-continue"] + [data-ui="dynamic-lesson-request"]')).toBeVisible();
+    await expect(page.locator('[data-ui="theme-continue"] + [data-ui="theme-composer"]')).toBeVisible();
 
     await continueCard(page).getByRole('button', { name: 'Resume Lesson' }).click();
     await expect(page).toHaveURL(`/lessons/${created.lesson.id}`);
@@ -101,25 +101,23 @@ test.describe('web Theme continuation', () => {
     const learner = await registerThemeLearner('theme-continue-none', { access: true });
     await signIn(page, learner.account);
 
-    await expect(page.locator('[data-ui="dynamic-lesson-request"]')).toBeVisible();
+    await expect(page.locator('[data-ui="theme-composer"]')).toBeVisible();
     await expect(continueCard(page)).toHaveCount(0);
   });
 
-  test('with Theme Access but no Theme, Lessons shows no Theme tile and the home page offers Start a Theme', async ({ page }) => {
+  test('with Theme Access but no Theme, Lessons shows no Theme tile and the home page offers the composer', async ({ page }) => {
     const paid = await registerThemeLearner('theme-tile-paid', { access: true });
     await signIn(page, paid.account);
-    await expect(page.locator('[data-ui="theme-start-link"]').getByRole('link', { name: 'Start a Theme' })).toHaveAttribute('href', '/lessons/theme');
+    await expect(page.locator('[data-ui="theme-composer"]').getByLabel('What do you want to practise?')).toBeEnabled();
     await page.goto('/lessons');
     await expect(page.locator('[data-ui="lesson-tile-vocabulary"]')).toBeVisible();
     await expect(page.locator('[data-ui="lesson-tile-theme"]')).toHaveCount(0);
   });
 
-  test('without Theme Access and without a Theme there is neither a Theme tile nor Start a Theme', async ({ page }) => {
+  test('without Theme Access and without a Theme there is no Theme tile', async ({ page }) => {
     const unpaid = await registerThemeLearner('theme-tile-unpaid', { access: false });
     await signIn(page, unpaid.account);
-    await expect(page.locator('[data-ui="dynamic-lesson-request"]')).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    await expect(page.locator('[data-ui="theme-start-link"]')).toHaveCount(0);
+    await expect(page.locator('[data-ui="theme-composer"]')).toBeVisible();
     await page.goto('/lessons');
     await expect(page.locator('[data-ui="lesson-tile-vocabulary"]')).toBeVisible();
     await page.waitForLoadState('networkidle');
@@ -206,7 +204,7 @@ test.describe('web Theme continuation', () => {
     useTodaysThemeGenerations(learner.userId);
     await signIn(page, learner.account);
 
-    await planTheme(page, 'travelling by train');
+    await composeTheme(page, 'travelling by train');
     await expect(page.locator('[data-ui="theme-failure"]').getByRole('alert')).toHaveText(/^You reached today’s limit for new Theme words\. New words return .+\.$/);
     await expect(page.locator('[data-ui="theme-failure"]').getByRole('button', { name: 'Try again' })).toHaveCount(0);
     expect((await themeState(learner.client)).themes).toEqual([]);

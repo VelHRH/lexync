@@ -1016,8 +1016,11 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
   }
 
   async planTheme(request: ThemePlanRequest): Promise<ThemePlanCandidate> {
-    const fault = this.readFault();
-    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not plan the Theme.');
+    const fault = this.peekFault();
+    if (fault?.kind) {
+      this.readFault();
+      throw new GenerationProviderError(fault.kind, 'The generation provider could not plan the Theme.');
+    }
     return this.inner.planTheme(request);
   }
 
@@ -1059,14 +1062,17 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
     return this.inner.findSongLyrics(request);
   }
 
-  private readFault(): GenerationFault | null {
-    let parsed: GenerationFault;
+  private peekFault(): GenerationFault | null {
     try {
-      const contents = readFileSync(this.faultFilePath, 'utf8');
-      parsed = JSON.parse(contents) as GenerationFault;
+      return JSON.parse(readFileSync(this.faultFilePath, 'utf8')) as GenerationFault;
     } catch {
       return null;
     }
+  }
+
+  private readFault(): GenerationFault | null {
+    const parsed = this.peekFault();
+    if (!parsed) return null;
     try {
       rmSync(this.faultFilePath, { force: true });
     } catch {

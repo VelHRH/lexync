@@ -1,6 +1,27 @@
 begin;
 
-select plan(38);
+select plan(37);
+
+create function pg_temp.seed_dynamic_lesson(p_learning_language_id uuid, p_questions jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_lesson_id uuid;
+begin
+  insert into public.lessons (learner_id, learning_language_id, source, status, total_count, correct_count)
+  values ((select auth.uid()), p_learning_language_id, 'dynamic', 'active', jsonb_array_length(p_questions), 0)
+  returning id into new_lesson_id;
+  insert into public.lesson_questions (lesson_id, learner_id, ordinal, prompt, question_type, direction, answer_language_tag, choices, correct_answer)
+  select new_lesson_id, (select auth.uid()), entries.ordinality, entries.value->>'prompt', entries.value->>'question_type', entries.value->>'direction', entries.value->>'answer_language_tag',
+    array(select jsonb_array_elements_text(entries.value->'choices')), entries.value->>'correct_answer'
+  from jsonb_array_elements(p_questions) with ordinality as entries(value, ordinality);
+  return public.lesson_by_id(new_lesson_id);
+end;
+$$;
+grant execute on function pg_temp.seed_dynamic_lesson(uuid, jsonb) to authenticated;
 
 select has_column('public', 'lesson_questions', 'revealed_example', 'a Lesson Question can record a revealed Example snapshot');
 select col_is_null('public', 'lesson_questions', 'revealed_example', 'the revealed Example snapshot is nullable');
@@ -325,7 +346,7 @@ select set_config('app.lesson_max_questions', '2', true);
 
 select set_config(
   'test.dynamic_lesson_id',
-  (public.create_dynamic_lesson(current_setting('test.dynamic_ll')::uuid, jsonb_build_array(
+  (pg_temp.seed_dynamic_lesson(current_setting('test.dynamic_ll')::uuid, jsonb_build_array(
     jsonb_build_object(
       'question_type', 'cloze',
       'prompt', 'dynamic example cloze prompt ____',
@@ -346,11 +367,6 @@ select set_config(
   true
 );
 
-select is(
-  (select count(*) from public.lesson_questions where lesson_id = current_setting('test.dynamic_lesson_id')::uuid and (revealed_example is not null or revealed_example_translation is not null or revealed_example_translation_answer_language_tag is not null)),
-  0::bigint,
-  'a Dynamic Lesson Question, which has no Sense, stores no revealed Example snapshot of any kind'
-);
 select set_config(
   'test.dynamic_question_id',
   (select id::text from public.lesson_questions where lesson_id = current_setting('test.dynamic_lesson_id')::uuid and question_type = 'cloze' order by ordinal limit 1),

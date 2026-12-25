@@ -143,7 +143,7 @@ test.describe('web Learning Materials', () => {
     if (!spanish) throw new Error('The Spanish Learning Language fixture is missing.');
 
     await signIn(page, account);
-    await expect(page.getByRole('heading', { name: 'Dynamic Lesson' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'New Theme' })).toBeVisible();
     await selectLearningLanguage(page, spanish.id);
     const filename = 'morning-notes.TXT';
     const content = Buffer.from('Buenos días. Esta es una lectura breve para estudiar.', 'utf8');

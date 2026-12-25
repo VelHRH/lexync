@@ -40,18 +40,18 @@ export async function signIn(page: Page, account: { email: string; password: str
   await expect(page).toHaveURL('/');
 }
 
-export function themeCreator(page: Page) {
-  return page.locator('[data-ui="theme-creator"]');
+export function themeComposer(page: Page) {
+  return page.locator('[data-ui="theme-composer"]');
 }
 
 export function themePlan(page: Page) {
   return page.getByRole('form', { name: 'Theme plan' });
 }
 
-export async function planTheme(page: Page, description: string) {
-  await page.goto('/lessons/theme');
-  await themeCreator(page).getByLabel('Describe your Theme').fill(description);
-  await themeCreator(page).getByRole('button', { name: 'Plan Theme' }).click();
+export async function composeTheme(page: Page, description: string) {
+  if (new URL(page.url()).pathname !== '/') await page.goto('/');
+  await themeComposer(page).getByLabel('What do you want to practise?').fill(description);
+  await themeComposer(page).getByRole('button', { name: 'Start Theme' }).click();
 }
 
 export async function themeState(client: SupabaseClient) {
