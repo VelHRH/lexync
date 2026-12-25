@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(13);
 
 select set_config('app.lesson_min_questions', '8', true);
 select set_config('app.lesson_max_questions', '8', true);
@@ -61,6 +61,12 @@ select is(
   (select library_id from public.lessons where id = (select value -> 'lesson' ->> 'id' from state where key = 'created')::uuid),
   (select value -> 'theme' ->> 'libraryId' from state where key = 'created')::uuid,
   'the first Theme Lesson is scoped to the Theme Library'
+);
+
+select is(
+  public.attach_theme_audio_clips((select value -> 'theme' ->> 'id' from state where key = 'created')::uuid, '[]'),
+  0,
+  'a Learner without Theme Access attaches Audio Clips to the first Theme Lesson'
 );
 
 select public.discard_lesson((select value -> 'lesson' ->> 'id' from state where key = 'created')::uuid);
