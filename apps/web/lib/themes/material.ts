@@ -82,10 +82,11 @@ export async function walkMaterialSentences({ provider, passages, resume, need, 
       reached = { passageIndex, sentence: offset + index + 1 };
       const expression = trimmedText(candidate?.expression);
       const expressionTranslation = trimmedText(candidate?.expressionTranslation);
+      const translation = trimmedText(candidate?.translation);
       const key = expressionKey(expression);
-      if (previous.includes(text) || !expression || !expressionTranslation || taken.has(key) || !expressionKey(text).includes(key)) continue;
+      if (previous.includes(text) || !expression || !expressionTranslation || !translation || taken.has(key) || !expressionKey(text).includes(key)) continue;
       taken.add(key);
-      senses.push({ expression, translation: expressionTranslation, example: text, exampleTranslation: trimmedText(candidate?.translation) });
+      senses.push({ expression, translation: expressionTranslation, example: text, exampleTranslation: translation });
     }
     next = index < sentences.length ? { passageIndex, sentence: offset + index + 1 } : passageIndex + 1 < passages.length ? { passageIndex: passageIndex + 1, sentence: 1 } : null;
   }

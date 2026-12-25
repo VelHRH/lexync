@@ -1,4 +1,4 @@
-import { createGenerationProvider, type ThemeSenseCandidate, type ThemeSourceKind } from '../../../lib/dynamic-lessons/generation';
+import { createGenerationProvider, type GenerationProvider, type ThemeSenseCandidate, type ThemeSourceKind } from '../../../lib/dynamic-lessons/generation';
 import { createEmbeddingProvider } from '../../../lib/learning-materials/embeddings';
 import { authenticatedClient } from '../../../lib/learning-materials/server';
 import { attachThemeAudioClips } from '../../../lib/themes/audio';
@@ -23,9 +23,9 @@ import {
   type ThemeLanguageContext,
 } from '../../../lib/themes/server';
 import { walkLyricLines } from '../../../lib/themes/lyrics';
-import { advanceMaterialTheme } from '../../../lib/themes/material';
+import { advanceMaterialTheme, type GeneralTopicPosition, type MaterialSourcePosition } from '../../../lib/themes/material';
 import { findCoveringMaterial, type CoveringMaterial } from '../../../lib/themes/material-coverage';
-import { createMusicCatalog, type MusicArtist, type MusicThemeSource, type MusicTrack } from '../../../lib/themes/music';
+import { createMusicCatalog, type MusicArtist, type MusicSourcePosition, type MusicThemeSource, type MusicTrack } from '../../../lib/themes/music';
 import { createSpeechProvider } from '../../../lib/themes/speech';
 import { trimmedText, validateThemePlan, validateThemeSenses } from '../../../lib/themes/validation';
 
@@ -40,12 +40,17 @@ async function resolveDescription(client: Authenticated['client'], description: 
   if (refused) return { response: refused };
   let plan;
   let material: CoveringMaterial | null;
+  let provider: GenerationProvider;
   try {
-    const provider = createGenerationProvider();
+    provider = createGenerationProvider();
     plan = validateThemePlan(await provider.planTheme({ description, ...context }));
-    material = await findCoveringMaterial({ client, provider, embeddings: createEmbeddingProvider, learningLanguageId, learningLanguageTag: context.learningLanguageTag, description });
   } catch (error) {
     return { response: themeGenerationFailed('Theme plan', error, themePlanRetryError) };
+  }
+  try {
+    material = await findCoveringMaterial({ client, provider, embeddings: createEmbeddingProvider, learningLanguageId, learningLanguageTag: context.learningLanguageTag, description });
+  } catch (error) {
+    return { response: themeGenerationFailed('Learning Material coverage', error, themePlanRetryError) };
   }
   if (material) return { theme: { sourceKind: 'learning_material', name: plan.name, firstSubtopic: plan.firstSubtopic, source: null, material } };
   const generalTopic = { theme: { sourceKind: 'general_topic' as const, name: plan.name, firstSubtopic: plan.firstSubtopic, source: null, material: null } };
@@ -147,7 +152,7 @@ export async function POST(request: Request) {
     maxSenses: FIRST_THEME_LESSON_MAX_SENSES,
   };
   let senses: ThemeSenseCandidate[];
-  let sourcePosition: Record<string, unknown> | null = null;
+  let sourcePosition: MusicSourcePosition | MaterialSourcePosition | GeneralTopicPosition | null = null;
   try {
     const provider = createGenerationProvider();
     if (material) {
