@@ -1,4 +1,5 @@
-import { createGenerationProvider, type ThemeSenseCandidate, type ThemeSourceKind } from '../../../lib/dynamic-lessons/generation';
+import { createGenerationProvider, type GenerationProvider, type ThemeSenseCandidate, type ThemeSourceKind } from '../../../lib/dynamic-lessons/generation';
+import { createEmbeddingProvider } from '../../../lib/learning-materials/embeddings';
 import { authenticatedClient } from '../../../lib/learning-materials/server';
 import { attachThemeAudioClips } from '../../../lib/themes/audio';
 import {
@@ -22,26 +23,37 @@ import {
   type ThemeLanguageContext,
 } from '../../../lib/themes/server';
 import { walkLyricLines } from '../../../lib/themes/lyrics';
+import { advanceMaterialTheme, type GeneralTopicPosition, type MaterialSourcePosition } from '../../../lib/themes/material';
+import { findCoveringMaterial, type CoveringMaterial } from '../../../lib/themes/material-coverage';
 import { createMusicCatalog, type MusicArtist, type MusicSourcePosition, type MusicThemeSource, type MusicTrack } from '../../../lib/themes/music';
 import { createSpeechProvider } from '../../../lib/themes/speech';
 import { trimmedText, validateThemePlan, validateThemeSenses } from '../../../lib/themes/validation';
 
 type Authenticated = NonNullable<Awaited<ReturnType<typeof authenticatedClient>>>;
 
-type ResolvedTheme = { sourceKind: ThemeSourceKind; name: string; firstSubtopic: string; source: MusicThemeSource | null };
+type ResolvedTheme = { sourceKind: ThemeSourceKind; name: string; firstSubtopic: string; source: MusicThemeSource | null; material: CoveringMaterial | null };
 
 type Resolution = { theme: ResolvedTheme } | { response: Response };
 
-async function resolveDescription(client: Authenticated['client'], description: string, context: ThemeLanguageContext): Promise<Resolution> {
+async function resolveDescription(client: Authenticated['client'], description: string, context: ThemeLanguageContext, learningLanguageId: string): Promise<Resolution> {
   const refused = await themeGenerationRefusal(client);
   if (refused) return { response: refused };
   let plan;
+  let material: CoveringMaterial | null;
+  let provider: GenerationProvider;
   try {
-    plan = validateThemePlan(await createGenerationProvider().planTheme({ description, ...context }));
+    provider = createGenerationProvider();
+    plan = validateThemePlan(await provider.planTheme({ description, ...context }));
   } catch (error) {
     return { response: themeGenerationFailed('Theme plan', error, themePlanRetryError) };
   }
-  const generalTopic = { theme: { sourceKind: 'general_topic' as const, name: plan.name, firstSubtopic: plan.firstSubtopic, source: null } };
+  try {
+    material = await findCoveringMaterial({ client, provider, embeddings: createEmbeddingProvider, learningLanguageId, learningLanguageTag: context.learningLanguageTag, description });
+  } catch (error) {
+    return { response: themeGenerationFailed('Learning Material coverage', error, themePlanRetryError) };
+  }
+  if (material) return { theme: { sourceKind: 'learning_material', name: plan.name, firstSubtopic: plan.firstSubtopic, source: null, material } };
+  const generalTopic = { theme: { sourceKind: 'general_topic' as const, name: plan.name, firstSubtopic: plan.firstSubtopic, source: null, material: null } };
   const catalog = plan.sourceKind === 'music_artist' ? createMusicCatalog() : null;
   if (!catalog || !plan.artistName) return generalTopic;
   try {
@@ -52,7 +64,7 @@ async function resolveDescription(client: Authenticated['client'], description: 
     const [artist] = artists;
     const tracks = artist ? await catalog.artistTracks(artist.id) : [];
     if (!artist || !tracks.length) return generalTopic;
-    return { theme: { sourceKind: 'music_artist', name: plan.name, firstSubtopic: tracks[0].name, source: musicSource(artist, tracks) } };
+    return { theme: { sourceKind: 'music_artist', name: plan.name, firstSubtopic: tracks[0].name, source: musicSource(artist, tracks), material: null } };
   } catch (error) {
     logThemeFailure('music catalog', error);
     return { response: Response.json({ error: themePlanRetryError, retryable: true }, { status: 502 }) };
@@ -75,7 +87,7 @@ async function resolvePlan(plan: Record<string, unknown>): Promise<Resolution> {
   if (!name || name.length > MAX_THEME_NAME_LENGTH || (sourceKind === 'general_topic' && (!firstSubtopic || firstSubtopic.length > MAX_THEME_DESCRIPTION_LENGTH))) {
     return { response: Response.json({ error: themePlanFieldsError }, { status: 400 }) };
   }
-  if (sourceKind === 'general_topic') return { theme: { sourceKind, name, firstSubtopic, source: null } };
+  if (sourceKind === 'general_topic') return { theme: { sourceKind, name, firstSubtopic, source: null, material: null } };
   const catalog = createMusicCatalog();
   if (!catalog) {
     logThemeFailure('music catalog', 'the music catalog is not configured');
@@ -84,7 +96,7 @@ async function resolvePlan(plan: Record<string, unknown>): Promise<Resolution> {
   try {
     const tracks = await catalog.artistTracks(artistId);
     if (!tracks.length) throw new Error('the artist has no songs');
-    return { theme: { sourceKind, name, firstSubtopic: tracks[0].name, source: musicSource({ id: artistId, name: artistName }, tracks) } };
+    return { theme: { sourceKind, name, firstSubtopic: tracks[0].name, source: musicSource({ id: artistId, name: artistName }, tracks), material: null } };
   } catch (error) {
     logThemeFailure('music catalog', error);
     return { response: Response.json({ error: themeFirstLessonRetryError, retryable: true }, { status: 502 }) };
@@ -124,9 +136,9 @@ export async function POST(request: Request) {
   }
   if (activeLessonCount) return Response.json({ error: themeLessonInProgressError, lessonInProgress: true }, { status: 409 });
 
-  const resolution = plan ? await resolvePlan(plan) : await resolveDescription(client, description, context);
+  const resolution = plan ? await resolvePlan(plan) : await resolveDescription(client, description, context, learningLanguageId);
   if ('response' in resolution) return resolution.response;
-  const { sourceKind, name, firstSubtopic, source } = resolution.theme;
+  const { sourceKind, name, firstSubtopic, source, material } = resolution.theme;
   const refused = await themeGenerationRefusal(client);
   if (refused) return refused;
 
@@ -140,13 +152,28 @@ export async function POST(request: Request) {
     maxSenses: FIRST_THEME_LESSON_MAX_SENSES,
   };
   let senses: ThemeSenseCandidate[];
-  let musicPosition: MusicSourcePosition | null = null;
+  let sourcePosition: MusicSourcePosition | MaterialSourcePosition | GeneralTopicPosition | null = null;
   try {
     const provider = createGenerationProvider();
-    if (source) {
+    if (material) {
+      const advanced = await advanceMaterialTheme({
+        provider,
+        passages: material.passages,
+        resume: { passageIndex: 0, sentence: 1 },
+        need: { minSenses: FIRST_THEME_LESSON_MIN_SENSES, maxSenses: FIRST_THEME_LESSON_MAX_SENSES, avoidExpressions: [] },
+        languages: context,
+        step: 1,
+        generalTopic: async (need) => ({
+          subtopic: firstSubtopic,
+          senses: validateThemeSenses(await provider.generateThemeSenses({ ...sensesRequest, sourceKind: 'general_topic', ...need }), need),
+        }),
+      });
+      senses = advanced.senses;
+      sourcePosition = advanced.sourcePosition;
+    } else if (source) {
       const walk = await walkLyricLines({ provider, source, resume: { trackIndex: 0, line: 1 }, need: { minSenses: FIRST_THEME_LESSON_MIN_SENSES, maxSenses: FIRST_THEME_LESSON_MAX_SENSES, avoidExpressions: [] }, languages: context, step: 1 });
       senses = walk.senses;
-      musicPosition = walk.sourcePosition;
+      sourcePosition = walk.sourcePosition;
     } else {
       senses = validateThemeSenses(await provider.generateThemeSenses(sensesRequest), sensesRequest);
     }
@@ -159,9 +186,9 @@ export async function POST(request: Request) {
     p_description: description,
     p_name: name,
     p_source_kind: sourceKind,
-    p_source_position: musicPosition ?? { subtopic: firstSubtopic, step: 1 },
+    p_source_position: sourcePosition ?? { subtopic: firstSubtopic, step: 1 },
     p_entries: senses,
-    ...(source ? { p_source: source } : {}),
+    ...(source ? { p_source: source } : material ? { p_source: material.source } : {}),
   });
   if (error || !data) {
     if (error?.message === themeAccessRequiredError) return Response.json({ error: themeAccessRequiredError, themeAccessRequired: true }, { status: 403 });

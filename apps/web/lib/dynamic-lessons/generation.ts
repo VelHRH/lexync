@@ -26,7 +26,7 @@ export type DynamicLessonGenerationRequest = {
 
 export type WebDynamicLessonGenerationRequest = Omit<DynamicLessonGenerationRequest, 'passages'>;
 
-export type ThemeSourceKind = 'general_topic' | 'music_artist';
+export type ThemeSourceKind = 'general_topic' | 'music_artist' | 'learning_material';
 
 export type ThemePlanRequest = {
   description: string;
@@ -111,6 +111,30 @@ export type SongLyricsCandidate = {
   lines: SongLyricLineCandidate[];
 };
 
+export type MaterialCoverageRequest = {
+  description: string;
+  learningLanguageTag: string;
+  passages: readonly { id: string; text: string }[];
+};
+
+export type MaterialCoverageCandidate = {
+  coveringPassageIds: string[];
+};
+
+export type MaterialSentencesRequest = {
+  sentences: readonly string[];
+  learningLanguageTag: string;
+  answerLanguageTag: string;
+  avoidExpressions: readonly string[];
+};
+
+export type MaterialSentenceCandidate = {
+  sentence: number;
+  translation: string;
+  expression: string;
+  expressionTranslation: string;
+};
+
 export type ThemeHarvestRequest = {
   description: string;
   name: string;
@@ -155,6 +179,8 @@ export type GenerationProvider = {
   generateThemeExamples(request: ThemeExamplesRequest): Promise<ThemeExampleCandidate[]>;
   proposeSimilarArtist(request: SimilarArtistRequest): Promise<SimilarArtistCandidate>;
   findSongLyrics(request: SongLyricsRequest): Promise<SongLyricsCandidate>;
+  findCoveringPassages(request: MaterialCoverageRequest): Promise<MaterialCoverageCandidate>;
+  readMaterialSentences(request: MaterialSentencesRequest): Promise<MaterialSentenceCandidate[]>;
 };
 
 export type GenerationFailureKind = 'timeout' | 'quota' | 'transport' | 'provider' | 'invalid_output';
@@ -455,6 +481,21 @@ export class DeterministicGenerationProvider implements GenerationProvider {
     }
     return { sources: [`https://lyrics.example/${encodeURIComponent(request.artist)}/${encodeURIComponent(request.track)}`], lines };
   }
+
+  async findCoveringPassages(request: MaterialCoverageRequest): Promise<MaterialCoverageCandidate> {
+    const wanted = new Set(requestWords(request.description));
+    return { coveringPassageIds: request.passages.filter((passage) => requestWords(passage.text).some((word) => wanted.has(word))).map((passage) => passage.id) };
+  }
+
+  async readMaterialSentences(request: MaterialSentencesRequest): Promise<MaterialSentenceCandidate[]> {
+    const taken = new Set(request.avoidExpressions.map((expression) => expression.normalize('NFC').toLocaleLowerCase()));
+    return request.sentences.flatMap((sentence, index) => {
+      const expression = sentence.split(/[^\p{L}\p{N}]+/u).find((word) => word.length >= TOKEN_MIN_LENGTH && !taken.has(word.normalize('NFC').toLocaleLowerCase()));
+      if (!expression) return [];
+      taken.add(expression.normalize('NFC').toLocaleLowerCase());
+      return [{ sentence: index + 1, translation: `${sentence} (${request.answerLanguageTag})`, expression, expressionTranslation: `${expression} (${request.answerLanguageTag})` }];
+    });
+  }
 }
 
 const SONG_LYRICS_JSON_SCHEMA = {
@@ -475,6 +516,34 @@ const SONG_LYRICS_JSON_SCHEMA = {
     },
   },
   required: ['lines'],
+} as const;
+
+const MATERIAL_COVERAGE_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    coveringPassageIds: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['coveringPassageIds'],
+} as const;
+
+const MATERIAL_SENTENCES_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    sentences: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          sentence: { type: 'integer' },
+          translation: { type: 'string' },
+          expression: { type: 'string' },
+          expressionTranslation: { type: 'string' },
+        },
+        required: ['sentence', 'translation', 'expression', 'expressionTranslation'],
+      },
+    },
+  },
+  required: ['sentences'],
 } as const;
 
 const RESPONSE_JSON_SCHEMA = {
@@ -689,6 +758,41 @@ function buildSongLyricsPrompt(request: SongLyricsRequest): string {
       `- expression is one useful word or short phrase in ${learningLanguage} that appears in text exactly as written, is none of the known expressions listed below, and differs from the expression of every other line; it is an empty string when the line has none.`,
       `- expressionTranslation is the meaning of expression in ${answerLanguage} as used in the line, or an empty string when expression is empty.`,
     ].join('\n'),
+    `Known expressions: ${avoided.length ? avoided.join(', ') : 'none'}`,
+  ].join('\n\n');
+}
+
+function buildMaterialCoveragePrompt(request: MaterialCoverageRequest): string {
+  return [
+    `Learning Language: ${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`,
+    `Theme request: ${request.description}`,
+    'A Learner wants to learn vocabulary through what the Theme request describes. Decide which of the passages below, taken from their own Learning Materials, actually hold what the request asks for.',
+    [
+      'Rules:',
+      '- coveringPassageIds lists only the labels of passages that hold what the Theme request asks for, such as P1, copied exactly.',
+      '- Sharing only the language, or a loosely related subject, is not enough.',
+      '- coveringPassageIds is empty when no passage holds what the request asks for.',
+    ].join('\n'),
+    request.passages.map((passage) => `Passage ${passage.id}:\n${passage.text}`).join('\n\n'),
+  ].join('\n\n');
+}
+
+function buildMaterialSentencesPrompt(request: MaterialSentencesRequest): string {
+  const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
+  const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
+  const avoided = request.avoidExpressions.slice(0, THEME_TOP_UP_AVOID_LIMIT);
+  return [
+    `Learning Language: ${learningLanguage}`,
+    `Answer Language: ${answerLanguage}`,
+    'The numbered sentences below come from the Learner\'s own Learning Material. For each sentence, pick one useful word or short phrase to learn from it and translate the sentence.',
+    [
+      'Rules every item must satisfy:',
+      '- sentence repeats the number of its sentence exactly.',
+      `- translation translates the whole sentence into ${answerLanguage}.`,
+      `- expression is one useful word or short phrase in ${learningLanguage} that appears in the sentence exactly as written, is none of the known expressions listed below, and differs from the expression of every other item; it is an empty string when the sentence has none.`,
+      `- expressionTranslation is the meaning of expression in ${answerLanguage} as used in the sentence, or an empty string when expression is empty.`,
+    ].join('\n'),
+    request.sentences.map((sentence, index) => `${index + 1}. ${sentence}`).join('\n'),
     `Known expressions: ${avoided.length ? avoided.join(', ') : 'none'}`,
   ].join('\n\n');
 }
@@ -954,6 +1058,29 @@ export class GeminiGenerationProvider implements GenerationProvider {
     }
     return { sources, lines: Array.isArray(parsed?.lines) ? parsed.lines : [] };
   }
+
+  async findCoveringPassages(request: MaterialCoverageRequest): Promise<MaterialCoverageCandidate> {
+    const passageIdByLabel = new Map(request.passages.map((passage, index) => [`P${index + 1}`, passage.id]));
+    const labelled = request.passages.map((passage, index) => ({ id: `P${index + 1}`, text: passage.text }));
+    try {
+      const structured = this.chatModel.withStructuredOutput(MATERIAL_COVERAGE_JSON_SCHEMA, { name: 'material_coverage' });
+      const result = await structured.invoke(buildMaterialCoveragePrompt({ ...request, passages: labelled })) as { coveringPassageIds?: unknown };
+      const labels = Array.isArray(result?.coveringPassageIds) ? result.coveringPassageIds : [];
+      return { coveringPassageIds: labels.flatMap((label) => passageIdByLabel.get(String(label).trim().toUpperCase()) ?? []) };
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not decide whether the Learning Materials cover the Theme.', { cause: error });
+    }
+  }
+
+  async readMaterialSentences(request: MaterialSentencesRequest): Promise<MaterialSentenceCandidate[]> {
+    try {
+      const structured = this.chatModel.withStructuredOutput(MATERIAL_SENTENCES_JSON_SCHEMA, { name: 'material_sentences' });
+      const result = await structured.invoke(buildMaterialSentencesPrompt(request)) as { sentences?: MaterialSentenceCandidate[] };
+      return Array.isArray(result?.sentences) ? result.sentences : [];
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not read the Learning Material sentences.', { cause: error });
+    }
+  }
 }
 
 export type GenerationFault = {
@@ -1060,6 +1187,18 @@ export class FaultInjectingGenerationProvider implements GenerationProvider {
     const fault = this.readFault();
     if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not find the song lyrics.');
     return this.inner.findSongLyrics(request);
+  }
+
+  async findCoveringPassages(request: MaterialCoverageRequest): Promise<MaterialCoverageCandidate> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not decide whether the Learning Materials cover the Theme.');
+    return this.inner.findCoveringPassages(request);
+  }
+
+  async readMaterialSentences(request: MaterialSentencesRequest): Promise<MaterialSentenceCandidate[]> {
+    const fault = this.readFault();
+    if (fault?.kind) throw new GenerationProviderError(fault.kind, 'The generation provider could not read the Learning Material sentences.');
+    return this.inner.readMaterialSentences(request);
   }
 
   private peekFault(): GenerationFault | null {
