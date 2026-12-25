@@ -1,6 +1,6 @@
 begin;
 
-select plan(14);
+select plan(13);
 
 insert into auth.users (id)
 values
@@ -210,17 +210,6 @@ select ok(
 );
 
 select set_config('request.jwt.claim.sub', 'f6f6f6f6-f6f6-f6f6-f6f6-f6f6f6f6f6f6', true);
-
-select throws_ok(
-  format($$select public.attach_theme_audio_clips(%L, '[]')$$, current_setting('test.theme')),
-  'P0001',
-  'Themes are a paid feature. Theme Access is required.',
-  'a Learner without Theme Access cannot attach synthesised Audio Clips'
-);
-
-reset role;
-insert into public.theme_access (learner_id) values ('f6f6f6f6-f6f6-f6f6-f6f6-f6f6f6f6f6f6');
-set local role authenticated;
 
 select throws_ok(
   format($$select public.attach_theme_audio_clips(%L, '[]')$$, current_setting('test.theme')),

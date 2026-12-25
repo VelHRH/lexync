@@ -62,8 +62,8 @@ select throws_ok(
     'football', 'Football', 'general_topic', '{"subtopic":"Stadiums","step":1}',
     pg_temp.words(array['gol', 'balón', 'campo', 'portero', 'árbitro', 'falta', 'córner', 'equipo'])
   ) $$,
-  'Themes are a paid feature. Theme Access is required.',
-  'without Theme Access a Theme is not created'
+  'You reached today’s limit for new Themes.',
+  'without Theme Access a second new Theme on the same day is not created'
 );
 
 insert into state values ('review', public.continue_theme((select value -> 'theme' ->> 'id' from state where key = 'created')::uuid, null, null));

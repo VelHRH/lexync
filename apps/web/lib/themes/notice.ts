@@ -5,6 +5,7 @@ export type ReviewNotice =
   | { kind: 'daily-limit'; newWordsReturnAt: string };
 
 export const themeDailyLimitError = 'You reached today’s limit for new Theme words.';
+export const themeDailyNewThemeError = 'You reached today’s limit for new Themes.';
 
 const reviewing = 'This Lesson reviews words you already have.';
 
@@ -23,12 +24,22 @@ export function reviewNoticePath(lessonId: string, notice: ReviewNotice | null) 
   return `/lessons/${lessonId}?notice=${notice.kind}`;
 }
 
+function dayAndTime(at: string) {
+  const moment = new Date(at);
+  if (Number.isNaN(moment.getTime())) return null;
+  const day = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(moment);
+  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(moment);
+  return `${day} at ${time}`;
+}
+
 export function newWordsReturnText(newWordsReturnAt: string) {
-  const returnsAt = new Date(newWordsReturnAt);
-  if (Number.isNaN(returnsAt.getTime())) return 'New words return tomorrow.';
-  const day = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(returnsAt);
-  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(returnsAt);
-  return `New words return ${day} at ${time}.`;
+  const when = dayAndTime(newWordsReturnAt);
+  return when ? `New words return ${when}.` : 'New words return tomorrow.';
+}
+
+export function nextThemeText(newThemeAllowedAt: string) {
+  const when = dayAndTime(newThemeAllowedAt);
+  return when ? `Your next new Theme can start ${when}.` : 'Your next new Theme can start tomorrow.';
 }
 
 export function reviewNoticeText(notice: ReviewNotice) {

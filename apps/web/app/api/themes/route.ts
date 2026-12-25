@@ -9,9 +9,9 @@ import {
   logThemeFailure,
   MAX_THEME_DESCRIPTION_LENGTH,
   MAX_THEME_NAME_LENGTH,
+  newThemeRefusal,
   readThemeRequest,
   safeThemeAuthError,
-  themeAccessRequiredError,
   themeDescriptionError,
   themeFirstLessonRetryError,
   themeGenerationFailed,
@@ -22,6 +22,7 @@ import {
   themeRequestError,
   type ThemeLanguageContext,
 } from '../../../lib/themes/server';
+import { themeDailyNewThemeError } from '../../../lib/themes/notice';
 import { walkLyricLines } from '../../../lib/themes/lyrics';
 import { advanceMaterialTheme, type GeneralTopicPosition, type MaterialSourcePosition } from '../../../lib/themes/material';
 import { findCoveringMaterial, type CoveringMaterial } from '../../../lib/themes/material-coverage';
@@ -135,6 +136,8 @@ export async function POST(request: Request) {
     return Response.json({ error: themeRequestError, retryable: true }, { status: 500 });
   }
   if (activeLessonCount) return Response.json({ error: themeLessonInProgressError, lessonInProgress: true }, { status: 409 });
+  const limited = await newThemeRefusal(client);
+  if (limited) return limited;
 
   const resolution = plan ? await resolvePlan(plan) : await resolveDescription(client, description, context, learningLanguageId);
   if ('response' in resolution) return resolution.response;
@@ -191,7 +194,7 @@ export async function POST(request: Request) {
     ...(source ? { p_source: source } : material ? { p_source: material.source } : {}),
   });
   if (error || !data) {
-    if (error?.message === themeAccessRequiredError) return Response.json({ error: themeAccessRequiredError, themeAccessRequired: true }, { status: 403 });
+    if (error?.message === themeDailyNewThemeError) return (await newThemeRefusal(client)) ?? Response.json({ error: themeFirstLessonRetryError, retryable: true }, { status: 500 });
     if (error?.message === themeLessonInProgressError) return Response.json({ error: themeLessonInProgressError, lessonInProgress: true }, { status: 409 });
     logThemeFailure('create_theme', error ?? 'no Theme returned');
     return Response.json({ error: themeFirstLessonRetryError, retryable: true }, { status: 500 });
