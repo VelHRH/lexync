@@ -327,6 +327,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-theme-learning-material',
+      testMatch: /web-theme-learning-material\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-theme-learning-material-mobile',
+      testMatch: /web-theme-learning-material\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-theme-recovery',
       testMatch: /web-theme-recovery\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:3001' },

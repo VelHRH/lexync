@@ -22,8 +22,9 @@ import {
   type MusicThemeSource,
 } from '../../../../../lib/themes/music';
 import { walkLyricLines } from '../../../../../lib/themes/lyrics';
+import { advanceMaterialTheme, materialResumePoint, parseMaterialThemeSource, type MaterialPassage } from '../../../../../lib/themes/material';
 import { createSpeechProvider } from '../../../../../lib/themes/speech';
-import { prepareThemeTopUp, type PreparedThemeTopUp, type ThemeAdvance, type ThemeTopUpPlan } from '../../../../../lib/themes/top-up';
+import { prepareThemeTopUp, type PreparedThemeTopUp, type ThemeAdvance, type ThemeAdvanceNeed, type ThemeTopUpPlan } from '../../../../../lib/themes/top-up';
 import { validateThemeTopUp } from '../../../../../lib/themes/validation';
 
 type RouteContext = { params: Promise<{ themeId: string }> };
@@ -64,6 +65,12 @@ async function reviewOnlyLesson(client: SupabaseClient, themeId: string, notice:
     return Response.json({ error: themeNextLessonRetryError, retryable: true }, { status: 502 });
   }
   return Response.json({ lesson: (data as ContinuedTheme).lesson, reviewOnly: true, ...notice });
+}
+
+async function themePassages(client: SupabaseClient, themeId: string): Promise<MaterialPassage[]> {
+  const { data, error } = await client.rpc('learning_material_theme_passages', { p_theme_id: themeId });
+  if (error) throw error;
+  return Array.isArray(data) ? (data as MaterialPassage[]) : [];
 }
 
 async function proposeSimilarArtist(client: SupabaseClient, themeId: string, source: MusicThemeSource, learningLanguageTag: string): Promise<MusicArtist | null> {
@@ -125,6 +132,8 @@ export async function POST(request: Request, context: RouteContext) {
   const step = previousStep + 1;
   const music = plan.sourceKind === 'music_artist' ? parseMusicThemeSource(plan.source) : null;
   const musicResume = music && !music.declined ? musicResumePoint(music.tracks, plan.sourcePosition) : null;
+  const material = plan.sourceKind === 'learning_material' ? parseMaterialThemeSource(plan.source) : null;
+  const materialResume = material ? materialResumePoint(material.passages, plan.sourcePosition) : null;
   if (music && !music.declined && !musicResume) {
     const proposal = await proposeSimilarArtist(client, themeId, music, languageContext.learningLanguageTag);
     if (proposal) return Response.json({ proposal: { artistName: proposal.name, previousArtistName: music.artist.name } });
@@ -140,24 +149,31 @@ export async function POST(request: Request, context: RouteContext) {
   let continued: ContinuedTheme | null = null;
   if (claim?.claimed) try {
     const provider = createGenerationProvider();
+    const generalTopUp = async (need: ThemeAdvanceNeed) => {
+      const topUpRequest: ThemeTopUpRequest = {
+        description: plan.description,
+        name: plan.name,
+        sourceKind: plan.sourceKind === 'learning_material' ? 'general_topic' : plan.sourceKind,
+        previousSubtopic: typeof plan.sourcePosition.subtopic === 'string' ? plan.sourcePosition.subtopic : plan.name,
+        step,
+        ...languageContext,
+        ...need,
+      };
+      return validateThemeTopUp(await provider.generateThemeTopUp(topUpRequest), topUpRequest);
+    };
     const advance: ThemeAdvance = async (need) => {
       if (plan.sourceKind === 'music_artist') {
         if (!music || !musicResume) throw new Error('the Theme Source has no next song');
         return walkLyricLines({ provider, source: music, resume: musicResume, need: { ...need, minSenses: 1 }, languages: languageContext, step });
       }
-      const topUpRequest: ThemeTopUpRequest = {
-        description: plan.description,
-        name: plan.name,
-        sourceKind: plan.sourceKind,
-        previousSubtopic: typeof plan.sourcePosition.subtopic === 'string' ? plan.sourcePosition.subtopic : '',
-        step,
-        ...languageContext,
-        ...need,
-      };
-      const candidate = validateThemeTopUp(await provider.generateThemeTopUp(topUpRequest), topUpRequest);
+      if (plan.sourceKind === 'learning_material') {
+        const passages = materialResume ? await themePassages(client, themeId) : [];
+        return advanceMaterialTheme({ provider, passages, resume: materialResume, need, languages: languageContext, step, generalTopic: generalTopUp });
+      }
+      const candidate = await generalTopUp(need);
       return { sourcePosition: { subtopic: candidate.subtopic, step }, senses: candidate.senses };
     };
-    const topUpPlan = music ? { ...plan, shownExamples: [] } : plan;
+    const topUpPlan = music || materialResume ? { ...plan, shownExamples: [] } : plan;
     const topUp = await prepareThemeTopUp({ provider, plan: topUpPlan, languages: languageContext, advance });
     const { data, error } = await continueTheme(client, themeId, topUp);
     if (error || !data) {
