@@ -1467,3 +1467,103 @@ test.describe('web Vocabulary Entry library', () => {
     expect(remove.border, 'Delete no longer carries the loudest edge on the card').toBe('rgba(0, 0, 0, 0)');
   });
 });
+
+test.describe('web Example Audio Clips', () => {
+  function sentenceRecording(page: Page) {
+    return page.getByRole('group', { name: 'Example 1' }).getByRole('group', { name: 'Sentence recording' });
+  }
+
+  function examplePlayer(page: Page, expression: string, sentence: string) {
+    return expandedEntry(page, expression).locator('.vocabulary-sense-example').getByRole('button', { name: `Play the recording of ${sentence}` });
+  }
+
+  async function recordExample(page: Page) {
+    await sentenceRecording(page).getByRole('button', { name: /^(Record Example 1|Replace Example 1 recording)$/ }).click();
+    const stop = sentenceRecording(page).getByRole('button', { name: 'Stop Example 1 recording' });
+    await expect(stop).toBeEnabled();
+    await stop.click();
+  }
+
+  test('records, listens back to, replaces, and removes an Example recording that every linked word plays', async ({ page }) => {
+    const account = credentials('web-example-audio');
+    const { client, pair } = await registerWithPair(account);
+    const sentence = 'La casa es grande.';
+    await createEntry(client, pair.id, 'casa', 'house', sentence);
+    await createEntry(client, pair.id, 'grande', 'big', sentence);
+    const learnerId = await learnerIdOf(client);
+
+    await signIn(page, account);
+    await page.goto('/library');
+    await openEditor(page, 'casa');
+    await expect(sentenceRecording(page).getByText('No recording yet')).toBeVisible();
+
+    await recordExample(page);
+    const preview = sentenceRecording(page).locator('[data-ui="example-audio-clip-preview"]');
+    await expect(sentenceRecording(page).getByRole('button', { name: 'Play the Example 1 recording to listen back' })).toBeVisible();
+    expect(await preview.evaluate((element) => (element as HTMLAudioElement).paused)).toBe(true);
+    await sentenceRecording(page).getByRole('button', { name: 'Keep Example 1 recording' }).click();
+    await expect(sentenceRecording(page).getByRole('button', { name: `Play the recording of ${sentence}` })).toBeVisible();
+    const [firstClip] = await storedClipObjects(client, `${learnerId}/examples`);
+    expect(firstClip).toMatch(new RegExp(`^${learnerId}/examples/[0-9a-f-]+/[0-9a-f-]+\\.(webm|ogg|m4a)$`));
+
+    await recordExample(page);
+    await sentenceRecording(page).getByRole('button', { name: 'Keep Example 1 recording' }).click();
+    await expect(sentenceRecording(page).getByRole('button', { name: 'Remove Example 1 recording' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.reload();
+    await expandEntry(page, 'casa');
+    await expect(examplePlayer(page, 'casa', sentence)).toBeVisible();
+    await expandEntry(page, 'grande');
+    await expect(examplePlayer(page, 'grande', sentence)).toBeVisible();
+    const { data: stored } = await client.from('examples').select('audio_clip_path').eq('text', sentence).single();
+    expect((stored as { audio_clip_path: string }).audio_clip_path).not.toBe(firstClip);
+
+    await page.getByRole('button', { name: 'Edit casa' }).click();
+    await sentenceRecording(page).getByRole('button', { name: 'Remove Example 1 recording' }).click();
+    await expect(sentenceRecording(page).getByText('No recording yet')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.reload();
+    await expandEntry(page, 'casa');
+    await expect(expandedEntry(page, 'casa').getByText(sentence)).toBeVisible();
+    await expect(examplePlayer(page, 'casa', sentence)).toHaveCount(0);
+  });
+
+  test('warns before a sentence edit removes an Example recording and keeps it through a translation edit', async ({ page }) => {
+    const account = credentials('web-example-audio-edit');
+    const { client, pair } = await registerWithPair(account);
+    await createEntry(client, pair.id, 'casa', 'house', 'La casa es grande.');
+
+    await signIn(page, account);
+    await page.goto('/library');
+    await openEditor(page, 'casa');
+    await recordExample(page);
+    await sentenceRecording(page).getByRole('button', { name: 'Keep Example 1 recording' }).click();
+    await expect(sentenceRecording(page).getByRole('button', { name: 'Remove Example 1 recording' })).toBeVisible();
+
+    await page.getByLabel('Example 1 translation').fill('The house is big.');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByLabel('Example 1 text')).toHaveCount(0);
+    await page.reload();
+    await expandEntry(page, 'casa');
+    await expect(examplePlayer(page, 'casa', 'La casa es grande.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit casa' }).click();
+    const text = page.getByLabel('Example 1 text');
+    await text.fill('La casa es enorme.');
+    const warning = 'Saving removes this Example’s recording, because the sentence changed. Undo the edit to keep it.';
+    await expect(text).toHaveAccessibleDescription(warning);
+    await expect(sentenceRecording(page)).toHaveCount(0);
+    await text.fill('La casa es grande.');
+    await expect(page.getByText(warning)).toHaveCount(0);
+    await expect(sentenceRecording(page)).toBeVisible();
+
+    await text.fill('La casa es enorme.');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByLabel('Example 1 text')).toHaveCount(0);
+    await page.reload();
+    await expandEntry(page, 'casa');
+    await expect(expandedEntry(page, 'casa').getByText('La casa es enorme.')).toBeVisible();
+    await expect(examplePlayer(page, 'casa', 'La casa es enorme.')).toHaveCount(0);
+  });
+});

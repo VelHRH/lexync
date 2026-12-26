@@ -4,7 +4,7 @@ import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { LibraryChange, LibraryChangeHandle, LibraryEntry } from '../lib/libraryStore';
 import { optimisticId } from '../lib/libraryChanges';
 import { Select } from '@lexync/design-system/select';
-import { VocabularyAudioClipRecorder } from './VocabularyAudioClip';
+import { ExampleAudioClipRecorder, VocabularyAudioClipRecorder } from './VocabularyAudioClip';
 
 type DraftItem = { id: string | null; key: string; text: string };
 type DraftExampleTranslation = { id: string | null; key: string; text: string; answerLanguageTag: string | null };
@@ -31,6 +31,7 @@ export function toDraft(entry: LibraryEntry): EntryDraft {
 
 export function draftEntry(entry: LibraryEntry, draft: EntryDraft): LibraryEntry {
   const translations = new Map(entry.senses.flatMap((sense) => sense.translations).map((item) => [item.id, item]));
+  const examples = new Map(entry.senses.flatMap((sense) => sense.examples).map((item) => [item.id, item]));
   return {
     ...entry,
     expression: draft.expression.trim(),
@@ -39,11 +40,17 @@ export function draftEntry(entry: LibraryEntry, draft: EntryDraft): LibraryEntry
       return {
         id: sense.id ?? optimisticId(),
         translations: sense.translations.map((item) => ({ id: item.id ?? optimisticId(), text: item.text.trim(), answer_language_tag: (item.id && translations.get(item.id)?.answer_language_tag) || answerLanguageTag })),
-        examples: sense.examples.map((example) => ({
-          id: example.id ?? optimisticId(),
-          text: example.text.trim(),
-          translations: example.translations.filter((item) => item.text.trim()).map((item) => ({ id: item.id ?? optimisticId(), text: item.text.trim(), answer_language_tag: item.answerLanguageTag ?? answerLanguageTag })),
-        })),
+        examples: sense.examples.map((example) => {
+          const original = example.id ? examples.get(example.id) : undefined;
+          const keepsClip = original !== undefined && original.text === example.text;
+          return {
+            id: example.id ?? optimisticId(),
+            text: example.text.trim(),
+            translations: example.translations.filter((item) => item.text.trim()).map((item) => ({ id: item.id ?? optimisticId(), text: item.text.trim(), answer_language_tag: item.answerLanguageTag ?? answerLanguageTag })),
+            audioClipPath: keepsClip ? original.audioClipPath : null,
+            audioClipDurationMs: keepsClip ? original.audioClipDurationMs : null,
+          };
+        }),
       };
     }),
   };
@@ -63,6 +70,7 @@ export function VocabularyEntryEditor({ entry, entries, learningLanguageTag, dra
   onClipChange: (change: LibraryChange) => LibraryChangeHandle;
 }) {
   const draftExamples = draft.senses.flatMap((sense) => sense.examples);
+  const savedExamples = new Map(entry.senses.flatMap((sense) => sense.examples).map((item) => [item.id, item]));
 
   function otherExpressionsSharing(exampleId: string | null) {
     if (!exampleId) return [];
@@ -153,6 +161,10 @@ export function VocabularyEntryEditor({ entry, entries, learningLanguageTag, dra
         {sense.examples.map((item) => {
           const exampleIndex = draftExamples.findIndex((exampleItem) => exampleItem.key === item.key);
           const sharedWith = otherExpressionsSharing(item.id);
+          const saved = item.id ? savedExamples.get(item.id) : undefined;
+          const textChanged = saved !== undefined && saved.text !== item.text;
+          const losesClip = textChanged && Boolean(saved.audioClipPath);
+          const describedBy = [sharedWith.length ? `example-shared-${item.key}` : '', losesClip ? `example-clip-loss-${item.key}` : ''].filter(Boolean).join(' ') || undefined;
           return <div className="vocabulary-example-editor" key={item.key} role="group" aria-label={`Example ${exampleIndex + 1}`}>
             <button className="icon-button vocabulary-example-remove" type="button" disabled={!online} aria-describedby={offlineReason} aria-label={`Remove Example ${exampleIndex + 1}`} onClick={() => removeExample(senseIndex, item.key)}>
               <span aria-hidden="true">✕</span>
@@ -160,7 +172,7 @@ export function VocabularyEntryEditor({ entry, entries, learningLanguageTag, dra
             <div className="vocabulary-example-fields">
               <div className="field">
                 <label htmlFor={`example-text-${item.key}`}>Example {exampleIndex + 1} text</label>
-                <textarea id={`example-text-${item.key}`} lang={learningLanguageTag} spellCheck={false} value={item.text} disabled={!online} aria-describedby={sharedWith.length ? `example-shared-${item.key}` : undefined} onChange={(event) => updateExampleText(senseIndex, item.key, event.target.value)} />
+                <textarea id={`example-text-${item.key}`} lang={learningLanguageTag} spellCheck={false} value={item.text} disabled={!online} aria-describedby={describedBy} onChange={(event) => updateExampleText(senseIndex, item.key, event.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor={`example-translation-${item.key}`}>Example {exampleIndex + 1} translation</label>
@@ -168,6 +180,8 @@ export function VocabularyEntryEditor({ entry, entries, learningLanguageTag, dra
               </div>
             </div>
             {sharedWith.length > 0 && <p className="vocabulary-example-shared" id={`example-shared-${item.key}`}>Also used by: {sharedWith.join(', ')}</p>}
+            {losesClip && <p className="vocabulary-example-clip-loss" id={`example-clip-loss-${item.key}`} role="status">Saving removes this Example&rsquo;s recording, because the sentence changed. Undo the edit to keep it.</p>}
+            {saved && !textChanged && <ExampleAudioClipRecorder example={saved} label={`Example ${exampleIndex + 1}`} online={online} onChange={onClipChange} />}
             {draft.senses.length > 1 && <div className="field vocabulary-example-sense">
               <label id={`example-sense-${item.key}-label`}><span className="visually-hidden">Example {exampleIndex + 1} </span>Move to Sense</label>
               <Select id={`example-sense-${item.key}`} labelId={`example-sense-${item.key}-label`} value={sense.key} disabled={!online} onChange={(senseKey) => moveExample(item.key, senseKey)} options={draft.senses.map((option, optionIndex) => ({ value: option.key, label: `Sense ${optionIndex + 1} · ${option.translations[0]?.text || 'New Sense'}` }))} />

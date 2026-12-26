@@ -158,7 +158,7 @@ A Learner's expression of one Sense's meaning in exactly one Answer Language.
 
 ## Example
 
-A sentence showing an Expression in context. One Example can be linked to Senses of several Vocabulary Entries of the same Learner and Learning Language, so editing its text or Example Translations changes it for every linked Sense. Entering a sentence that matches an existing Example (after trimming and collapsing whitespace, case-sensitive) links that Example instead of creating a copy, keeping its Example Translations; editing an Example to match another merges the two. Removing an Example from a Sense only unlinks it there; an Example linked to no Sense no longer exists. An Example is private unless it belongs to a Published Library.
+A sentence showing an Expression in context. One Example can be linked to Senses of several Vocabulary Entries of the same Learner and Learning Language, so editing its text or Example Translations changes it for every linked Sense. Entering a sentence that matches an existing Example (after trimming and collapsing whitespace, case-sensitive) links that Example instead of creating a copy, keeping its Example Translations; editing an Example to match another merges the two. Removing an Example from a Sense only unlinks it there; an Example linked to no Sense no longer exists. An Example may have one Audio Clip of its own, which every linked Sense plays. Saving a change to an Example's sentence text removes its Audio Clip, and the web editor warns before such a save; editing its Example Translations keeps it. When an edit merges two Examples, the surviving Example keeps its own Audio Clip and the other's is removed with it. An Example is private unless it belongs to a Published Library.
 
 ## Example Translation
 
@@ -166,7 +166,7 @@ A Learner's rendering of one Example's sentence in exactly one Answer Language. 
 
 ## Audio Clip
 
-Optional audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced. It is private unless it belongs to a Published Library. A Vocabulary Entry has at most one Audio Clip, and may have none. Vocabulary Entries generated for a Theme receive a synthesised Audio Clip when they have none; a clip that cannot be synthesised is simply missing. The Learner may replace or remove it at any time; apart from a Library Copy following its author's clips and a Theme's synthesised clips, nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
+Optional audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced, or for one Example, saying its whole sentence. It is private unless it belongs to a Published Library. A Vocabulary Entry or an Example has at most one Audio Clip, and may have none; Example clips are recorded in the web app only. Vocabulary Entries generated for a Theme receive a synthesised Audio Clip when they have none; a clip that cannot be synthesised is simply missing. The Learner may replace or remove it at any time; apart from a Library Copy following its author's clips and a Theme's synthesised clips, nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
 
 ## Card
 
