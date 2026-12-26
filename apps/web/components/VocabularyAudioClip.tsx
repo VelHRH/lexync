@@ -365,9 +365,9 @@ function AudioClipRecorderStatus({ idle, recorder, subject = '' }: { idle: React
   />;
 }
 
-function recordingUnavailableNote({ online, supported, unsupported }: { online: boolean; supported: boolean; unsupported: string }) {
+function recordingUnavailableNote({ offline = 'Recording a pronunciation needs a connection. Everything else here still works.', online, supported, unsupported }: { offline?: string; online: boolean; supported: boolean; unsupported: string }) {
   if (!supported) return unsupported;
-  if (!online) return 'Recording a pronunciation needs a connection. Everything else here still works.';
+  if (!online) return offline;
   return '';
 }
 
@@ -394,7 +394,15 @@ export function VocabularyCaptureAudioRecorder({ busy, online, recorder }: { bus
   </fieldset>;
 }
 
-export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry: LibraryEntry; online: boolean; onChange: (change: LibraryChange) => LibraryChangeHandle }) {
+function useSavedAudioClip({ change, hasClip, onChange, remove, removalWrite, removing, store }: {
+  change: (path: string | null, durationMs: number | null) => LibraryChange;
+  hasClip: boolean;
+  onChange: (change: LibraryChange) => LibraryChangeHandle;
+  remove: () => PromiseLike<{ error: unknown }>;
+  removalWrite: string;
+  removing: string;
+  store: (recording: AudioClipRecording, onUploaded: (path: string) => void) => Promise<AudioClipFailure | null>;
+}) {
   const recorder = useAudioClipRecorder({ continueHint: 'You can still edit and save this word.' });
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -405,12 +413,7 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
     setBusy(true);
     recorder.setNotice('');
     const pending: { current: LibraryChangeHandle | null } = { current: null };
-    const failure = await storeAudioClip({
-      durationMs: preview.durationMs,
-      entryId: entry.learningVocabularyEntryId,
-      file: preview.blob,
-      onUploaded: (path) => { pending.current = onChange(setEntryAudioClip(entry.learningVocabularyEntryId, path, preview.durationMs)); },
-    });
+    const failure = await store(preview, (path) => { pending.current = onChange(change(path, preview.durationMs)); });
     setBusy(false);
     if (failure) {
       pending.current?.rollback();
@@ -422,26 +425,37 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
   }
 
   async function removeRecording() {
-    if (!entry.audioClipPath) return;
+    if (!hasClip) return;
     recorder.setNotice('');
-    const pending = onChange(setEntryAudioClip(entry.learningVocabularyEntryId, null, null));
-    const removing = toast.pending('Removing the Audio Clip…');
-    const { error } = await supabase.rpc('set_vocabulary_entry_audio_clip', {
-      p_audio_clip_duration_ms: null,
-      p_audio_clip_path: null,
-      p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
-    });
+    const pending = onChange(change(null, null));
+    const notice = toast.pending(removing);
+    const { error } = await remove();
     if (error) {
       const failure = audioClipRemovalFailure(error);
-      console.error(`Audio Clip removal failed (${failure.reason}) through set_vocabulary_entry_audio_clip`, error);
+      console.error(`Audio Clip removal failed (${failure.reason}) through ${removalWrite}`, error);
       pending.rollback();
-      removing.error(failure.notice);
+      notice.error(failure.notice);
       return;
     }
-    removing.dismiss();
+    notice.dismiss();
     pending.settle();
   }
 
+  return { busy, keepRecording, recorder, removeRecording };
+}
+
+export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry: LibraryEntry; online: boolean; onChange: (change: LibraryChange) => LibraryChangeHandle }) {
+  const entryId = entry.learningVocabularyEntryId;
+  const { busy, keepRecording, recorder, removeRecording } = useSavedAudioClip({
+    change: (path, durationMs) => setEntryAudioClip(entryId, path, durationMs),
+    hasClip: Boolean(entry.audioClipPath),
+    onChange,
+    remove: () => supabase.rpc('set_vocabulary_entry_audio_clip', { p_audio_clip_duration_ms: null, p_audio_clip_path: null, p_learning_vocabulary_entry_id: entryId }),
+    removalWrite: 'set_vocabulary_entry_audio_clip',
+    removing: 'Removing the Audio Clip…',
+    store: (recording, onUploaded) => storeAudioClip({ durationMs: recording.durationMs, entryId, file: recording.blob, onUploaded }),
+  });
+  const preview = recorder.preview;
   const unavailable = recordingUnavailableNote({ online, supported: recorder.supported, unsupported: 'This browser cannot record audio, so this word has no pronunciation yet. Everything else here still works.' });
 
   return <fieldset className="vocabulary-audio-editor">
@@ -466,51 +480,19 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
 }
 
 export function ExampleAudioClipRecorder({ example, label, online, onChange }: { example: Example; label: string; online: boolean; onChange: (change: LibraryChange) => LibraryChangeHandle }) {
-  const recorder = useAudioClipRecorder({ continueHint: 'You can still edit and save this word.' });
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  const preview = recorder.preview;
+  const exampleId = example.id;
   const hasClip = Boolean(example.audioClipPath);
-
-  async function keepRecording() {
-    if (!preview) return;
-    setBusy(true);
-    recorder.setNotice('');
-    const pending: { current: LibraryChangeHandle | null } = { current: null };
-    const failure = await storeExampleAudioClip({
-      durationMs: preview.durationMs,
-      exampleId: example.id,
-      file: preview.blob,
-      onUploaded: (path) => { pending.current = onChange(setExampleAudioClip(example.id, path, preview.durationMs)); },
-    });
-    setBusy(false);
-    if (failure) {
-      pending.current?.rollback();
-      recorder.setNotice(failure.notice);
-      return;
-    }
-    recorder.discard();
-    pending.current?.settle();
-  }
-
-  async function removeRecording() {
-    if (!hasClip) return;
-    recorder.setNotice('');
-    const pending = onChange(setExampleAudioClip(example.id, null, null));
-    const removing = toast.pending('Removing the Example recording…');
-    const { error } = await supabase.rpc('remove_example_audio_clip', { p_example_id: example.id });
-    if (error) {
-      const failure = audioClipRemovalFailure(error);
-      console.error(`Example Audio Clip removal failed (${failure.reason}) through remove_example_audio_clip`, error);
-      pending.rollback();
-      removing.error(failure.notice);
-      return;
-    }
-    removing.dismiss();
-    pending.settle();
-  }
-
-  const unavailable = recorder.supported ? (online ? '' : 'Recording an Example needs a connection. Everything else here still works.') : 'This browser cannot record audio, so this Example has no recording. Everything else here still works.';
+  const { busy, keepRecording, recorder, removeRecording } = useSavedAudioClip({
+    change: (path, durationMs) => setExampleAudioClip(exampleId, path, durationMs),
+    hasClip,
+    onChange,
+    remove: () => supabase.rpc('remove_example_audio_clip', { p_example_id: exampleId }),
+    removalWrite: 'remove_example_audio_clip',
+    removing: 'Removing the Example recording…',
+    store: (recording, onUploaded) => storeExampleAudioClip({ durationMs: recording.durationMs, exampleId, file: recording.blob, onUploaded }),
+  });
+  const preview = recorder.preview;
+  const unavailable = recordingUnavailableNote({ offline: 'Recording an Example needs a connection. Everything else here still works.', online, supported: recorder.supported, unsupported: 'This browser cannot record audio, so this Example has no recording. Everything else here still works.' });
 
   return <fieldset className="vocabulary-audio-editor example-audio-editor">
     <legend>Sentence recording</legend>

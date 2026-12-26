@@ -63,7 +63,7 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
           {entry.senses.map((sense, index) => <section className="vocabulary-sense" key={sense.id} role="group" aria-labelledby={`sense-${sense.id}`}>
             <h4 className={entry.senses.length > 1 ? undefined : 'visually-hidden'} id={`sense-${sense.id}`}>Sense {index + 1}</h4>
             {sense.translations.map((item) => <p key={item.id}>{item.text} <span>{item.answer_language_tag}</span></p>)}
-            {sense.examples.map((item) => <div className="vocabulary-sense-example" key={item.id} data-has-clip={item.audioClipPath ? 'true' : undefined}>
+            {sense.examples.map((item) => <div className="vocabulary-sense-example" key={item.id}>
               <div className="vocabulary-example-line">
                 <p className="vocabulary-example">{item.text}</p>
                 <ExampleAudioClipPlayer example={item} />
