@@ -11,6 +11,10 @@ export function audioClipPath({ clipId, entryId, languageId, learnerId, mimeType
   return `${learnerId}/${languageId}/${entryId}/${clipId}.${audioClipExtension(mimeType)}`;
 }
 
+export function exampleAudioClipPath({ clipId, exampleId, learnerId, mimeType }: { clipId: string; exampleId: string; learnerId: string; mimeType: string }) {
+  return `${learnerId}/examples/${exampleId}/${clipId}.${audioClipExtension(mimeType)}`;
+}
+
 export type AudioClipFailureReason = 'storage-missing' | 'not-permitted' | 'upload-failed' | 'contract-missing' | 'metadata-failed' | 'removal-failed';
 
 export type AudioClipFailure = { notice: string; reason: AudioClipFailureReason };

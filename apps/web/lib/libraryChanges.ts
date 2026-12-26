@@ -143,6 +143,15 @@ export function setEntryAudioClip(learningVocabularyEntryId: string, audioClipPa
   });
 }
 
+export function setExampleAudioClip(exampleId: string, audioClipPath: string | null, audioClipDurationMs: number | null): LibraryChange {
+  return (data) => ({
+    ...data,
+    entries: data.entries.map((entry) => entry.senses.some((sense) => sense.examples.some((example) => example.id === exampleId))
+      ? { ...entry, senses: entry.senses.map((sense) => ({ ...sense, examples: sense.examples.map((example) => example.id === exampleId ? { ...example, audioClipPath, audioClipDurationMs } : example) })) }
+      : entry),
+  });
+}
+
 function capturedEntryMatches(filter: LibraryFilter, texts: string[]) {
   if (filter.collectionId || filter.progress) return false;
   const query = normalizeSearchText(filter.query);
@@ -153,7 +162,7 @@ export function captureEntry({ expression, translation, answerLanguageTag, examp
   const cleanExpression = expression.trim();
   const translationItem = { id: optimisticId(), text: translation.trim(), answer_language_tag: answerLanguageTag };
   const exampleItems = example.trim()
-    ? [{ id: optimisticId(), text: example.trim(), translations: exampleTranslation.trim() ? [{ id: optimisticId(), text: exampleTranslation.trim(), answer_language_tag: answerLanguageTag }] : [] }]
+    ? [{ id: optimisticId(), text: example.trim(), translations: exampleTranslation.trim() ? [{ id: optimisticId(), text: exampleTranslation.trim(), answer_language_tag: answerLanguageTag }] : [], audioClipPath: null, audioClipDurationMs: null }]
     : [];
   const newSense: Sense = { id: optimisticId(), translations: [translationItem], examples: exampleItems };
   const entryId = optimisticId();

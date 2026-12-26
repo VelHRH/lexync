@@ -565,6 +565,8 @@ button.lesson-tile:disabled .lesson-tile-state { color: var(--web-muted); }
 .vocabulary-example-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--lexync-space-3); }
 .vocabulary-example-shared { margin: 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); line-height: var(--lexync-type-line-relaxed); overflow-wrap: anywhere; }
 .vocabulary-example-sense .lexync-select { width: min(100%, 22rem); }
+.vocabulary-example-clip-loss { margin: 0; padding: var(--lexync-space-2) var(--lexync-space-3); border: var(--lexync-border-hairline) solid var(--lexync-color-warning); border-radius: var(--lexync-radius-md); background: var(--lexync-color-warning-surface); color: var(--web-ink); font-size: var(--lexync-type-size-sm); line-height: var(--lexync-type-line-relaxed); }
+.vocabulary-example-editor > .example-audio-editor { padding-top: var(--lexync-space-3); border-top-width: var(--lexync-border-hairline); }
 @media (max-width: 44rem) { .vocabulary-example-fields { grid-template-columns: minmax(0, 1fr); } }
 .library-load-more { display: grid; justify-items: center; min-height: 1px; }
 .library-load-more .library-skeleton { justify-self: stretch; margin-top: .6rem; }
@@ -578,6 +580,9 @@ button.lesson-tile:disabled .lesson-tile-state { color: var(--web-muted); }
 .vocabulary-sense p span { margin-left: var(--lexync-space-1); color: var(--web-muted); font-family: var(--lexync-type-family-body); font-size: var(--lexync-type-size-xs); text-transform: uppercase; }
 .vocabulary-sense-example { margin-top: var(--lexync-space-4); }
 .vocabulary-sense-example .vocabulary-example-translation { margin-top: var(--lexync-space-2); }
+.vocabulary-example-line { display: flex; align-items: center; gap: var(--lexync-space-2); min-width: 0; }
+.vocabulary-example-line > .vocabulary-example { flex: 1 1 auto; min-width: 0; }
+.vocabulary-example-line > .audio-clip { flex: none; }
 .vocabulary-entry-body { display: grid; gap: var(--lexync-space-5); min-width: 0; padding-top: var(--lexync-space-4); }
 .vocabulary-entry-body > .vocabulary-sense, .vocabulary-entry-body > .vocabulary-sense + .vocabulary-sense { padding-top: 0; }
 .vocabulary-entry-body > .vocabulary-audio-editor { gap: var(--lexync-space-2); }

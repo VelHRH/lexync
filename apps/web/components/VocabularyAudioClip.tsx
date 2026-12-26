@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '@lexync/design-system/toast';
-import { setEntryAudioClip } from '../lib/libraryChanges';
-import type { LibraryChange, LibraryChangeHandle, LibraryEntry } from '../lib/libraryStore';
-import { AUDIO_CLIP_BUCKET, audioClipMetadataFailure, audioClipPath, audioClipRemovalFailure, audioClipUploadFailure, type AudioClipFailure } from '../lib/audioClip';
+import { setEntryAudioClip, setExampleAudioClip } from '../lib/libraryChanges';
+import type { Example, LibraryChange, LibraryChangeHandle, LibraryEntry } from '../lib/libraryStore';
+import { AUDIO_CLIP_BUCKET, audioClipMetadataFailure, audioClipPath, audioClipRemovalFailure, audioClipUploadFailure, exampleAudioClipPath, type AudioClipFailure } from '../lib/audioClip';
 
 function recordingMimeType() {
   if (typeof MediaRecorder === 'undefined') return '';
@@ -25,7 +25,7 @@ async function signedClipUrl(path: string) {
   return data?.signedUrl ?? '';
 }
 
-function AudioClipControl({ dataUi, durationMs, idleLabel, playingLabel, resolve }: { dataUi: string; durationMs: number | null; idleLabel: string; playingLabel: string; resolve: () => Promise<string> }) {
+function AudioClipControl({ dataUi, durationMs, idleLabel, playingLabel, resolve, unavailableLabel = 'Pronunciation unavailable' }: { dataUi: string; durationMs: number | null; idleLabel: string; playingLabel: string; resolve: () => Promise<string>; unavailableLabel?: string }) {
   const element = useRef<HTMLAudioElement | null>(null);
   const source = useRef('');
   const [playing, setPlaying] = useState(false);
@@ -78,7 +78,7 @@ function AudioClipControl({ dataUi, durationMs, idleLabel, playingLabel, resolve
       </span>
       {length > 0 && <span className="audio-clip-length">{clipLength(playing ? position : length)}</span>}
     </button>
-    {failed && <span className="audio-clip-note" role="status">Pronunciation unavailable</span>}
+    {failed && <span className="audio-clip-note" role="status">{unavailableLabel}</span>}
     <audio
       ref={element}
       data-ui={dataUi}
@@ -180,6 +180,20 @@ export function ListeningClip({ dataUi, durationMs, path, onUnavailable }: { dat
 export function VocabularyAudioClipPlayer({ entry }: { entry: LibraryEntry }) {
   if (!entry.audioClipPath) return null;
   return <AudioClipPlayer dataUi="vocabulary-audio-clip" durationMs={entry.audioClipDurationMs} expression={entry.expression} path={entry.audioClipPath} />;
+}
+
+export function ExampleAudioClipPlayer({ example }: { example: Example }) {
+  const path = example.audioClipPath;
+  if (!path) return null;
+  return <AudioClipControl
+    key={path}
+    dataUi="example-audio-clip"
+    durationMs={example.audioClipDurationMs}
+    idleLabel={`Play the recording of ${example.text}`}
+    playingLabel={`Stop the recording of ${example.text}`}
+    unavailableLabel="Recording unavailable"
+    resolve={() => signedClipUrl(path)}
+  />;
 }
 
 export type AudioClipRecording = { blob: Blob; durationMs: number; url: string };
@@ -311,6 +325,15 @@ export async function storeAudioClip({ durationMs, entryId, file, onUploaded }: 
     learnerId: await currentLearnerId(),
     mimeType: file.type,
   });
+  return uploadAudioClip({ file, onUploaded, path, write: 'set_vocabulary_entry_audio_clip', args: { p_audio_clip_duration_ms: durationMs, p_audio_clip_path: path, p_learning_vocabulary_entry_id: entryId } });
+}
+
+export async function storeExampleAudioClip({ durationMs, exampleId, file, onUploaded }: { durationMs: number; exampleId: string; file: Blob; onUploaded?: (path: string) => void }): Promise<AudioClipFailure | null> {
+  const path = exampleAudioClipPath({ clipId: crypto.randomUUID(), exampleId, learnerId: await currentLearnerId(), mimeType: file.type });
+  return uploadAudioClip({ file, onUploaded, path, write: 'set_example_audio_clip', args: { p_audio_clip_duration_ms: durationMs, p_audio_clip_path: path, p_example_id: exampleId } });
+}
+
+async function uploadAudioClip({ args, file, onUploaded, path, write }: { args: Record<string, unknown>; file: Blob; onUploaded?: (path: string) => void; path: string; write: string }): Promise<AudioClipFailure | null> {
   const { error: uploadError } = await supabase.storage.from(AUDIO_CLIP_BUCKET).upload(path, file, { contentType: file.type });
   if (uploadError) {
     const failure = audioClipUploadFailure(uploadError);
@@ -318,37 +341,33 @@ export async function storeAudioClip({ durationMs, entryId, file, onUploaded }: 
     return failure;
   }
   onUploaded?.(path);
-  const { error } = await supabase.rpc('set_vocabulary_entry_audio_clip', {
-    p_audio_clip_duration_ms: durationMs,
-    p_audio_clip_path: path,
-    p_learning_vocabulary_entry_id: entryId,
-  });
+  const { error } = await supabase.rpc(write, args);
   if (error) {
     const failure = audioClipMetadataFailure(error);
-    console.error(`Audio Clip metadata write failed (${failure.reason}) through set_vocabulary_entry_audio_clip`, error);
+    console.error(`Audio Clip metadata write failed (${failure.reason}) through ${write}`, error);
     await supabase.storage.from(AUDIO_CLIP_BUCKET).remove([path]);
     return failure;
   }
   return null;
 }
 
-function AudioClipRecorderStatus({ idle, recorder }: { idle: ReactNode; recorder: AudioClipRecorder }) {
+function AudioClipRecorderStatus({ idle, recorder, subject = '' }: { idle: ReactNode; recorder: AudioClipRecorder; subject?: string }) {
   const preview = recorder.preview;
   if (recorder.recording) return <span className="audio-clip-recording" role="status"><span className="audio-clip-recording-dot" aria-hidden="true" />Recording</span>;
   if (!preview) return idle;
   return <AudioClipControl
     key={preview.url}
-    dataUi="vocabulary-audio-clip-preview"
+    dataUi={subject ? 'example-audio-clip-preview' : 'vocabulary-audio-clip-preview'}
     durationMs={preview.durationMs}
-    idleLabel="Play the recording to listen back"
-    playingLabel="Stop the recording"
+    idleLabel={`Play the ${subject ? `${subject} ` : ''}recording to listen back`}
+    playingLabel={`Stop the ${subject ? `${subject} ` : ''}recording`}
     resolve={async () => preview.url}
   />;
 }
 
-function recordingUnavailableNote({ online, supported, unsupported }: { online: boolean; supported: boolean; unsupported: string }) {
+function recordingUnavailableNote({ offline = 'Recording a pronunciation needs a connection. Everything else here still works.', online, supported, unsupported }: { offline?: string; online: boolean; supported: boolean; unsupported: string }) {
   if (!supported) return unsupported;
-  if (!online) return 'Recording a pronunciation needs a connection. Everything else here still works.';
+  if (!online) return offline;
   return '';
 }
 
@@ -375,7 +394,15 @@ export function VocabularyCaptureAudioRecorder({ busy, online, recorder }: { bus
   </fieldset>;
 }
 
-export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry: LibraryEntry; online: boolean; onChange: (change: LibraryChange) => LibraryChangeHandle }) {
+function useSavedAudioClip({ change, hasClip, onChange, remove, removalWrite, removing, store }: {
+  change: (path: string | null, durationMs: number | null) => LibraryChange;
+  hasClip: boolean;
+  onChange: (change: LibraryChange) => LibraryChangeHandle;
+  remove: () => PromiseLike<{ error: unknown }>;
+  removalWrite: string;
+  removing: string;
+  store: (recording: AudioClipRecording, onUploaded: (path: string) => void) => Promise<AudioClipFailure | null>;
+}) {
   const recorder = useAudioClipRecorder({ continueHint: 'You can still edit and save this word.' });
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -386,12 +413,7 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
     setBusy(true);
     recorder.setNotice('');
     const pending: { current: LibraryChangeHandle | null } = { current: null };
-    const failure = await storeAudioClip({
-      durationMs: preview.durationMs,
-      entryId: entry.learningVocabularyEntryId,
-      file: preview.blob,
-      onUploaded: (path) => { pending.current = onChange(setEntryAudioClip(entry.learningVocabularyEntryId, path, preview.durationMs)); },
-    });
+    const failure = await store(preview, (path) => { pending.current = onChange(change(path, preview.durationMs)); });
     setBusy(false);
     if (failure) {
       pending.current?.rollback();
@@ -403,26 +425,37 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
   }
 
   async function removeRecording() {
-    if (!entry.audioClipPath) return;
+    if (!hasClip) return;
     recorder.setNotice('');
-    const pending = onChange(setEntryAudioClip(entry.learningVocabularyEntryId, null, null));
-    const removing = toast.pending('Removing the Audio Clip…');
-    const { error } = await supabase.rpc('set_vocabulary_entry_audio_clip', {
-      p_audio_clip_duration_ms: null,
-      p_audio_clip_path: null,
-      p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId,
-    });
+    const pending = onChange(change(null, null));
+    const notice = toast.pending(removing);
+    const { error } = await remove();
     if (error) {
       const failure = audioClipRemovalFailure(error);
-      console.error(`Audio Clip removal failed (${failure.reason}) through set_vocabulary_entry_audio_clip`, error);
+      console.error(`Audio Clip removal failed (${failure.reason}) through ${removalWrite}`, error);
       pending.rollback();
-      removing.error(failure.notice);
+      notice.error(failure.notice);
       return;
     }
-    removing.dismiss();
+    notice.dismiss();
     pending.settle();
   }
 
+  return { busy, keepRecording, recorder, removeRecording };
+}
+
+export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry: LibraryEntry; online: boolean; onChange: (change: LibraryChange) => LibraryChangeHandle }) {
+  const entryId = entry.learningVocabularyEntryId;
+  const { busy, keepRecording, recorder, removeRecording } = useSavedAudioClip({
+    change: (path, durationMs) => setEntryAudioClip(entryId, path, durationMs),
+    hasClip: Boolean(entry.audioClipPath),
+    onChange,
+    remove: () => supabase.rpc('set_vocabulary_entry_audio_clip', { p_audio_clip_duration_ms: null, p_audio_clip_path: null, p_learning_vocabulary_entry_id: entryId }),
+    removalWrite: 'set_vocabulary_entry_audio_clip',
+    removing: 'Removing the Audio Clip…',
+    store: (recording, onUploaded) => storeAudioClip({ durationMs: recording.durationMs, entryId, file: recording.blob, onUploaded }),
+  });
+  const preview = recorder.preview;
   const unavailable = recordingUnavailableNote({ online, supported: recorder.supported, unsupported: 'This browser cannot record audio, so this word has no pronunciation yet. Everything else here still works.' });
 
   return <fieldset className="vocabulary-audio-editor">
@@ -439,6 +472,42 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
             ? <button className="secondary-button" type="button" onClick={() => recorder.stop()}>Stop recording</button>
             : <button className="secondary-button" type="button" disabled={!recorder.supported || !online || busy} onClick={() => void recorder.start()}>{entry.audioClipPath ? 'Replace recording' : 'Record pronunciation'}</button>}
         {entry.audioClipPath && !preview && !recorder.recording && <button className="inline-button danger" type="button" disabled={busy || !online} onClick={() => void removeRecording()}>Remove recording</button>}
+      </div>
+    </div>
+    {unavailable && <p className="vocabulary-audio-note">{unavailable}</p>}
+    {recorder.notice && <p className="vocabulary-audio-note" role="status">{recorder.notice}</p>}
+  </fieldset>;
+}
+
+export function ExampleAudioClipRecorder({ example, label, online, onChange }: { example: Example; label: string; online: boolean; onChange: (change: LibraryChange) => LibraryChangeHandle }) {
+  const exampleId = example.id;
+  const hasClip = Boolean(example.audioClipPath);
+  const { busy, keepRecording, recorder, removeRecording } = useSavedAudioClip({
+    change: (path, durationMs) => setExampleAudioClip(exampleId, path, durationMs),
+    hasClip,
+    onChange,
+    remove: () => supabase.rpc('remove_example_audio_clip', { p_example_id: exampleId }),
+    removalWrite: 'remove_example_audio_clip',
+    removing: 'Removing the Example recording…',
+    store: (recording, onUploaded) => storeExampleAudioClip({ durationMs: recording.durationMs, exampleId, file: recording.blob, onUploaded }),
+  });
+  const preview = recorder.preview;
+  const unavailable = recordingUnavailableNote({ offline: 'Recording an Example needs a connection. Everything else here still works.', online, supported: recorder.supported, unsupported: 'This browser cannot record audio, so this Example has no recording. Everything else here still works.' });
+
+  return <fieldset className="vocabulary-audio-editor example-audio-editor">
+    <legend>Sentence recording</legend>
+    <div className="vocabulary-audio-row">
+      <AudioClipRecorderStatus idle={hasClip ? <ExampleAudioClipPlayer example={example} /> : <span className="vocabulary-audio-empty">No recording yet</span>} recorder={recorder} subject={label} />
+      <div className="vocabulary-audio-actions">
+        {preview
+          ? <>
+            <button className="secondary-button" type="button" aria-label={`Keep ${label} recording`} disabled={busy} onClick={() => void keepRecording()}>{busy ? 'Saving…' : 'Keep'}</button>
+            <button className="inline-button" type="button" aria-label={`Discard ${label} recording`} disabled={busy} onClick={() => recorder.discard()}>Discard</button>
+          </>
+          : recorder.recording
+            ? <button className="secondary-button" type="button" aria-label={`Stop ${label} recording`} onClick={() => recorder.stop()}>Stop</button>
+            : <button className="secondary-button" type="button" aria-label={hasClip ? `Replace ${label} recording` : `Record ${label}`} disabled={!recorder.supported || !online || busy} onClick={() => void recorder.start()}>{hasClip ? 'Replace' : 'Record'}</button>}
+        {hasClip && !preview && !recorder.recording && <button className="inline-button danger" type="button" aria-label={`Remove ${label} recording`} disabled={busy || !online} onClick={() => void removeRecording()}>Remove</button>}
       </div>
     </div>
     {unavailable && <p className="vocabulary-audio-note">{unavailable}</p>}

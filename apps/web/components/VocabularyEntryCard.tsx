@@ -5,7 +5,7 @@ import type { Collection, LibraryChange, LibraryChangeHandle, LibraryEntry } fro
 import { isOptimisticId } from '../lib/libraryChanges';
 import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
 import { SearchablePicker } from './SearchablePicker';
-import { VocabularyAudioClipPlayer, VocabularyAudioClipRecorder } from './VocabularyAudioClip';
+import { ExampleAudioClipPlayer, VocabularyAudioClipPlayer, VocabularyAudioClipRecorder } from './VocabularyAudioClip';
 
 export function VocabularyEntryCard({ entry, editor, memberCollections, otherCollections, online, offlineReason, onChangeMembership, onCreateCollection, onEdit, onMove, onDelete, onClipChange }: {
   entry: LibraryEntry;
@@ -64,7 +64,10 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
             <h4 className={entry.senses.length > 1 ? undefined : 'visually-hidden'} id={`sense-${sense.id}`}>Sense {index + 1}</h4>
             {sense.translations.map((item) => <p key={item.id}>{item.text} <span>{item.answer_language_tag}</span></p>)}
             {sense.examples.map((item) => <div className="vocabulary-sense-example" key={item.id}>
-              <p className="vocabulary-example">{item.text}</p>
+              <div className="vocabulary-example-line">
+                <p className="vocabulary-example">{item.text}</p>
+                <ExampleAudioClipPlayer example={item} />
+              </div>
               {item.translations.map((translation) => <p className="vocabulary-example-translation" key={translation.id}>{translation.text} <span>{translation.answer_language_tag}</span></p>)}
             </div>)}
           </section>)}

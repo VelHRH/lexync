@@ -5,7 +5,7 @@ import { progressStateContract, progressStateFromContract, type VocabularyProgre
 import { supabase } from './supabase';
 
 export type ExampleTranslation = { id: string; text: string; answer_language_tag: string };
-export type Example = { id: string; text: string; translations: ExampleTranslation[] };
+export type Example = { id: string; text: string; translations: ExampleTranslation[]; audioClipPath: string | null; audioClipDurationMs: number | null };
 export type Sense = { id: string; translations: Translation[]; examples: Example[] };
 export type LibraryEntry = { id: string; learningVocabularyEntryId: string; expression: string; senses: Sense[]; progressState: VocabularyProgressState | null; audioClipPath: string | null; audioClipDurationMs: number | null };
 export type Collection = { id: string; name: string; entryCount: number; eligibleSenseCount: number; canPractise: boolean };
@@ -255,7 +255,13 @@ function parseEntry(value: Record<string, unknown>): { entry: LibraryEntry; memb
       senses: records(value.senses).map((sense) => ({
         id: asText(sense.id),
         translations: parseTranslations(sense.translations),
-        examples: records(sense.examples).map((example) => ({ id: asText(example.id), text: asText(example.text), translations: parseTranslations(example.translations) })),
+        examples: records(sense.examples).map((example) => ({
+          id: asText(example.id),
+          text: asText(example.text),
+          translations: parseTranslations(example.translations),
+          audioClipPath: typeof example.audio_clip_path === 'string' ? example.audio_clip_path : null,
+          audioClipDurationMs: typeof example.audio_clip_duration_ms === 'number' ? example.audio_clip_duration_ms : null,
+        })),
       })),
     },
     memberships: (Array.isArray(value.collection_ids) ? value.collection_ids : [])

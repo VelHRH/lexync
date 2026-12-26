@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { audioClipMetadataFailure, audioClipPath, audioClipRemovalFailure, audioClipUploadFailure } from '../../apps/web/lib/audioClip';
+import { audioClipMetadataFailure, audioClipPath, audioClipRemovalFailure, audioClipUploadFailure, exampleAudioClipPath } from '../../apps/web/lib/audioClip';
 
 const learnerId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const languageId = 'a1000000-0000-0000-0000-000000000001';
 const entryId = 'a3000000-0000-0000-0000-000000000001';
+const exampleId = 'a4000000-0000-0000-0000-000000000001';
 
 async function audioClipMigration() {
   return readFile('supabase/migrations/20261026120000_vocabulary_audio_clips.sql', 'utf8');
@@ -34,6 +35,16 @@ test.describe('Audio Clip storage contract', () => {
     expect(segments[1]).toBe(languageId);
     expect(segments[2]).toBe(entryId);
     expect(segments).toHaveLength(4);
+  });
+
+  test('the path a Learner uploads an Example clip under is the path the Example and its storage policies accept', async () => {
+    const migration = await readFile('supabase/migrations/20270107120000_example_audio_clips.sql', 'utf8');
+    const path = exampleAudioClipPath({ clipId: 'clip', exampleId, learnerId, mimeType: 'audio/ogg' });
+
+    expect(migration).toContain("audio_clip_path like learner_id::text || '/examples/' || id::text || '/%'");
+    expect(migration).toContain("and (storage.foldername(name))[2] = 'examples'");
+    expect(migration).toContain("where id::text = (storage.foldername(name))[3]");
+    expect(path).toBe(`${learnerId}/examples/${exampleId}/clip.ogg`);
   });
 
   test('every recordable media type lands on a media type the bucket allows', async () => {
