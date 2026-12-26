@@ -51,18 +51,6 @@ function parseCandidates(value: unknown): SearchablePickerOption[] {
   });
 }
 
-async function removeEntryRemotely(entry: LibraryEntry): Promise<{ error: { message: string } | null }> {
-  if (entry.audioClipPath) {
-    const { count, error: countError } = await supabase.from('vocabulary_entries').select('id', { count: 'exact', head: true }).eq('learning_vocabulary_entry_id', entry.learningVocabularyEntryId);
-    if (countError) return { error: countError };
-    if ((count ?? 0) <= 1) {
-      const { error: clipError } = await supabase.storage.from('vocabulary-audio-clips').remove([entry.audioClipPath]);
-      if (clipError) return { error: clipError };
-    }
-  }
-  return supabase.rpc('delete_vocabulary_entry', { p_vocabulary_entry_id: entry.id });
-}
-
 export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, languageLabel }: { activeLessonId: string | null; onEntriesChanged: () => Promise<void>; language: LearningLanguage; languageLabel: string }) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -233,7 +221,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
     setNotice('');
     setDraft(null);
     const deleting = toast.pending(`Deleting “${entry.expression}”…`);
-    const { error } = await mutateLibrary(language.id, removeEntry(entry.id), () => removeEntryRemotely(entry));
+    const { error } = await mutateLibrary(language.id, removeEntry(entry.id), () => supabase.rpc('delete_vocabulary_entry', { p_vocabulary_entry_id: entry.id }));
     if (error) deleting.error(`Vocabulary Entry could not be deleted. ${error.message}`);
     else {
       deleting.dismiss();
@@ -339,9 +327,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
   async function deleteLibrary(library: LibrarySummary) {
     const { data, error } = await supabase.rpc('delete_library', { p_library_id: library.id });
     if (error) return `The Library could not be deleted. ${error.message}`;
-    const result = data as { deleted_entry_count?: number; released_audio_clip_paths?: string[] } | null;
-    const clipPaths = result?.released_audio_clip_paths ?? [];
-    if (clipPaths.length) void supabase.storage.from('vocabulary-audio-clips').remove(clipPaths);
+    const result = data as { deleted_entry_count?: number } | null;
     changeLibrary(language.id, removeLibrary(library.id)).settle();
     router.replace('/library');
     const deletedCount = result?.deleted_entry_count ?? library.entryCount;
