@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createGenerationProvider, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
 import { authenticatedClient } from '../../../../../lib/learning-materials/server';
-import { attachThemeAudioClips } from '../../../../../lib/themes/audio';
+import { synthesiseThemeAudioClips } from '../../../../../lib/themes/audio';
 import {
   claimThemeGeneration,
   logThemeFailure,
@@ -194,7 +194,7 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   try {
-    await attachThemeAudioClips({
+    await synthesiseThemeAudioClips({
       client,
       learnerId: user.id,
       learningLanguageId: plan.learningLanguageId,
