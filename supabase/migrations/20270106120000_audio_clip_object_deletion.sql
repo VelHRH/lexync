@@ -101,6 +101,15 @@ security definer
 set search_path = ''
 as $$
 begin
+  if not exists (
+    select 1
+    from public.audio_clip_object_deletions
+    where path = new.path
+      and request_id is null
+  ) then
+    return null;
+  end if;
+
   perform public.request_audio_clip_object_deletions(array(
     select path
     from public.audio_clip_object_deletions
@@ -127,14 +136,9 @@ as $$
 begin
   delete from public.audio_clip_object_deletions
   where request_id is null
-    and path in (select audio_clip_path from new_entries where audio_clip_path is not null);
+    and path = new.audio_clip_path;
 
-  perform public.queue_audio_clip_object_deletions(array(
-    select old_entries.audio_clip_path
-    from old_entries
-    join new_entries on new_entries.id = old_entries.id
-    where old_entries.audio_clip_path is distinct from new_entries.audio_clip_path
-  ));
+  perform public.queue_audio_clip_object_deletions(array[old.audio_clip_path]);
   return null;
 end;
 $$;
@@ -142,9 +146,10 @@ $$;
 revoke all on function public.queue_replaced_audio_clip_objects() from public, anon, authenticated;
 
 create trigger queue_replaced_audio_clip_objects
-after update on public.learning_vocabulary_entries
-referencing old table as old_entries new table as new_entries
-for each statement execute function public.queue_replaced_audio_clip_objects();
+after update of audio_clip_path on public.learning_vocabulary_entries
+for each row
+when (old.audio_clip_path is distinct from new.audio_clip_path)
+execute function public.queue_replaced_audio_clip_objects();
 
 create or replace function public.queue_deleted_audio_clip_objects()
 returns trigger
