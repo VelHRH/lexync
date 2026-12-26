@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { grantThemeAccess } from './support/database';
 import { composeTheme, discardLesson, registerThemeLearner, signIn, themeComposer, themePlan, themeState } from './support/themes';
 
 function lessonQuestion(page: Page) {
@@ -221,21 +222,41 @@ test.describe('web Theme', () => {
     await expect(themeComposer(page).getByLabel('What do you want to practise?')).toHaveValue('English through the songs of Nirvana');
   });
 
-  test('shows a Learner without Theme Access that Themes are a paid feature', async ({ page, request }) => {
-    const learner = await registerThemeLearner('theme-no-access', { access: false });
+  test('a Learner without Theme Access creates one Theme a day and continues it review-only until Theme Access is granted', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const learner = await registerThemeLearner('theme-free', { access: false });
     await signIn(page, learner.account);
-    await expect(themeComposer(page).getByRole('heading', { name: 'Themes are a paid feature' })).toBeVisible();
-    await expect(themeComposer(page).getByLabel('What do you want to practise?')).toHaveCount(0);
-    await expect(themeComposer(page).getByRole('link', { name: 'Start a Vocabulary Lesson' })).toBeVisible();
+    await composeTheme(page, 'travelling by train');
+
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(lessonQuestion(page)).toBeVisible();
+    const created = await themeState(learner.client);
+    expect(created.themes).toHaveLength(1);
+    const [theme] = created.themes;
+    const { count: senses, error: sensesError } = await learner.client.from('learning_vocabulary_entries').select('id', { count: 'exact', head: true }).eq('library_id', theme.library_id);
+    if (sensesError) throw sensesError;
+    expect(senses).toBeGreaterThanOrEqual(8);
+    expect(created.lessons).toEqual([expect.objectContaining({ status: 'active', library_id: theme.library_id })]);
+    await discardLesson(learner, created.lessons[0].id);
 
     const { data: session } = await learner.client.auth.getSession();
-    const response = await request.post('/api/themes', {
-      headers: { Authorization: `Bearer ${session.session?.access_token}` },
-      data: { learningLanguageId: learner.learningLanguageId, description: 'travel' },
-    });
-    expect(response.status()).toBe(403);
-    expect(await response.json()).toEqual({ error: 'Themes are a paid feature. Theme Access is required.', themeAccessRequired: true });
-    expect((await themeState(learner.client)).themes).toEqual([]);
+    const continueTheme = () => request.post(`/api/themes/${theme.id}/lessons`, { headers: { Authorization: `Bearer ${session.session?.access_token}` } });
+    const reviewing = await continueTheme();
+    expect(await reviewing.json()).toMatchObject({ reviewOnly: true, themeAccessRequired: true });
+    const reviewed = await themeState(learner.client);
+    expect(reviewed.themes[0].source_position).toEqual(theme.source_position);
+    await discardLesson(learner, reviewed.lessons.find((lesson) => lesson.status === 'active')!.id);
+
+    await page.goto('/');
+    await composeTheme(page, 'cooking at home');
+    await expect(themeComposer(page).locator('[data-ui="theme-failure"]')).toContainText(/You reached today’s limit for new Themes\. Your next new Theme can start \w+ at /);
+    await expect(themeComposer(page).locator('[data-ui="theme-retry"]')).toHaveCount(0);
+    expect((await themeState(learner.client)).themes).toHaveLength(1);
+
+    grantThemeAccess(learner.userId);
+    const continued = await continueTheme();
+    expect(await continued.json()).toMatchObject({ reviewOnly: false });
+    expect((await themeState(learner.client)).themes[0].source_position).toMatchObject({ step: 2 });
   });
 
   test('asks to finish the Lesson in progress before starting a Theme', async ({ page }) => {

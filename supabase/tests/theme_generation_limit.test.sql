@@ -75,10 +75,10 @@ select throws_ok(
 
 select set_config('request.jwt.claim.sub', '32300000-0000-0000-0000-000000000002', true);
 
-select throws_ok(
-  $$ select public.claim_theme_generation() $$,
-  'Themes are a paid feature. Theme Access is required.',
-  'a Learner without Theme Access cannot claim a Theme generation'
+select is(
+  (public.claim_theme_generation() -> 'claimed'),
+  'true'::jsonb,
+  'a Learner without Theme Access claims a Theme generation for a first Theme Lesson'
 );
 
 select * from finish();

@@ -1,17 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase } from '../lib/supabase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { CompanionLoader } from './Companion';
 import { LessonInProgressActions } from './LessonInProgressActions';
-import { newWordsReturnText } from '../lib/themes/notice';
+import { newWordsReturnText, nextThemeText } from '../lib/themes/notice';
 
 type Artist = { id: string; name: string };
 type ArtistPlan = { sourceKind: 'music_artist'; name: string; summary: string; artists: Artist[] };
-type ThemeResponse = { plan?: ArtistPlan; lesson?: { id: string }; error?: unknown; retryable?: boolean; themeAccessRequired?: boolean; lessonInProgress?: boolean; newWordsReturnAt?: unknown };
+type ThemeResponse = { plan?: ArtistPlan; lesson?: { id: string }; error?: unknown; retryable?: boolean; lessonInProgress?: boolean; newWordsReturnAt?: unknown; newThemeAllowedAt?: unknown };
 type Step = 'describe' | 'building' | 'plan';
 type Failure = { message: string; retry: boolean };
 
@@ -21,7 +20,6 @@ export function ThemeComposer({ accessToken, learningLanguageId, activeLessonId,
   const online = useOnlineStatus();
   const router = useRouter();
   const fieldId = useId();
-  const [access, setAccess] = useState<boolean | null>(null);
   const [step, setStep] = useState<Step>('describe');
   const [description, setDescription] = useState('');
   const [plan, setPlan] = useState<ArtistPlan | null>(null);
@@ -29,18 +27,10 @@ export function ThemeComposer({ accessToken, learningLanguageId, activeLessonId,
   const [failure, setFailure] = useState<Failure | null>(null);
   const requestId = useRef(0);
 
-  useEffect(() => {
-    let active = true;
-    void supabase.rpc('has_theme_access').then(({ data, error }) => {
-      if (active) setAccess(!error && data === true);
-    });
-    return () => { active = false; };
-  }, []);
-
   function failureFrom(payload: ThemeResponse): Failure {
-    if (payload.themeAccessRequired) setAccess(false);
     if (payload.lessonInProgress) onLessonCreated();
     const message = typeof payload.error === 'string' && payload.error.trim() ? payload.error : fallbackError;
+    if (typeof payload.newThemeAllowedAt === 'string') return { message: `${message} ${nextThemeText(payload.newThemeAllowedAt)}`, retry: false };
     if (typeof payload.newWordsReturnAt === 'string') return { message: `${message} ${newWordsReturnText(payload.newWordsReturnAt)}`, retry: false };
     return { message, retry: payload.retryable === true };
   }
@@ -114,21 +104,18 @@ export function ThemeComposer({ accessToken, learningLanguageId, activeLessonId,
 
   const vocabularyLessonLink = <Link className="secondary-button composer-alternative" data-ui="front-door-vocabulary-lesson" href="/lessons/vocabulary" aria-disabled={!vocabularyLessonAvailable || undefined} tabIndex={vocabularyLessonAvailable ? undefined : -1}>Start a Vocabulary Lesson</Link>;
 
-  const heading = access === false ? 'Themes are a paid feature'
-    : activeLessonId ? 'Finish your Lesson first'
+  const heading = activeLessonId ? 'Finish your Lesson first'
     : step === 'plan' ? 'Which artist do you mean?'
     : 'What do you want to practise?';
 
   return <section className="dynamic-lesson-request" data-ui="theme-composer" aria-labelledby={`${fieldId}-heading`} aria-busy={step === 'building' || undefined}>
     <div className="dynamic-lesson-request-heading">
       <h2 id={`${fieldId}-heading`}>{heading}</h2>
-      {access === false ? <p>A Theme builds a Library around what you want to practise and keeps it growing with new words before every Lesson. Theme Access is not part of your account yet.</p>
-        : activeLessonId ? <p>Lexync keeps one Lesson at a time, so this one is waiting for you before a new Theme can start.</p>
+      {activeLessonId ? <p>Lexync keeps one Lesson at a time, so this one is waiting for you before a new Theme can start.</p>
         : step === 'plan' && plan ? <p>Several artists match “{description.trim()}”. Choose the one whose songs you want to learn through.</p>
         : null}
     </div>
-    {access === false ? <div className="theme-access-required" data-ui="theme-access-required">{vocabularyLessonLink}</div>
-    : activeLessonId ? <div className="dynamic-lesson-blocked" data-ui="theme-blocked">
+    {activeLessonId ? <div className="dynamic-lesson-blocked" data-ui="theme-blocked">
       <p role="status">You have a Lesson in progress.</p>
       <LessonInProgressActions lessonId={activeLessonId} onDiscard={() => onDiscardLesson(activeLessonId)} />
     </div>
@@ -163,16 +150,16 @@ export function ThemeComposer({ accessToken, learningLanguageId, activeLessonId,
     : <form className="dynamic-lesson-request-form" onSubmit={submitDescription}>
       <div className="composer">
         <label className="visually-hidden" htmlFor={`${fieldId}-description`}>What do you want to practise?</label>
-        <textarea id={`${fieldId}-description`} placeholder="I want to practise ordering food in a café…" rows={2} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} disabled={!online || access === null} />
-        <button className="composer-send" type="submit" aria-label="Start Theme" disabled={!online || access === null || !description.trim()}>
+        <textarea id={`${fieldId}-description`} placeholder="I want to practise ordering food in a café…" rows={2} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} disabled={!online} />
+        <button className="composer-send" type="submit" aria-label="Start Theme" disabled={!online || !description.trim()}>
           <span aria-hidden="true">↑</span>
         </button>
       </div>
       <p className="composer-or" aria-hidden="true">or</p>
       {vocabularyLessonLink}
     </form>}
-    {access !== false && !activeLessonId && step === 'describe' && !online && <p className="form-notice" role="status">You are offline. Starting a Theme requires a connection.</p>}
-    {failure && access !== false && !activeLessonId && step !== 'building' && <div className="dynamic-lesson-failure form-notice error" data-ui="theme-failure">
+    {!activeLessonId && step === 'describe' && !online && <p className="form-notice" role="status">You are offline. Starting a Theme requires a connection.</p>}
+    {failure && !activeLessonId && step !== 'building' && <div className="dynamic-lesson-failure form-notice error" data-ui="theme-failure">
       <p role="alert">{failure.message}</p>
       {failure.retry && <button className="secondary-button" type="button" data-ui="theme-retry" disabled={!online} onClick={retry}>Try again</button>}
     </div>}

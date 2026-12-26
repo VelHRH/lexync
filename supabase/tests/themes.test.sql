@@ -169,18 +169,16 @@ select public.create_learning_language('es');
 select is(public.has_theme_access(), false, 'a Learner without Theme Access does not have it');
 select is((select count(*) from public.themes), 0::bigint, 'a Learner cannot read another Learner''s Theme');
 
-select throws_ok(
+select lives_ok(
   format(
     $$select public.create_theme(%L, 'travel', 'Travel', 'general_topic', '{"subtopic":"Airports"}', %L)$$,
     (select id from public.learning_languages where learner_id = auth.uid()),
     (select entries from theme_entries)
   ),
-  'P0001',
-  'Themes are a paid feature. Theme Access is required.',
-  'a Learner without Theme Access cannot create a Theme'
+  'a Learner without Theme Access creates a Theme'
 );
 
-select is((select count(*) from public.libraries where learner_id = auth.uid()), 0::bigint, 'a refused Theme creates no Library');
+select is((select count(*) from public.libraries where learner_id = auth.uid()), 1::bigint, 'a Theme created without Theme Access owns its Library');
 
 select set_config('request.jwt.claim.sub', 'c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3', true);
 select public.discard_lesson(((select payload from created) -> 'lesson' ->> 'id')::uuid);

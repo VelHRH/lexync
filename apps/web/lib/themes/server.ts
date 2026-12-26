@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { GenerationProviderError } from '../dynamic-lessons/generation';
 import { safeGenerationBusyError } from '../dynamic-lessons/server';
-import { themeDailyLimitError } from './notice';
+import { themeDailyLimitError, themeDailyNewThemeError } from './notice';
 
 export const safeThemeAuthError = 'Please sign in to create a Theme.';
 export const themeAccessRequiredError = 'Themes are a paid feature. Theme Access is required.';
@@ -52,14 +52,22 @@ export async function themeGenerationRefusal(client: SupabaseClient): Promise<Re
   try {
     claim = await claimThemeGeneration(client);
   } catch (error) {
-    if (error && typeof error === 'object' && 'message' in error && error.message === themeAccessRequiredError) {
-      return Response.json({ error: themeAccessRequiredError, themeAccessRequired: true }, { status: 403 });
-    }
     logThemeFailure('Theme generation claim', error);
     return Response.json({ error: themeRequestError, retryable: true }, { status: 500 });
   }
   if (claim.claimed) return null;
   return Response.json({ error: themeDailyLimitError, dailyLimitReached: true, newWordsReturnAt: claim.newWordsReturnAt }, { status: 429 });
+}
+
+export async function newThemeRefusal(client: SupabaseClient): Promise<Response | null> {
+  const { data, error } = await client.rpc('new_theme_allowance');
+  const allowance = data as { allowed?: unknown; newThemeAllowedAt?: unknown } | null;
+  if (!error && allowance?.allowed === true) return null;
+  if (!error && allowance?.allowed === false && typeof allowance.newThemeAllowedAt === 'string') {
+    return Response.json({ error: themeDailyNewThemeError, newThemeLimitReached: true, newThemeAllowedAt: allowance.newThemeAllowedAt }, { status: 429 });
+  }
+  logThemeFailure('new Theme allowance', error ?? 'no allowance returned');
+  return Response.json({ error: themeRequestError, retryable: true }, { status: 500 });
 }
 
 export async function readThemeRequest(request: Request): Promise<Record<string, unknown> | null> {
@@ -72,13 +80,6 @@ export async function readThemeRequest(request: Request): Promise<Record<string,
 }
 
 export async function themeLanguageContext(client: SupabaseClient, learnerId: string, learningLanguageId: string): Promise<ThemeLanguageContext | Response> {
-  const { data: access, error: accessError } = await client.rpc('has_theme_access');
-  if (accessError) {
-    logThemeFailure('Theme Access lookup', accessError);
-    return Response.json({ error: themeRequestError, retryable: true }, { status: 500 });
-  }
-  if (access !== true) return Response.json({ error: themeAccessRequiredError, themeAccessRequired: true }, { status: 403 });
-
   const { data: learningLanguage, error: learningLanguageError } = await client
     .from('learning_languages')
     .select('id,language_tag')
