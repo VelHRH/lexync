@@ -37,6 +37,12 @@ async function themeExamples(learner: Awaited<ReturnType<typeof registerThemeLea
   return data as { text: string; audio_clip_path: string | null; audio_clip_duration_ms: number | null }[];
 }
 
+async function themeGenerationCount(learner: Awaited<ReturnType<typeof registerThemeLearner>>) {
+  const { count, error } = await learner.client.from('theme_generations').select('*', { count: 'exact', head: true });
+  if (error) throw error;
+  return count;
+}
+
 function recording(requests: SpeechRequest[]): SpeechProvider {
   const inner = new DeterministicSpeechProvider();
   return {
@@ -142,6 +148,7 @@ test.describe('Theme Example Audio Clips', () => {
   test('every Example a Theme generates receives a stored synthesised Audio Clip', async () => {
     const { learner, theme } = await learnerWithTheme('theme-example-audio');
     const requests: SpeechRequest[] = [];
+    const generationsBefore = await themeGenerationCount(learner);
 
     const attached = await attachThemeExampleAudioClips({
       client: learner.client,
@@ -152,6 +159,7 @@ test.describe('Theme Example Audio Clips', () => {
     });
 
     expect(attached).toBe(expressions.length);
+    expect(await themeGenerationCount(learner)).toBe(generationsBefore);
     expect(requests.map((request) => request.text).sort()).toEqual(expressions.map((expression) => `Una frase con ${expression}.`).sort());
     expect(requests.every((request) => request.style === 'sentence' && request.languageTag === 'es')).toBe(true);
     const examples = await themeExamples(learner);

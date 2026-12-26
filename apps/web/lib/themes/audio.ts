@@ -86,3 +86,7 @@ export async function attachThemeExampleAudioClips(request: ThemeExampleAudioCli
     return 0;
   }
 }
+
+export async function synthesiseThemeAudioClips(request: ThemeAudioClipsRequest): Promise<void> {
+  await Promise.all([attachThemeAudioClips(request), attachThemeExampleAudioClips(request)]);
+}

@@ -79,7 +79,7 @@ begin
     $new$  perform set_config('lexync.synthesising_theme_id', '', true);
 
   lesson := public.start_or_resume_vocabulary_lesson(p_learning_language_id, null, created_library_id);$new$);
-  if (length(patched) - length(replace(patched, 'lexync.synthesising_theme_id', ''))) / length('lexync.synthesising_theme_id') <> 2 then
+  if regexp_count(patched, 'lexync\.synthesising_theme_id') <> 2 then
     raise exception 'create_theme could not be patched for Example synthesis.';
   end if;
   execute patched;
@@ -97,7 +97,7 @@ begin
 
     update public.themes
     set source_position = p_source_position,$new$);
-  if (length(patched) - length(replace(patched, 'lexync.synthesising_theme_id', ''))) / length('lexync.synthesising_theme_id') <> 2 then
+  if regexp_count(patched, 'lexync\.synthesising_theme_id') <> 2 then
     raise exception 'continue_theme could not be patched for Example synthesis.';
   end if;
   execute patched;
