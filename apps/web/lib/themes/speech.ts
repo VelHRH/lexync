@@ -6,6 +6,12 @@ export const GEMINI_SPEECH_VOICE = 'Kore';
 export type SpeechRequest = {
   text: string;
   languageTag: string;
+  style: 'expression' | 'sentence';
+};
+
+const speechStyles: Record<SpeechRequest['style'], string> = {
+  expression: 'saying one word or phrase clearly at a natural pace',
+  sentence: 'reading one sentence aloud clearly at a natural pace, speaking it rather than singing it',
 };
 
 export type SynthesizedSpeech = {
@@ -84,7 +90,7 @@ export class GeminiSpeechProvider implements SpeechProvider {
     this.apiKey = apiKey;
   }
 
-  async synthesize({ text, languageTag }: SpeechRequest): Promise<SynthesizedSpeech> {
+  async synthesize({ text, languageTag, style }: SpeechRequest): Promise<SynthesizedSpeech> {
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_SPEECH_MODEL}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
@@ -92,7 +98,7 @@ export class GeminiSpeechProvider implements SpeechProvider {
       body: JSON.stringify({
         contents: [{
           role: 'user',
-          parts: [{ text, speech_metadata: { style: `a native ${languageName(languageTag)} speaker saying one word or phrase clearly at a natural pace` } }],
+          parts: [{ text, speech_metadata: { style: `a native ${languageName(languageTag)} speaker ${speechStyles[style]}` } }],
         }],
         generationConfig: {
           responseModalities: ['AUDIO'],

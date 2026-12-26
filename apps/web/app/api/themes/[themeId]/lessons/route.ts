@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createGenerationProvider, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
 import { authenticatedClient } from '../../../../../lib/learning-materials/server';
-import { attachThemeAudioClips } from '../../../../../lib/themes/audio';
+import { attachThemeAudioClips, attachThemeExampleAudioClips } from '../../../../../lib/themes/audio';
 import {
   claimThemeGeneration,
   logThemeFailure,
@@ -194,15 +194,19 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   try {
-    await attachThemeAudioClips({
-      client,
-      learnerId: user.id,
-      learningLanguageId: plan.learningLanguageId,
-      learningLanguageTag: languageContext.learningLanguageTag,
-      themeId,
-      libraryId: plan.libraryId,
-      provider: createSpeechProvider(),
-    });
+    const provider = createSpeechProvider();
+    await Promise.all([
+      attachThemeAudioClips({
+        client,
+        learnerId: user.id,
+        learningLanguageId: plan.learningLanguageId,
+        learningLanguageTag: languageContext.learningLanguageTag,
+        themeId,
+        libraryId: plan.libraryId,
+        provider,
+      }),
+      attachThemeExampleAudioClips({ client, learnerId: user.id, learningLanguageTag: languageContext.learningLanguageTag, themeId, provider }),
+    ]);
   } catch (error) {
     logThemeFailure('Audio Clips', error);
   }

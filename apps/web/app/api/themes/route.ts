@@ -1,7 +1,7 @@
 import { createGenerationProvider, type GenerationProvider, type ThemeSenseCandidate, type ThemeSourceKind } from '../../../lib/dynamic-lessons/generation';
 import { createEmbeddingProvider } from '../../../lib/learning-materials/embeddings';
 import { authenticatedClient } from '../../../lib/learning-materials/server';
-import { attachThemeAudioClips } from '../../../lib/themes/audio';
+import { attachThemeAudioClips, attachThemeExampleAudioClips } from '../../../lib/themes/audio';
 import {
   themeGenerationRefusal,
   FIRST_THEME_LESSON_MAX_SENSES,
@@ -202,15 +202,19 @@ export async function POST(request: Request) {
 
   const created = data as { theme: { id: string; name: string; libraryId: string }; lesson: { id: string; source: string; status: string } };
   try {
-    await attachThemeAudioClips({
-      client,
-      learnerId: user.id,
-      learningLanguageId,
-      learningLanguageTag: context.learningLanguageTag,
-      themeId: created.theme.id,
-      libraryId: created.theme.libraryId,
-      provider: createSpeechProvider(),
-    });
+    const provider = createSpeechProvider();
+    await Promise.all([
+      attachThemeAudioClips({
+        client,
+        learnerId: user.id,
+        learningLanguageId,
+        learningLanguageTag: context.learningLanguageTag,
+        themeId: created.theme.id,
+        libraryId: created.theme.libraryId,
+        provider,
+      }),
+      attachThemeExampleAudioClips({ client, learnerId: user.id, learningLanguageTag: context.learningLanguageTag, themeId: created.theme.id, provider }),
+    ]);
   } catch (error) {
     logThemeFailure('Audio Clips', error);
   }
