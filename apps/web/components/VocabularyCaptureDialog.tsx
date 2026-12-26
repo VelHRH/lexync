@@ -123,7 +123,7 @@ export function VocabularyCaptureDialog({ draft, language, onCaptureStarted, onC
     const existing = await currentAudioClip(entryId);
     if ('failure' in existing) return existing.failure.notice;
     if (existing.path) return `“${capturedExpression}” already had a pronunciation, so this recording was not kept. Replace it from the Library.`;
-    const failure = await storeAudioClip({ durationMs: preview.durationMs, entryId, file: preview.blob, previousPath: null });
+    const failure = await storeAudioClip({ durationMs: preview.durationMs, entryId, file: preview.blob });
     return failure ? failure.notice : '';
   }
 

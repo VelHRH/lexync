@@ -23,6 +23,32 @@ if (!values.API_URL || !publishableKey) {
   throw new Error('Local Supabase API_URL and publishable key are unavailable.');
 }
 
+const storageKey = values.SECRET_KEY ?? values.SERVICE_ROLE_KEY;
+
+if (values.DB_URL && storageKey) {
+  const vault = spawnSync('psql', [
+    values.DB_URL,
+    '--no-psqlrc',
+    '--quiet',
+    '--set', 'ON_ERROR_STOP=1',
+    '--set', 'project_url=http://kong:8000',
+    '--set', `secret_key=${storageKey}`,
+  ], {
+    encoding: 'utf8',
+    input: [
+      "select vault.update_secret(id, :'project_url') from vault.secrets where name = 'project_url';",
+      "select vault.create_secret(:'project_url', 'project_url') where not exists (select 1 from vault.secrets where name = 'project_url');",
+      "select vault.update_secret(id, :'secret_key') from vault.secrets where name = 'secret_key';",
+      "select vault.create_secret(:'secret_key', 'secret_key') where not exists (select 1 from vault.secrets where name = 'secret_key');",
+    ].join('\n'),
+  });
+
+  if (vault.status !== 0) {
+    process.stderr.write(vault.stderr);
+    process.exit(vault.status ?? 1);
+  }
+}
+
 const [command, ...args] = process.argv.slice(2);
 
 if (!command) {

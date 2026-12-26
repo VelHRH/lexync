@@ -19,6 +19,15 @@ Set these secrets. The push workflow reads them from the protected `supabase-mig
 
 Add the authorized reviewer to the `supabase-migrations` environment's required reviewers, so a dispatched push waits for a deliberate approval instead of applying DDL the moment it starts. Leave `prevent self-review` off while one person maintains this repository, exactly as the `chrome-web-store` environment does: with a single reviewer it would make every push unapprovable. Turn it on once a second maintainer can approve.
 
+The database deletes replaced and removed Audio Clip files through the Storage API, so the deployed project's Vault needs two secrets. Create them once in the SQL editor, never in a migration, because a migration would put the key in the repository:
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+select vault.create_secret('<secret key>', 'secret_key');
+```
+
+Use a secret key (`sb_secret_…`) or the legacy `service_role` key. Until both secrets exist, deletions wait in `public.audio_clip_object_deletions`, and the `drain-audio-clip-object-deletions` cron job sends them once the secrets are added. `scripts/with-local-supabase.mjs` writes the same secrets into the local stack.
+
 Pull requests from forks receive no secrets, so the drift check fails closed on them by design; push migrations and run CI from a branch in this repository.
 
 ## Pushing migrations
