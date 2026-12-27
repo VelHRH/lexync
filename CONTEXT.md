@@ -58,7 +58,7 @@ How far generation has reached in a Theme Source, such as the current subtopic o
 
 ## Theme Access
 
-The per-account flag that allows a Learner to create Themes and generate content for them, and to get Dynamic Lessons built from the web when their Learning Materials do not cover a Practice Request. The owner sets it directly; there is no payment flow. A Learner without Theme Access sees that Themes are a paid feature. A Learner who loses it keeps every Theme and its Library: continuing a Theme starts a review-only Lesson over its Library with ordinary pauses, says that new words need Theme Access, and leaves the Source Position put, so restoring access resumes generation from where it stopped.
+The per-account flag that allows a Learner to create Themes and generate content for them, and to get Dynamic Lessons built from the web when their Learning Materials do not cover a Practice Request. It is the future paid tier and also lifts the Example Recording Limit. The owner sets it directly; there is no payment flow yet. A Learner without Theme Access sees that Themes are a paid feature. A Learner who loses it keeps every Theme and its Library: continuing a Theme starts a review-only Lesson over its Library with ordinary pauses, says that new words need Theme Access, and leaves the Source Position put, so restoring access resumes generation from where it stopped.
 
 ## Theme Generation Limit
 
@@ -167,6 +167,10 @@ A Learner's rendering of one Example's sentence in exactly one Answer Language. 
 ## Audio Clip
 
 Optional audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced, or for one Example, saying its whole sentence. It is private unless it belongs to a Published Library. A Vocabulary Entry or an Example has at most one Audio Clip, and may have none; Example clips are recorded in the web app only. Vocabulary Entries generated for a Theme receive a synthesised Audio Clip when they have none, and so does every Example a Theme generates, a song's lyric line included, spoken rather than sung; a clip that cannot be synthesised is simply missing. An Example is synthesised only once, when the Theme generates it, so an Example generated earlier or one whose clip the Learner removed never receives one. The Learner may replace or remove it at any time; apart from a Library Copy following its author's clips and a Theme's synthesised clips, nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
+
+## Example Recording Limit
+
+The configurable number of Examples a Learner without Theme Access may record per Recording Period, 30 by default. Recording Periods are consecutive 30-day spans, measured as exact moments rather than calendar days, from the later of sign-up and the latest loss of Theme Access, which the account records. Each Example counts once per period however many times it is recorded, removed and recorded again, or re-recorded after a text edit; replacing a synthesised clip counts like any other recording. Recordings made with Theme Access, synthesised clips, and clips a Library Copy follows never count. The editor shows how many recordings are left. Over the limit, a new Example recording is refused with a message saying when recording comes back; existing clips keep playing, removing is always allowed, and re-recording an Example already counted this period still works. Word recordings are never limited.
 
 ## Card
 
