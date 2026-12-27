@@ -739,7 +739,11 @@ function buildThemePlanPrompt(request: ThemePlanRequest): string {
   ].join('\n\n');
 }
 
-function buildSongLyricsPrompt(request: SongLyricsRequest): string {
+function buildSongLyricsSearchPrompt(request: SongLyricsRequest): string {
+  return `Find the lyrics of "${request.track}" by ${request.artist} (from ${request.album}) on the web and return them line by line.`;
+}
+
+function buildSongLyricsLinesPrompt(request: SongLyricsRequest, lyrics: string): string {
   const learningLanguage = `${languageName(request.learningLanguageTag)} (${request.learningLanguageTag})`;
   const answerLanguage = `${languageName(request.answerLanguageTag)} (${request.answerLanguageTag})`;
   const avoided = request.avoidExpressions.slice(0, THEME_TOP_UP_AVOID_LIMIT);
@@ -748,17 +752,17 @@ function buildSongLyricsPrompt(request: SongLyricsRequest): string {
     `Answer Language: ${answerLanguage}`,
     `Artist: ${request.artist}`,
     `Song: ${request.track} (from ${request.album})`,
-    'Search the web for a page that publishes the lyrics of this song, and return the lyrics line by line in the order they are sung.',
+    'Return the lyrics below line by line in the order they are sung.',
     [
       'Rules every line must satisfy:',
-      '- Take lines only from a lyrics page you found with search. If no search result holds the lyrics of this song, return no lines.',
-      '- Never write lyrics from memory, never complete missing lines, and never invent lines.',
-      '- text is one lyric line exactly as published.',
+      '- Take lines only from the lyrics below. Never add, complete or invent lines.',
+      '- text is one lyric line exactly as written below.',
       `- translation translates text into ${answerLanguage}.`,
       `- expression is one useful word or short phrase in ${learningLanguage} that appears in text exactly as written, is none of the known expressions listed below, and differs from the expression of every other line; it is an empty string when the line has none.`,
       `- expressionTranslation is the meaning of expression in ${answerLanguage} as used in the line, or an empty string when expression is empty.`,
     ].join('\n'),
     `Known expressions: ${avoided.length ? avoided.join(', ') : 'none'}`,
+    `Lyrics:\n${lyrics}`,
   ].join('\n\n');
 }
 
@@ -923,9 +927,9 @@ export class GeminiGenerationProvider implements GenerationProvider {
   private readonly chatModel: ChatGoogleGenerativeAI;
   private readonly client: GoogleGenAI;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, client: GoogleGenAI = new GoogleGenAI({ apiKey })) {
     this.chatModel = new ChatGoogleGenerativeAI({ apiKey, model: GEMINI_GENERATION_MODEL, maxRetries: 2 });
-    this.client = new GoogleGenAI({ apiKey });
+    this.client = client;
   }
 
   async generateWebLessonQuestions(request: WebDynamicLessonGenerationRequest): Promise<DynamicLessonQuestionCandidate[]> {
@@ -1039,17 +1043,29 @@ export class GeminiGenerationProvider implements GenerationProvider {
   }
 
   async findSongLyrics(request: SongLyricsRequest): Promise<SongLyricsCandidate> {
-    let response: Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>;
+    let found: Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>;
     try {
-      response = await this.client.models.generateContent({
+      found = await this.client.models.generateContent({
         model: GEMINI_GENERATION_MODEL,
-        contents: buildSongLyricsPrompt(request),
-        config: { tools: [{ googleSearch: {} }], responseMimeType: 'application/json', responseJsonSchema: SONG_LYRICS_JSON_SCHEMA },
+        contents: buildSongLyricsSearchPrompt(request),
+        config: { tools: [{ googleSearch: {} }] },
       });
     } catch (error) {
       throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not find the song lyrics.', { cause: error });
     }
-    const sources = (response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []).flatMap((chunk) => chunk.web?.uri ? [chunk.web.uri] : []);
+    const sources = (found.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []).flatMap((chunk) => chunk.web?.uri ? [chunk.web.uri] : []);
+    const lyrics = found.text?.trim() ?? '';
+    if (!sources.length || !lyrics) return { sources, lines: [] };
+    let response: Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>;
+    try {
+      response = await this.client.models.generateContent({
+        model: GEMINI_GENERATION_MODEL,
+        contents: buildSongLyricsLinesPrompt(request, lyrics),
+        config: { responseMimeType: 'application/json', responseJsonSchema: SONG_LYRICS_JSON_SCHEMA },
+      });
+    } catch (error) {
+      throw new GenerationProviderError(classifyGenerationFailure(error), 'The generation provider could not find the song lyrics.', { cause: error });
+    }
     let parsed: { lines?: SongLyricLineCandidate[] };
     try {
       parsed = JSON.parse(response.text ?? '') as { lines?: SongLyricLineCandidate[] };
