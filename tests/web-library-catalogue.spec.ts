@@ -165,6 +165,41 @@ test('a Learner finds a Published Library in the Catalogue, previews it and adds
   await expect(libraryMeta(authorPage)).toContainText('1 Learner added');
 });
 
+test('a Library Copy plays the author\'s Example Audio Clip', async ({ browser }) => {
+  const name = `Sentences ${crypto.randomUUID().slice(0, 8)}`;
+  const { client, libraryId } = await authorLibrary(name);
+  const { data: example, error: exampleError } = await client.from('examples').select('id,learner_id').eq('text', 'Un viaje largo.').single();
+  if (exampleError || !example) throw exampleError ?? new Error('The Example fixture is missing.');
+  const examplePath = `${example.learner_id}/examples/${example.id}/${crypto.randomUUID()}.webm`;
+  const { error: uploadError } = await client.storage.from('vocabulary-audio-clips').upload(examplePath, new Blob([new Uint8Array([26, 69, 223, 163])], { type: 'audio/webm' }), { contentType: 'audio/webm' });
+  if (uploadError) throw uploadError;
+  const recorded = await client.rpc('set_example_audio_clip', { p_example_id: example.id, p_audio_clip_path: examplePath, p_audio_clip_duration_ms: 1400 });
+  if (recorded.error) throw recorded.error;
+  const published = await client.rpc('publish_library', { p_library_id: libraryId });
+  if (published.error) throw published.error;
+
+  const reader = credentials('example-reader');
+  await register(reader);
+  const page = await learnerPage(browser, reader);
+  await page.goto('/catalogue');
+  await page.getByRole('searchbox', { name: 'Search Library names' }).fill(name);
+  await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: `Preview ${name}` }).click();
+  const preview = page.getByRole('dialog', { name });
+  await expect(preview.getByRole('button', { name: 'Play the recording of Un viaje largo.' })).toBeVisible();
+  await preview.getByRole('button', { name: 'Add to My library' }).click();
+  await expect(preview.getByRole('button', { name: 'Added' })).toBeDisabled();
+  await preview.getByRole('button', { name: 'Close' }).click();
+
+  await page.goto('/library');
+  await page.locator('[data-ui="library-switcher"]').getByRole('button', { name: /^Library / }).click();
+  await page.getByRole('option', { name: new RegExp(name) }).click();
+  await page.locator('summary').filter({ hasText: 'viaje' }).click();
+  const player = page.locator('.vocabulary-sense-example').getByRole('button', { name: 'Play the recording of Un viaje largo.' });
+  await expect(player).toBeVisible();
+  await player.click();
+  await expect(page.locator('audio[data-ui="example-audio-clip"]')).toHaveAttribute('src', new RegExp(`/object/sign/vocabulary-audio-clips/${examplePath}\\?token=`));
+});
+
 test('the Catalogue fits a phone-sized screen', async ({ browser }) => {
   const name = `Phone ${crypto.randomUUID().slice(0, 8)}`;
   const { author } = await authorLibrary(name);

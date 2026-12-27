@@ -6,7 +6,7 @@ import { useModalDialog } from '../hooks/useModalDialog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { addCatalogueLibrary, fetchCataloguePreview, reportCatalogueLibrary, type AddedLibrary, type CatalogueLibrary, type CataloguePreview } from '../lib/catalogue';
 import { CatalogueAuthor, catalogueMeta } from './LibraryCatalogue';
-import { AudioClipPlayer } from './VocabularyAudioClip';
+import { AudioClipPlayer, ExampleAudioClipPlayer } from './VocabularyAudioClip';
 
 const reportReasonLimit = 1000;
 
@@ -129,7 +129,10 @@ export function CatalogueLibraryPreview({ library, onAdded, onReported, onClose 
             {entry.senses.map((sense, senseIndex) => <div className="catalogue-preview-sense" key={senseIndex}>
               <p>{sense.translations.join(', ')}</p>
               {sense.examples.map((example) => <blockquote key={example.text}>
-                <p>{example.text}</p>
+                <div className="catalogue-preview-example-line">
+                  <p>{example.text}</p>
+                  <ExampleAudioClipPlayer example={example} />
+                </div>
                 {example.translations.map((translation) => <p className="catalogue-preview-example-translation" key={translation}>{translation}</p>)}
               </blockquote>)}
             </div>)}

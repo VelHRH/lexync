@@ -182,7 +182,7 @@ export function VocabularyAudioClipPlayer({ entry }: { entry: LibraryEntry }) {
   return <AudioClipPlayer dataUi="vocabulary-audio-clip" durationMs={entry.audioClipDurationMs} expression={entry.expression} path={entry.audioClipPath} />;
 }
 
-export function ExampleAudioClipPlayer({ example }: { example: Example }) {
+export function ExampleAudioClipPlayer({ example }: { example: Pick<Example, 'text' | 'audioClipPath' | 'audioClipDurationMs'> }) {
   const path = example.audioClipPath;
   if (!path) return null;
   return <AudioClipControl

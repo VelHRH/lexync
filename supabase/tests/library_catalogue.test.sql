@@ -140,7 +140,7 @@ select is(
    from jsonb_array_elements(public.preview_published_library((select travel_id from author_ids))->'entries') as entry
    where entry->>'expression' in ('viaje1', 'viaje2')),
   '[
-    {"expression": "viaje1", "senses": [{"translations": ["word 1"], "examples": [{"text": "Un viaje largo.", "translations": ["A long trip."]}]}]},
+    {"expression": "viaje1", "senses": [{"translations": ["word 1"], "examples": [{"text": "Un viaje largo.", "audio_clip_path": null, "audio_clip_duration_ms": null, "translations": ["A long trip."]}]}]},
     {"expression": "viaje2", "senses": [{"translations": ["word 2"], "examples": []}]}
   ]'::jsonb,
   'a preview shows only Translations and Example Translations in the declared Answer Language'
