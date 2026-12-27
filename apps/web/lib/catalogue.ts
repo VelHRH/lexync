@@ -18,7 +18,8 @@ export type CatalogueLibrary = {
   reported: boolean;
   own: boolean;
 };
-export type PreviewSense = { translations: string[]; examples: { text: string; translations: string[] }[] };
+export type PreviewExample = { text: string; translations: string[]; audioClipPath: string | null; audioClipDurationMs: number | null };
+export type PreviewSense = { translations: string[]; examples: PreviewExample[] };
 export type PreviewEntry = { expression: string; audioClipPath: string | null; audioClipDurationMs: number | null; senses: PreviewSense[] };
 export type CataloguePreview = {
   library: CatalogueLibrary;
@@ -89,7 +90,12 @@ export async function fetchCataloguePreview(libraryId: string, cursor: string | 
       audioClipDurationMs: typeof item.audio_clip_duration_ms === 'number' ? item.audio_clip_duration_ms : null,
       senses: rows(item.senses).map((sense) => ({
         translations: texts(sense.translations),
-        examples: rows(sense.examples).map((example) => ({ text: text(example.text), translations: texts(example.translations) })),
+        examples: rows(sense.examples).map((example) => ({
+          text: text(example.text),
+          translations: texts(example.translations),
+          audioClipPath: typeof example.audio_clip_path === 'string' && example.audio_clip_path ? example.audio_clip_path : null,
+          audioClipDurationMs: typeof example.audio_clip_duration_ms === 'number' ? example.audio_clip_duration_ms : null,
+        })),
       })),
     })),
     nextCursor: typeof preview.next_cursor === 'string' ? preview.next_cursor : null,

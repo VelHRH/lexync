@@ -1480,6 +1480,9 @@ button.wardrobe-accessory:disabled { cursor: not-allowed; }
 .catalogue-preview-sense { display: grid; gap: .3rem; }
 .catalogue-preview-sense > p { overflow-wrap: anywhere; }
 .catalogue-preview-sense blockquote { display: grid; gap: .1rem; margin: 0; padding: .45rem .7rem; border-radius: var(--lexync-radius-md); background: var(--web-subtle); }
+.catalogue-preview-example-line { display: flex; align-items: center; gap: var(--lexync-space-2); min-width: 0; }
+.catalogue-preview-example-line > p { flex: 1 1 auto; min-width: 0; }
+.catalogue-preview-example-line > .audio-clip { flex: none; }
 .collection-dialog .catalogue-preview-sense blockquote p { color: var(--web-ink); font-size: var(--lexync-type-size-sm); overflow-wrap: anywhere; }
 .collection-dialog .catalogue-preview-sense blockquote p.catalogue-preview-example-translation { color: var(--web-muted); }
 .catalogue-preview > .form-notice, .collection-dialog p.catalogue-preview-reason { margin: 0 1.5rem; font-size: var(--lexync-type-size-sm); }
