@@ -105,6 +105,13 @@ select :'learner_id'::uuid from generate_series(1, public.theme_daily_generation
 `, 'Theme generations could not be recorded.');
 }
 
+export function useExampleRecordings(learnerId: string, count: number) {
+  runLearnerSql(learnerId, `insert into public.example_recordings (learner_id, example_id, period_started_at)
+select :'learner_id'::uuid, gen_random_uuid(), period.started_at
+from public.example_recording_period(:'learner_id'::uuid) as period, generate_series(1, ${Math.trunc(count)});
+`, 'Example recordings could not be recorded.');
+}
+
 export function predateAccessoryReveals(learnerId: string) {
   runLearnerSql(learnerId, `update public.companions set reveals_since = now() where learner_id = :'learner_id'::uuid;
 `, 'The Accessory reveals could not be predated.');

@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useToast } from '@lexync/design-system/toast';
 import { setEntryAudioClip, setExampleAudioClip } from '../lib/libraryChanges';
 import type { Example, LibraryChange, LibraryChangeHandle, LibraryEntry } from '../lib/libraryStore';
-import { AUDIO_CLIP_BUCKET, audioClipMetadataFailure, audioClipPath, audioClipRemovalFailure, audioClipUploadFailure, exampleAudioClipPath, type AudioClipFailure } from '../lib/audioClip';
+import { AUDIO_CLIP_BUCKET, audioClipMetadataFailure, audioClipPath, audioClipRemovalFailure, audioClipUploadFailure, exampleAudioClipPath, exampleRecordingRefusal, parseExampleRecordingAllowance, type AudioClipFailure, type ExampleRecordingAllowance } from '../lib/audioClip';
 
 function recordingMimeType() {
   if (typeof MediaRecorder === 'undefined') return '';
@@ -343,6 +343,11 @@ async function uploadAudioClip({ args, file, onUploaded, path, write }: { args: 
   onUploaded?.(path);
   const { error } = await supabase.rpc(write, args);
   if (error) {
+    const refusal = exampleRecordingRefusal(error);
+    if (refusal) {
+      await supabase.storage.from(AUDIO_CLIP_BUCKET).remove([path]);
+      return refusal;
+    }
     const failure = audioClipMetadataFailure(error);
     console.error(`Audio Clip metadata write failed (${failure.reason}) through ${write}`, error);
     await supabase.storage.from(AUDIO_CLIP_BUCKET).remove([path]);
@@ -394,10 +399,11 @@ export function VocabularyCaptureAudioRecorder({ busy, online, recorder }: { bus
   </fieldset>;
 }
 
-function useSavedAudioClip({ change, hasClip, onChange, remove, removalWrite, removing, store }: {
+function useSavedAudioClip({ change, hasClip, onChange, onKept, remove, removalWrite, removing, store }: {
   change: (path: string | null, durationMs: number | null) => LibraryChange;
   hasClip: boolean;
   onChange: (change: LibraryChange) => LibraryChangeHandle;
+  onKept?: () => void;
   remove: () => PromiseLike<{ error: unknown }>;
   removalWrite: string;
   removing: string;
@@ -415,6 +421,7 @@ function useSavedAudioClip({ change, hasClip, onChange, remove, removalWrite, re
     const pending: { current: LibraryChangeHandle | null } = { current: null };
     const failure = await store(preview, (path) => { pending.current = onChange(change(path, preview.durationMs)); });
     setBusy(false);
+    onKept?.();
     if (failure) {
       pending.current?.rollback();
       recorder.setNotice(failure.notice);
@@ -479,13 +486,33 @@ export function VocabularyAudioClipRecorder({ entry, online, onChange }: { entry
   </fieldset>;
 }
 
-export function ExampleAudioClipRecorder({ example, label, online, onChange }: { example: Example; label: string; online: boolean; onChange: (change: LibraryChange) => LibraryChangeHandle }) {
+export function useExampleRecordingAllowance() {
+  const [allowance, setAllowance] = useState<ExampleRecordingAllowance | null>(null);
+
+  async function refresh() {
+    const { data, error } = await supabase.rpc('example_recording_allowance');
+    if (!error) setAllowance(parseExampleRecordingAllowance(data));
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void supabase.rpc('example_recording_allowance').then(({ data, error }) => {
+      if (!cancelled && !error) setAllowance(parseExampleRecordingAllowance(data));
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  return { allowance, refresh };
+}
+
+export function ExampleAudioClipRecorder({ example, label, online, onChange, onKept }: { example: Example; label: string; online: boolean; onChange: (change: LibraryChange) => LibraryChangeHandle; onKept?: () => void }) {
   const exampleId = example.id;
   const hasClip = Boolean(example.audioClipPath);
   const { busy, keepRecording, recorder, removeRecording } = useSavedAudioClip({
     change: (path, durationMs) => setExampleAudioClip(exampleId, path, durationMs),
     hasClip,
     onChange,
+    onKept,
     remove: () => supabase.rpc('remove_example_audio_clip', { p_example_id: exampleId }),
     removalWrite: 'remove_example_audio_clip',
     removing: 'Removing the Example recording…',

@@ -15,11 +15,12 @@ export function exampleAudioClipPath({ clipId, exampleId, learnerId, mimeType }:
   return `${learnerId}/examples/${exampleId}/${clipId}.${audioClipExtension(mimeType)}`;
 }
 
-export type AudioClipFailureReason = 'storage-missing' | 'not-permitted' | 'upload-failed' | 'contract-missing' | 'metadata-failed' | 'removal-failed';
+export type AudioClipFailureReason = 'storage-missing' | 'not-permitted' | 'upload-failed' | 'contract-missing' | 'metadata-failed' | 'removal-failed' | 'limit-reached';
 
 export type AudioClipFailure = { notice: string; reason: AudioClipFailureReason };
 
 const notices: Record<AudioClipFailureReason, string> = {
+  'limit-reached': 'You’ve used every new Example recording for now.',
   'contract-missing': 'This server cannot keep pronunciations yet, so the recording was not saved. Everything else here still works.',
   'metadata-failed': 'That recording was stored but could not be attached to this word. Try again.',
   'not-permitted': 'Lexync was not allowed to save that recording. Sign in again and try once more.',
@@ -67,4 +68,36 @@ export function audioClipMetadataFailure(error: unknown): AudioClipFailure {
 
 export function audioClipRemovalFailure(error: unknown): AudioClipFailure {
   return writeFailure(error, 'removal-failed');
+}
+
+export type ExampleRecordingAllowance = { limited: false } | { limited: true; remaining: number; periodEndsAt: string };
+
+export function parseExampleRecordingAllowance(data: unknown): ExampleRecordingAllowance | null {
+  const source = data as { limited?: unknown; remaining?: unknown; periodEndsAt?: unknown } | null;
+  if (source?.limited === false) return { limited: false };
+  if (source?.limited === true && typeof source.remaining === 'number' && typeof source.periodEndsAt === 'string') return { limited: true, remaining: source.remaining, periodEndsAt: source.periodEndsAt };
+  return null;
+}
+
+function recordingReturns(at: string) {
+  const moment = new Date(at);
+  if (Number.isNaN(moment.getTime())) return null;
+  const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long' }).format(moment);
+  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(moment);
+  return `${day} at ${time}`;
+}
+
+export function exampleRecordingAllowanceText(allowance: ExampleRecordingAllowance) {
+  if (!allowance.limited) return '';
+  const until = recordingReturns(allowance.periodEndsAt);
+  const period = until ? ` until ${until}` : ' this period';
+  if (allowance.remaining > 0) return `${allowance.remaining} Example ${allowance.remaining === 1 ? 'recording' : 'recordings'} left${period}.`;
+  return `No new Example recordings left${period}. You can still replace the ones you made this period.`;
+}
+
+export function exampleRecordingRefusal(error: unknown): AudioClipFailure | null {
+  if (!errorText(error).includes('example recording limit reached')) return null;
+  const details = (error as { details?: unknown } | null)?.details;
+  const returns = typeof details === 'string' ? recordingReturns(details) : null;
+  return { notice: `${notices['limit-reached']} ${returns ? `Recording comes back on ${returns}.` : 'Recording comes back when your next Recording Period starts.'}`, reason: 'limit-reached' };
 }

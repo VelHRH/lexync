@@ -5,6 +5,7 @@ import { PROGRESS_STATE_COPY, defaultVocabulary, fileEntry, practiceStreaks, pra
 import { chooseOption, themedSelect } from './support/select';
 import { chooseProgressState, progressStateChip, progressStateFilter } from './support/library-filter';
 import { addEntryToCollection, createCollectionFromEntry, entryCollectionPicker, openEntryCollectionPicker, removeFromCollectionButton } from './support/entry-collections';
+import { useExampleRecordings } from './support/database';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
@@ -1527,6 +1528,42 @@ test.describe('web Example Audio Clips', () => {
     await expandEntry(page, 'casa');
     await expect(expandedEntry(page, 'casa').getByText(sentence)).toBeVisible();
     await expect(examplePlayer(page, 'casa', sentence)).toHaveCount(0);
+  });
+
+  test('shows the Example recordings left and refuses a new one over the limit, saying when recording comes back', async ({ page }) => {
+    const account = credentials('web-example-limit');
+    const { client, pair } = await registerWithPair(account);
+    await createEntry(client, pair.id, 'casa', 'house', 'La casa es grande.');
+    await createEntry(client, pair.id, 'perro', 'dog', 'El perro corre.');
+    useExampleRecordings(await learnerIdOf(client), 29);
+    const { data: allowance } = await client.rpc('example_recording_allowance');
+    const periodEndsAt = new Date((allowance as { periodEndsAt: string }).periodEndsAt);
+    const day = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long' }).format(periodEndsAt);
+
+    await signIn(page, account);
+    await page.goto('/library');
+    await openEditor(page, 'casa');
+    const remaining = page.locator('.example-recording-allowance');
+    await expect(remaining).toHaveText(new RegExp(`^1 Example recording left until ${day} at .+\\.$`));
+
+    await recordExample(page);
+    await sentenceRecording(page).getByRole('button', { name: 'Keep Example 1 recording' }).click();
+    await expect(sentenceRecording(page).getByRole('button', { name: 'Remove Example 1 recording' })).toBeVisible();
+    await expect(remaining).toHaveText(new RegExp(`^No new Example recordings left until ${day} at .+\\. You can still replace the ones you made this period\\.$`));
+
+    await recordExample(page);
+    await sentenceRecording(page).getByRole('button', { name: 'Keep Example 1 recording' }).click();
+    await expect(sentenceRecording(page).getByRole('button', { name: 'Remove Example 1 recording' })).toBeVisible();
+    await expect(sentenceRecording(page).getByRole('status')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await openEditor(page, 'perro');
+    await recordExample(page);
+    await sentenceRecording(page).getByRole('button', { name: 'Keep Example 1 recording' }).click();
+    await expect(sentenceRecording(page).getByRole('status')).toHaveText(new RegExp(`^You’ve used every new Example recording for now\\. Recording comes back on ${day} at .+\\.$`));
+    await expect(sentenceRecording(page).getByRole('button', { name: 'Remove Example 1 recording' })).toHaveCount(0);
+    const { data: refused } = await client.from('examples').select('audio_clip_path').eq('text', 'El perro corre.').single();
+    expect((refused as { audio_clip_path: string | null }).audio_clip_path).toBeNull();
   });
 
   test('warns before a sentence edit removes an Example recording and keeps it through a translation edit', async ({ page }) => {

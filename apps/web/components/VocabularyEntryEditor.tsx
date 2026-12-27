@@ -4,7 +4,8 @@ import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { LibraryChange, LibraryChangeHandle, LibraryEntry } from '../lib/libraryStore';
 import { optimisticId } from '../lib/libraryChanges';
 import { Select } from '@lexync/design-system/select';
-import { ExampleAudioClipRecorder, VocabularyAudioClipRecorder } from './VocabularyAudioClip';
+import { ExampleAudioClipRecorder, VocabularyAudioClipRecorder, useExampleRecordingAllowance } from './VocabularyAudioClip';
+import { exampleRecordingAllowanceText } from '../lib/audioClip';
 
 type DraftItem = { id: string | null; key: string; text: string };
 type DraftExampleTranslation = { id: string | null; key: string; text: string; answerLanguageTag: string | null };
@@ -71,6 +72,8 @@ export function VocabularyEntryEditor({ entry, entries, learningLanguageTag, dra
 }) {
   const draftExamples = draft.senses.flatMap((sense) => sense.examples);
   const savedExamples = new Map(entry.senses.flatMap((sense) => sense.examples).map((item) => [item.id, item]));
+  const exampleRecordings = useExampleRecordingAllowance();
+  const allowanceText = savedExamples.size > 0 && exampleRecordings.allowance ? exampleRecordingAllowanceText(exampleRecordings.allowance) : '';
 
   function otherExpressionsSharing(exampleId: string | null) {
     if (!exampleId) return [];
@@ -181,7 +184,7 @@ export function VocabularyEntryEditor({ entry, entries, learningLanguageTag, dra
             </div>
             {sharedWith.length > 0 && <p className="vocabulary-example-shared" id={`example-shared-${item.key}`}>Also used by: {sharedWith.join(', ')}</p>}
             {losesClip && <p className="vocabulary-example-clip-loss" id={`example-clip-loss-${item.key}`} role="status">Saving removes this Example&rsquo;s recording, because the sentence changed. Undo the edit to keep it.</p>}
-            {saved && !textChanged && <ExampleAudioClipRecorder example={saved} label={`Example ${exampleIndex + 1}`} online={online} onChange={onClipChange} />}
+            {saved && !textChanged && <ExampleAudioClipRecorder example={saved} label={`Example ${exampleIndex + 1}`} online={online} onChange={onClipChange} onKept={() => void exampleRecordings.refresh()} />}
             {draft.senses.length > 1 && <div className="field vocabulary-example-sense">
               <label id={`example-sense-${item.key}-label`}><span className="visually-hidden">Example {exampleIndex + 1} </span>Move to Sense</label>
               <Select id={`example-sense-${item.key}`} labelId={`example-sense-${item.key}-label`} value={sense.key} disabled={!online} onChange={(senseKey) => moveExample(item.key, senseKey)} options={draft.senses.map((option, optionIndex) => ({ value: option.key, label: `Sense ${optionIndex + 1} · ${option.translations[0]?.text || 'New Sense'}` }))} />
@@ -190,6 +193,7 @@ export function VocabularyEntryEditor({ entry, entries, learningLanguageTag, dra
         })}
         <button className="inline-button" type="button" disabled={!online} aria-describedby={offlineReason} aria-label={`Add Example to Sense ${senseIndex + 1}`} onClick={() => addExample(senseIndex)}>Add Example</button>
       </section>)}
+      {allowanceText && <p className="vocabulary-audio-note example-recording-allowance">{allowanceText}</p>}
       <button className="secondary-button vocabulary-add-sense" type="button" disabled={!online} aria-describedby={offlineReason} onClick={() => setDraft({ ...draft, senses: [...draft.senses, { id: null, key: draftKey(), translations: [{ id: null, key: draftKey(), text: '' }], examples: [] }] })}>Add Sense</button>
       <VocabularyAudioClipRecorder entry={entry} online={online} onChange={onClipChange} />
       {notice && <p className="form-notice error" role="alert">{notice}</p>}
