@@ -1,7 +1,7 @@
 import { createGenerationProvider, type GenerationProvider, type ThemeSenseCandidate, type ThemeSourceKind } from '../../../lib/dynamic-lessons/generation';
 import { createEmbeddingProvider } from '../../../lib/learning-materials/embeddings';
 import { authenticatedClient } from '../../../lib/learning-materials/server';
-import { attachThemeAudioClips } from '../../../lib/themes/audio';
+import { synthesiseThemeAudioClips } from '../../../lib/themes/audio';
 import {
   themeGenerationRefusal,
   FIRST_THEME_LESSON_MAX_SENSES,
@@ -202,7 +202,7 @@ export async function POST(request: Request) {
 
   const created = data as { theme: { id: string; name: string; libraryId: string }; lesson: { id: string; source: string; status: string } };
   try {
-    await attachThemeAudioClips({
+    await synthesiseThemeAudioClips({
       client,
       learnerId: user.id,
       learningLanguageId,
