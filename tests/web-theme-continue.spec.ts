@@ -18,6 +18,27 @@ async function beginPreparation(learner: ThemeLearner, themeId: string) {
   return data as string;
 }
 
+async function themeWithDroppedWord(learner: ThemeLearner) {
+  const { theme, lesson } = await createTheme(learner, 'Trains', 'Night trains');
+  const preparation = await beginPreparation(learner, theme.id);
+  const { error } = await learner.client.rpc('store_prepared_top_up', {
+    p_prepared_top_up_id: preparation,
+    p_source_position: { subtopic: 'Sleeper cars', step: 2 },
+    p_entries: ['tren', 'vía', 'taquilla'].map((expression) => ({ expression, translation: `${expression} meaning`, example: `Aquí hay ${expression}.` })),
+  });
+  if (error) throw error;
+  for (const expression of ['tren', 'revisor', 'vagón', 'asiento', 'litera', 'parada', 'horario']) {
+    const { error: captureError } = await learner.client.rpc('capture_learning_language_entry', { p_answer_language_tag: 'en', p_expression: expression, p_learning_language_id: learner.learningLanguageId, p_library_id: theme.libraryId, p_translation: `${expression} own` });
+    if (captureError) throw captureError;
+  }
+  await discardLesson(learner, lesson.id);
+  const continueTheme = async (page: Page) => {
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+  };
+  return { theme, continueTheme };
+}
+
 async function finishLesson(page: Page, learner: ThemeLearner, lessonId: string) {
   const { data: questions, error } = await learner.client.from('lesson_questions').select('id,correct_answer').eq('lesson_id', lessonId).order('ordinal');
   if (error) throw error;
@@ -339,5 +360,31 @@ test.describe('web Theme continuation', () => {
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
     const words = (await libraryWords(learner, created.theme.libraryId)).map((word) => word.expression);
     expect(words).toEqual(expect.arrayContaining(prepared.senses.map((sense) => sense.expression)));
+  });
+
+  test('words the Theme must avoid by now are dropped from the prepared ones and the shortfall is generated', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-prepared-shortfall', { access: true });
+    const { theme, continueTheme } = await themeWithDroppedWord(learner);
+    await signIn(page, learner.account);
+    await continueTheme(page);
+
+    const words = (await libraryWords(learner, theme.libraryId)).map((word) => word.expression);
+    expect(words).toEqual(expect.arrayContaining(['vía', 'taquilla']));
+    expect(words.filter((word) => word === 'tren')).toHaveLength(1);
+    expect(words.length).toBeGreaterThan(17);
+    expect((await themeState(learner.client)).themes[0].source_position).toEqual({ subtopic: 'Sleeper cars', step: 2 });
+  });
+
+  test('over the daily limit the prepared words that are left still open a Theme Lesson with new words', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-prepared-left', { access: true });
+    const { theme, continueTheme } = await themeWithDroppedWord(learner);
+    useTodaysThemeGenerations(learner.userId);
+    await signIn(page, learner.account);
+    await continueTheme(page);
+
+    await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveCount(0);
+    const words = (await libraryWords(learner, theme.libraryId)).map((word) => word.expression);
+    expect(words).toEqual(expect.arrayContaining(['vía', 'taquilla']));
+    expect(words).toHaveLength(17);
   });
 });
