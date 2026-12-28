@@ -1,7 +1,7 @@
 import { createGenerationProvider, type GenerationProvider, type ThemeSenseCandidate, type ThemeSourceKind } from '../../../lib/dynamic-lessons/generation';
 import { createEmbeddingProvider } from '../../../lib/learning-materials/embeddings';
 import { authenticatedClient } from '../../../lib/learning-materials/server';
-import { synthesiseThemeAudioClips } from '../../../lib/themes/audio';
+import { followThemeLessonWithAudioClips } from '../../../lib/themes/lesson-audio';
 import {
   themeGenerationRefusal,
   FIRST_THEME_LESSON_MAX_SENSES,
@@ -27,8 +27,9 @@ import { walkLyricLines } from '../../../lib/themes/lyrics';
 import { advanceMaterialTheme, type GeneralTopicPosition, type MaterialSourcePosition } from '../../../lib/themes/material';
 import { findCoveringMaterial, type CoveringMaterial } from '../../../lib/themes/material-coverage';
 import { createMusicCatalog, type MusicArtist, type MusicSourcePosition, type MusicThemeSource, type MusicTrack } from '../../../lib/themes/music';
-import { createSpeechProvider } from '../../../lib/themes/speech';
 import { trimmedText, validateThemePlan, validateThemeSenses } from '../../../lib/themes/validation';
+
+export const maxDuration = 300;
 
 type Authenticated = NonNullable<Awaited<ReturnType<typeof authenticatedClient>>>;
 
@@ -201,18 +202,13 @@ export async function POST(request: Request) {
   }
 
   const created = data as { theme: { id: string; name: string; libraryId: string }; lesson: { id: string; source: string; status: string } };
-  try {
-    await synthesiseThemeAudioClips({
-      client,
-      learnerId: user.id,
-      learningLanguageId,
-      learningLanguageTag: context.learningLanguageTag,
-      themeId: created.theme.id,
-      libraryId: created.theme.libraryId,
-      provider: createSpeechProvider(),
-    });
-  } catch (error) {
-    logThemeFailure('Audio Clips', error);
-  }
+  followThemeLessonWithAudioClips({
+    client,
+    learnerId: user.id,
+    learningLanguageId,
+    learningLanguageTag: context.learningLanguageTag,
+    themeId: created.theme.id,
+    libraryId: created.theme.libraryId,
+  });
   return Response.json({ theme: { id: created.theme.id, name: created.theme.name, libraryId: created.theme.libraryId }, lesson: created.lesson });
 }

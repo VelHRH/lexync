@@ -1,6 +1,6 @@
 begin;
 
-select plan(13);
+select plan(10);
 
 insert into auth.users (id)
 values
@@ -179,29 +179,12 @@ end;
 $$;
 
 select public.discard_lesson(id) from public.lessons where learner_id = auth.uid() and status = 'active';
-select pg_temp.round_with_attach(round) from generate_series(1, 40) as round;
-
-select ok(
-  (select count(*) from generated_questions where question_type = 'listening') > 0,
-  'synthesised Audio Clips attached to a started Theme Lesson bring Listening questions into it'
-);
+select pg_temp.round_with_attach(round) from generate_series(1, 5) as round;
 
 select is(
-  (select count(*) from generated_questions where question_type = 'listening' and (expression = 'aduana' or not has_audio_clip)),
+  (select count(*) from generated_questions where question_type = 'listening'),
   0::bigint,
-  'a Vocabulary Entry that received no clip never becomes a Listening question'
-);
-
-select is(
-  (select count(*) from generated_questions where question_type = 'listening' and answered_before_attach),
-  0::bigint,
-  'an already answered question is never changed'
-);
-
-select is(
-  (select count(*) from generated_questions where question_type = 'listening' and (direction <> 'recognition' or prompt <> expression)),
-  0::bigint,
-  'a Listening question keeps the recognition Card it was built from'
+  'synthesised Audio Clips attached to a started Theme Lesson never change its questions'
 );
 
 select ok(

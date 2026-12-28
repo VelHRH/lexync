@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(9);
 
 delete from vault.secrets where name in ('project_url', 'secret_key');
 
@@ -121,6 +121,12 @@ select ok(
 select ok(
   not exists (select pg_temp.deletion_requests((select prefix || 'uploading.webm' from clips where expression = 'gato'))),
   'the cleanup keeps a recording that is still being attached'
+);
+
+select is(
+  (select count(*)::integer from cron.job where active and command = 'select public.queue_unreferenced_audio_clip_objects()'),
+  1,
+  'files left by an interrupted synthesis are swept on a schedule'
 );
 
 select * from finish();

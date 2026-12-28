@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { languageName } from '@lexync/domain';
 
 export const GEMINI_SPEECH_MODEL = 'gemini-3.8-flash-tts';
@@ -83,6 +85,21 @@ export class DeterministicSpeechProvider implements SpeechProvider {
   }
 }
 
+export class HeldSpeechProvider implements SpeechProvider {
+  private readonly inner: SpeechProvider;
+  private readonly holdFilePath: string;
+
+  constructor(inner: SpeechProvider, holdFilePath: string) {
+    this.inner = inner;
+    this.holdFilePath = holdFilePath;
+  }
+
+  async synthesize(request: SpeechRequest): Promise<SynthesizedSpeech> {
+    while (existsSync(this.holdFilePath)) await delay(100);
+    return this.inner.synthesize(request);
+  }
+}
+
 export class GeminiSpeechProvider implements SpeechProvider {
   private readonly apiKey: string;
 
@@ -118,7 +135,10 @@ export class GeminiSpeechProvider implements SpeechProvider {
 
 export function createSpeechProvider(): SpeechProvider {
   const provider = process.env.LEXYNC_GENERATION_PROVIDER;
-  if (provider === 'deterministic') return new DeterministicSpeechProvider();
+  if (provider === 'deterministic') {
+    const holdFilePath = process.env.LEXYNC_SPEECH_HOLD_FILE;
+    return holdFilePath ? new HeldSpeechProvider(new DeterministicSpeechProvider(), holdFilePath) : new DeterministicSpeechProvider();
+  }
   if (provider === 'gemini') {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) throw new Error('GEMINI_API_KEY is required for the Gemini speech provider.');

@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 import { unpackedExtensionId } from './tests/support/extension-id';
+import { speechHoldFile } from './tests/support/speech-hold';
 
 const fakeMediaDeviceArgs = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
 
@@ -442,6 +443,7 @@ export default defineConfig({
       env: {
         CHROME_EXTENSION_ID: unpackedExtensionId(path.resolve('apps/extension/.output/chrome-mv3')),
         LEXYNC_GENERATION_FAULT_FILE: path.resolve('test-results/generation-fault.json'),
+        LEXYNC_SPEECH_HOLD_FILE: speechHoldFile,
         PORT: '3001',
       },
     },
