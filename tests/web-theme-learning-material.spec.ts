@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { composeTheme, registerThemeLearner, signIn, themeState, type ThemeLearner } from './support/themes';
+import { composeTheme, registerThemeLearner, signIn, spokenTopUp, themeState, type ThemeLearner } from './support/themes';
 
 const WATER_CYCLE = [
   'The water cycle explains how the planet reuses its water again and again. Warm sunlight heats the ocean and causes evaporation, which lifts tiny water molecules into the atmosphere as vapor. As the vapor rises, a drop in temperature leads to condensation, and the vapor turns back into liquid drops that form clouds. Once those drops grow heavy, precipitation falls back to earth as rain or snow, feeding rivers, lakes, and groundwater below the surface. This simple loop repeats every day across the whole planet.',
@@ -87,6 +87,7 @@ test.describe('web Theme from Learning Materials', () => {
     }
     expect(marked).toBe(true);
     await completeLesson(page);
+    const prepared = await spokenTopUp(learner);
 
     await continueFromHome(page, theme.name);
     const [continued] = (await themeState(learner.client)).themes;
@@ -94,7 +95,8 @@ test.describe('web Theme from Learning Materials', () => {
     expect(continued.source_position).not.toHaveProperty('passageIndex');
     await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText(`Subtopic · ${(continued.source_position as { subtopic: string }).subtopic}`);
     const grown = await libraryEntries(learner, theme.library_id);
-    expect(grown.length).toBeGreaterThan(14);
+    expect(grown).toEqual(expect.arrayContaining(prepared.senses.map((sense) => sense.expression)));
+    expect(grown).toHaveLength(12 + prepared.senses.length);
     expect(new Set(grown.map((expression) => expression.toLocaleLowerCase())).size).toBe(grown.length);
     const { data: examples, error } = await learner.client.from('examples').select('text');
     if (error) throw error;

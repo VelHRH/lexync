@@ -2,6 +2,7 @@ import { createGenerationProvider, type GenerationProvider, type ThemeSenseCandi
 import { createEmbeddingProvider } from '../../../lib/learning-materials/embeddings';
 import { authenticatedClient } from '../../../lib/learning-materials/server';
 import { followThemeLessonWithAudioClips } from '../../../lib/themes/lesson-audio';
+import { prepareNextThemeLesson } from '../../../lib/themes/next-lesson';
 import {
   themeGenerationRefusal,
   FIRST_THEME_LESSON_MAX_SENSES,
@@ -185,12 +186,13 @@ export async function POST(request: Request) {
     return themeGenerationFailed('Theme Sense generation', error, themeFirstLessonRetryError);
   }
 
+  const startPosition = sourcePosition ?? { subtopic: firstSubtopic, step: 1 };
   const { data, error } = await client.rpc('create_theme', {
     p_learning_language_id: learningLanguageId,
     p_description: description,
     p_name: name,
     p_source_kind: sourceKind,
-    p_source_position: sourcePosition ?? { subtopic: firstSubtopic, step: 1 },
+    p_source_position: startPosition,
     p_entries: senses,
     ...(source ? { p_source: source } : material ? { p_source: material.source } : {}),
   });
@@ -209,6 +211,16 @@ export async function POST(request: Request) {
     learningLanguageTag: context.learningLanguageTag,
     themeId: created.theme.id,
     libraryId: created.theme.libraryId,
+  });
+  await prepareNextThemeLesson({
+    client,
+    learnerId: user.id,
+    learningLanguageId,
+    languages: context,
+    themeId: created.theme.id,
+    source,
+    sourceKind,
+    sourcePosition: startPosition,
   });
   return Response.json({ theme: { id: created.theme.id, name: created.theme.name, libraryId: created.theme.libraryId }, lesson: created.lesson });
 }

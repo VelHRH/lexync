@@ -105,6 +105,23 @@ select :'learner_id'::uuid from generate_series(1, public.theme_daily_generation
 `, 'Theme generations could not be recorded.');
 }
 
+export function stallThemePreparation(learnerId: string) {
+  runLearnerSql(learnerId, `update public.theme_prepared_top_ups set started_at = now() - interval '1 hour' where learner_id = :'learner_id'::uuid;
+`, 'The preparation could not be stalled.');
+}
+
+export function seedReadyMaterial(learnerId: string, learningLanguageId: string, text: string): string {
+  const materialId = crypto.randomUUID();
+  const passageId = crypto.randomUUID();
+  const passage = text.replaceAll("'", "''");
+  runLearnerSql(learnerId, `insert into public.learning_materials (id, learner_id, learning_language_id, file_name, storage_path, byte_size, status, normalized_text)
+values ('${materialId}', :'learner_id'::uuid, '${learningLanguageId}', 'seed.txt', :'learner_id' || '/${learningLanguageId}/${materialId}/seed.txt', 10, 'ready', '${passage}');
+insert into public.learning_material_passages (id, material_id, learner_id, learning_language_id, ordinal, source_start, source_end, passage_text, embedding_model, embedding_dimension, passage_schema_version, embedding)
+values ('${passageId}', '${materialId}', :'learner_id'::uuid, '${learningLanguageId}', 0, 0, ${text.length}, '${passage}', 'ci-deterministic', 768, 1, ('[' || '1,' || repeat('0,', 766) || '0]')::extensions.vector(768));
+`, 'The Learning Material could not be seeded.');
+  return passageId;
+}
+
 export function useExampleRecordings(learnerId: string, count: number) {
   runLearnerSql(learnerId, `insert into public.example_recordings (learner_id, example_id, period_started_at)
 select :'learner_id'::uuid, gen_random_uuid(), period.started_at

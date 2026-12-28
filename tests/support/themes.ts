@@ -92,3 +92,31 @@ export async function discardLesson(learner: ThemeLearner, lessonId: string) {
   const { error } = await learner.client.rpc('discard_lesson', { p_lesson_id: lessonId });
   if (error) throw error;
 }
+
+export type StoredPreparedTopUp = {
+  id: string;
+  status: string;
+  source_position: Record<string, unknown> | null;
+  senses: { expression: string; song: string | null; audio_clip_path: string | null }[];
+  examples: { text: string; audio_clip_path: string | null }[];
+};
+
+export async function preparedTopUp(learner: ThemeLearner): Promise<StoredPreparedTopUp | null> {
+  const { data, error } = await learner.client
+    .from('theme_prepared_top_ups')
+    .select('id,status,source_position,senses:theme_prepared_senses(expression,song,audio_clip_path),examples:theme_prepared_examples(text,audio_clip_path)')
+    .order('ordinal', { referencedTable: 'theme_prepared_senses' })
+    .order('ordinal', { referencedTable: 'theme_prepared_examples' })
+    .maybeSingle();
+  if (error) throw error;
+  return data as StoredPreparedTopUp | null;
+}
+
+export async function spokenTopUp(learner: ThemeLearner): Promise<StoredPreparedTopUp> {
+  let prepared: StoredPreparedTopUp | null = null;
+  await expect.poll(async () => {
+    prepared = await preparedTopUp(learner);
+    return prepared?.status === 'ready' && [...prepared.senses, ...prepared.examples].every((item) => item.audio_clip_path);
+  }, { timeout: 20_000 }).toBe(true);
+  return prepared as unknown as StoredPreparedTopUp;
+}

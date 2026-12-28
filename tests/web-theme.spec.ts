@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { grantThemeAccess } from './support/database';
-import { composeTheme, discardLesson, registerThemeLearner, signIn, themeComposer, themePlan, themeState } from './support/themes';
+import { composeTheme, discardLesson, registerThemeLearner, signIn, spokenTopUp, themeComposer, themePlan, themeState } from './support/themes';
 
 function lessonQuestion(page: Page) {
   return page.getByRole('region', { name: 'Lesson question' });
@@ -103,6 +103,7 @@ test.describe('web Theme', () => {
     expect(marked).toBe(true);
 
     await completeLesson(page);
+    const prepared = await spokenTopUp(learner);
     await page.goto('/');
     const card = page.locator('[data-ui="theme-continue"]');
     await expect(card.getByRole('heading', { name: 'Continue: Rosalía' })).toBeVisible();
@@ -114,7 +115,8 @@ test.describe('web Theme', () => {
     const { data: grown, error: grownError } = await learner.client.from('learning_vocabulary_entries').select('expression').eq('library_id', theme.library_id);
     if (grownError) throw grownError;
     expect(new Set(grown.map((entry) => entry.expression)).size).toBe(grown.length);
-    expect(grown.length).toBeGreaterThan(12);
+    expect(grown.map((entry) => entry.expression)).toEqual(expect.arrayContaining(prepared.senses.map((sense) => sense.expression)));
+    expect(grown).toHaveLength(12 + prepared.senses.length);
     expect(continued.source_position).toMatchObject({ trackIndex: 1, track: 'Ventana' });
 
     const { data: songs, error: songsError } = await learner.client

@@ -1,9 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
-import { revokeThemeAccess, useTodaysThemeGenerations } from './support/database';
-import { composeTheme, createTheme, discardLesson, registerThemeLearner, signIn, themeState, type ThemeLearner } from './support/themes';
+import { grantThemeAccess, revokeThemeAccess, stallThemePreparation, useTodaysThemeGenerations } from './support/database';
+import { composeTheme, createTheme, discardLesson, preparedTopUp, registerThemeLearner, signIn, spokenTopUp, themeState, type ThemeLearner } from './support/themes';
 
 function continueCard(page: Page) {
   return page.locator('[data-ui="theme-continue"]');
+}
+
+async function libraryWords(learner: ThemeLearner, libraryId: string) {
+  const { data, error } = await learner.client.from('learning_vocabulary_entries').select('expression,audio_clip_path').eq('library_id', libraryId);
+  if (error) throw error;
+  return data;
+}
+
+async function beginPreparation(learner: ThemeLearner, themeId: string) {
+  const { data, error } = await learner.client.rpc('begin_prepared_top_up', { p_theme_id: themeId, p_generates: true });
+  if (error || !data) throw error ?? new Error('The preparation did not begin.');
+  return data as string;
 }
 
 async function finishLesson(page: Page, learner: ThemeLearner, lessonId: string) {
@@ -223,5 +235,109 @@ test.describe('web Theme continuation', () => {
     await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveText('New words need Theme Access. This Lesson reviews words you already have.');
     const { lessons } = await themeState(learner.client);
     expect(lessons.filter((lesson) => lesson.status === 'active')).toEqual([expect.objectContaining({ library_id: created.theme.libraryId })]);
+  });
+
+  test('a Theme Lesson opens with the words prepared during the one before it, after the daily limit too', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-prepared', { access: true });
+    await signIn(page, learner.account);
+    await composeTheme(page, 'travelling by train');
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    const prepared = await spokenTopUp(learner);
+    const before = await themeState(learner.client);
+    const [theme] = before.themes;
+    expect(theme.source_position).toMatchObject({ step: 1 });
+    const wordsBefore = (await libraryWords(learner, theme.library_id)).map((word) => word.expression);
+    expect(wordsBefore.filter((word) => prepared.senses.some((sense) => sense.expression === word))).toEqual([]);
+
+    await finishLesson(page, learner, before.lessons[0].id);
+    useTodaysThemeGenerations(learner.userId);
+    await page.locator('.lesson-complete-actions').getByRole('button', { name: `Continue ${theme.name}` }).click();
+    await expect(page).not.toHaveURL(new RegExp(before.lessons[0].id));
+    await expect(page.getByRole('region', { name: 'Lesson question' })).toBeVisible();
+    await expect(page.locator('[data-ui="lesson-review-only"]')).toHaveCount(0);
+
+    const words = await libraryWords(learner, theme.library_id);
+    for (const sense of prepared.senses) expect(words).toContainEqual({ expression: sense.expression, audio_clip_path: sense.audio_clip_path });
+    expect(words).toHaveLength(wordsBefore.length + prepared.senses.length);
+    expect((await themeState(learner.client)).themes[0].source_position).toEqual(prepared.source_position);
+    expect(await preparedTopUp(learner)).toBeNull();
+  });
+
+  test('continuing while the next Theme Lesson is being prepared waits for it instead of generating twice', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-prepared-wait', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    const preparation = await beginPreparation(learner, created.theme.id);
+    await discardLesson(learner, created.lesson.id);
+    await signIn(page, learner.account);
+
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await page.waitForTimeout(1500);
+    expect((await themeState(learner.client)).lessons.filter((lesson) => lesson.status === 'active')).toEqual([]);
+
+    const waited = ['tren', 'vía', 'taquilla', 'revisor', 'vagón', 'asiento', 'litera', 'parada'];
+    const { error } = await learner.client.rpc('store_prepared_top_up', {
+      p_prepared_top_up_id: preparation,
+      p_source_position: { subtopic: 'Sleeper cars', step: 2 },
+      p_entries: waited.map((expression) => ({ expression, translation: `${expression} meaning`, example: `Aquí hay ${expression}.` })),
+    });
+    if (error) throw error;
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText('Subtopic · Sleeper cars');
+    const words = (await libraryWords(learner, created.theme.libraryId)).map((word) => word.expression);
+    expect(words).toHaveLength(16);
+    expect(words).toEqual(expect.arrayContaining(waited));
+  });
+
+  test('a preparation that fails while the Learner waits falls back to generating new words', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-prepared-failed', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    const preparation = await beginPreparation(learner, created.theme.id);
+    await discardLesson(learner, created.lesson.id);
+    await signIn(page, learner.account);
+
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await page.waitForTimeout(1000);
+    const { error } = await learner.client.rpc('discard_prepared_top_up', { p_prepared_top_up_id: preparation });
+    if (error) throw error;
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText('Subtopic · Trains: part 2');
+  });
+
+  test('a stalled preparation never holds the Learner up', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-prepared-stalled', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    await beginPreparation(learner, created.theme.id);
+    stallThemePreparation(learner.userId);
+    await discardLesson(learner, created.lesson.id);
+    await signIn(page, learner.account);
+
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText('Subtopic · Trains: part 2');
+  });
+
+  test('prepared words wait while Theme Access is gone and are used once it returns', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-prepared-access', { access: true });
+    const created = await createTheme(learner, 'Trains', 'Night trains');
+    await discardLesson(learner, created.lesson.id);
+    await signIn(page, learner.account);
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    const prepared = await spokenTopUp(learner);
+    await discardLesson(learner, new URL(page.url()).pathname.split('/').pop() ?? '');
+    revokeThemeAccess(learner.userId);
+
+    await page.goto('/');
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\?notice=theme-access$/);
+    expect((await preparedTopUp(learner))?.id).toBe(prepared.id);
+    await discardLesson(learner, new URL(page.url()).pathname.split('/').pop() ?? '');
+
+    grantThemeAccess(learner.userId);
+    await page.goto('/');
+    await continueCard(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    const words = (await libraryWords(learner, created.theme.libraryId)).map((word) => word.expression);
+    expect(words).toEqual(expect.arrayContaining(prepared.senses.map((sense) => sense.expression)));
   });
 });

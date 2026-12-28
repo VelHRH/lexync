@@ -23,7 +23,7 @@ export type ThemeAdvanceNeed = { minSenses: number; maxSenses: number; avoidExpr
 
 export type ThemeAdvance = (need: ThemeAdvanceNeed) => Promise<{ sourcePosition: Record<string, unknown>; senses: ThemeSenseCandidate[] }>;
 
-export type PreparedThemeTopUp = {
+export type ThemeTopUp = {
   sourcePosition: Record<string, unknown>;
   senses: ThemeSenseCandidate[];
   examples: ThemeExampleCandidate[];
@@ -36,7 +36,7 @@ type ThemeTopUpInput = {
   advance: ThemeAdvance;
 };
 
-export async function prepareThemeTopUp({ provider, plan, languages, advance }: ThemeTopUpInput): Promise<PreparedThemeTopUp> {
+export async function prepareThemeTopUp({ provider, plan, languages, advance }: ThemeTopUpInput): Promise<ThemeTopUp> {
   const theme = { description: plan.description, name: plan.name, sourceKind: plan.sourceKind, ...languages };
   let harvested: ThemeSenseCandidate[] = [];
   if (plan.shownExamples.length > 0) {
