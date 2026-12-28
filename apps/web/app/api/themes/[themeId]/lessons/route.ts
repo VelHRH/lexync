@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createGenerationProvider, type ThemeTopUpRequest } from '../../../../../lib/dynamic-lessons/generation';
 import { authenticatedClient } from '../../../../../lib/learning-materials/server';
-import { synthesiseThemeAudioClips } from '../../../../../lib/themes/audio';
+import { followThemeLessonWithAudioClips } from '../../../../../lib/themes/lesson-audio';
 import {
   claimThemeGeneration,
   logThemeFailure,
@@ -23,9 +23,10 @@ import {
 } from '../../../../../lib/themes/music';
 import { walkLyricLines } from '../../../../../lib/themes/lyrics';
 import { advanceMaterialTheme, materialResumePoint, parseMaterialThemeSource, type MaterialPassage } from '../../../../../lib/themes/material';
-import { createSpeechProvider } from '../../../../../lib/themes/speech';
 import { prepareThemeTopUp, type PreparedThemeTopUp, type ThemeAdvance, type ThemeAdvanceNeed, type ThemeTopUpPlan } from '../../../../../lib/themes/top-up';
 import { validateThemeTopUp } from '../../../../../lib/themes/validation';
+
+export const maxDuration = 300;
 
 type RouteContext = { params: Promise<{ themeId: string }> };
 
@@ -193,18 +194,13 @@ export async function POST(request: Request, context: RouteContext) {
     });
   }
 
-  try {
-    await synthesiseThemeAudioClips({
-      client,
-      learnerId: user.id,
-      learningLanguageId: plan.learningLanguageId,
-      learningLanguageTag: languageContext.learningLanguageTag,
-      themeId,
-      libraryId: plan.libraryId,
-      provider: createSpeechProvider(),
-    });
-  } catch (error) {
-    logThemeFailure('Audio Clips', error);
-  }
+  followThemeLessonWithAudioClips({
+    client,
+    learnerId: user.id,
+    learningLanguageId: plan.learningLanguageId,
+    learningLanguageTag: languageContext.learningLanguageTag,
+    themeId,
+    libraryId: plan.libraryId,
+  });
   return Response.json({ lesson: continued.lesson, reviewOnly: false });
 }

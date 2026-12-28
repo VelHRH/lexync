@@ -149,8 +149,13 @@ test.describe('web Theme', () => {
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
 
     const [theme] = (await themeState(learner.client)).themes;
-    const { data: entries, error } = await learner.client.from('learning_vocabulary_entries').select('audio_clip_path,audio_clip_duration_ms').eq('library_id', theme.library_id);
-    if (error) throw error;
+    const themeEntries = async () => {
+      const { data, error } = await learner.client.from('learning_vocabulary_entries').select('audio_clip_path,audio_clip_duration_ms').eq('library_id', theme.library_id);
+      if (error) throw error;
+      return data;
+    };
+    await expect.poll(async () => (await themeEntries()).filter((entry) => !entry.audio_clip_path).length, { timeout: 20_000 }).toBe(0);
+    const entries = await themeEntries();
     expect(entries.length).toBeGreaterThanOrEqual(8);
     for (const entry of entries) {
       expect(entry.audio_clip_path).toMatch(/\.wav$/);

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AUDIO_CLIP_BUCKET, audioClipPath, exampleAudioClipPath } from '../audioClip';
 import { logThemeFailure } from './server';
-import type { SpeechProvider } from './speech';
+import type { SpeechProvider, SpeechRequest } from './speech';
 
 export type ThemeAudioClipsRequest = {
   client: SupabaseClient;
@@ -13,19 +13,41 @@ export type ThemeAudioClipsRequest = {
   provider: SpeechProvider;
 };
 
-type StoredClip = { entryId: string; path: string; durationMs: number };
+type UploadedClip = { path: string; durationMs: number };
 
-async function storeClip(request: ThemeAudioClipsRequest, entry: { id: string; expression: string }): Promise<StoredClip | null> {
+async function uploadSpeech(client: SupabaseClient, provider: SpeechProvider, speechRequest: SpeechRequest, pathFor: (mimeType: string) => string): Promise<UploadedClip> {
+  const speech = await provider.synthesize(speechRequest);
+  const path = pathFor(speech.mimeType);
+  const { error } = await client.storage.from(AUDIO_CLIP_BUCKET).upload(path, new Blob([speech.audio], { type: speech.mimeType }), { contentType: speech.mimeType });
+  if (error) throw error;
+  return { path, durationMs: speech.durationMs };
+}
+
+async function attachUploadedClip(client: SupabaseClient, clip: UploadedClip, attach: () => PromiseLike<{ data: unknown; error: unknown }>): Promise<number> {
+  const { data, error } = await attach();
+  const attached = !error && typeof data === 'number' ? data : 0;
+  if (!attached) await client.storage.from(AUDIO_CLIP_BUCKET).remove([clip.path]);
+  if (error) throw error;
+  return attached;
+}
+
+async function attachEntryClip(request: ThemeAudioClipsRequest, entry: { id: string; expression: string }): Promise<number> {
   try {
-    const speech = await request.provider.synthesize({ text: entry.expression, languageTag: request.learningLanguageTag, style: 'expression' });
-    const path = audioClipPath({ clipId: crypto.randomUUID(), entryId: entry.id, languageId: request.learningLanguageId, learnerId: request.learnerId, mimeType: speech.mimeType });
-    const { error } = await request.client.storage.from(AUDIO_CLIP_BUCKET).upload(path, new Blob([speech.audio], { type: speech.mimeType }), { contentType: speech.mimeType });
-    if (error) throw error;
-    return { entryId: entry.id, path, durationMs: speech.durationMs };
+    const clip = await uploadSpeech(
+      request.client,
+      request.provider,
+      { text: entry.expression, languageTag: request.learningLanguageTag, style: 'expression' },
+      (mimeType) => audioClipPath({ clipId: crypto.randomUUID(), entryId: entry.id, languageId: request.learningLanguageId, learnerId: request.learnerId, mimeType }),
+    );
+    return await attachUploadedClip(request.client, clip, () => request.client.rpc('attach_theme_audio_clips', { p_theme_id: request.themeId, p_clips: [{ entryId: entry.id, ...clip }] }));
   } catch (error) {
     logThemeFailure('Audio Clip synthesis', error);
-    return null;
+    return 0;
   }
+}
+
+function total(counts: number[]) {
+  return counts.reduce((sum, count) => sum + count, 0);
 }
 
 export async function attachThemeAudioClips(request: ThemeAudioClipsRequest): Promise<number> {
@@ -36,14 +58,7 @@ export async function attachThemeAudioClips(request: ThemeAudioClipsRequest): Pr
       .eq('library_id', request.libraryId)
       .is('audio_clip_path', null);
     if (error) throw error;
-    const clips = (await Promise.all((entries ?? []).map((entry) => storeClip(request, entry)))).filter((clip): clip is StoredClip => clip !== null);
-    if (!clips.length) return 0;
-    const { data: attached, error: attachError } = await request.client.rpc('attach_theme_audio_clips', { p_theme_id: request.themeId, p_clips: clips });
-    if (attachError) {
-      await request.client.storage.from(AUDIO_CLIP_BUCKET).remove(clips.map((clip) => clip.path));
-      throw attachError;
-    }
-    return typeof attached === 'number' ? attached : 0;
+    return total(await Promise.all((entries ?? []).map((entry) => attachEntryClip(request, entry))));
   } catch (error) {
     logThemeFailure('Audio Clip attachment', error);
     return 0;
@@ -52,18 +67,27 @@ export async function attachThemeAudioClips(request: ThemeAudioClipsRequest): Pr
 
 export type ThemeExampleAudioClipsRequest = Pick<ThemeAudioClipsRequest, 'client' | 'learnerId' | 'learningLanguageTag' | 'themeId' | 'provider'>;
 
-type ExampleClip = { exampleId: string; path?: string; durationMs?: number };
-
-async function storeExampleClip(request: ThemeExampleAudioClipsRequest, example: { exampleId: string; text: string }): Promise<ExampleClip> {
+async function attachExampleClip(request: ThemeExampleAudioClipsRequest, example: { exampleId: string; text: string }): Promise<number> {
+  const attach = (clip: Partial<UploadedClip>) => request.client.rpc('attach_theme_example_audio_clips', { p_theme_id: request.themeId, p_clips: [{ exampleId: example.exampleId, ...clip }] });
+  let clip: UploadedClip;
   try {
-    const speech = await request.provider.synthesize({ text: example.text, languageTag: request.learningLanguageTag, style: 'sentence' });
-    const path = exampleAudioClipPath({ clipId: crypto.randomUUID(), exampleId: example.exampleId, learnerId: request.learnerId, mimeType: speech.mimeType });
-    const { error } = await request.client.storage.from(AUDIO_CLIP_BUCKET).upload(path, new Blob([speech.audio], { type: speech.mimeType }), { contentType: speech.mimeType });
-    if (error) throw error;
-    return { exampleId: example.exampleId, path, durationMs: speech.durationMs };
+    clip = await uploadSpeech(
+      request.client,
+      request.provider,
+      { text: example.text, languageTag: request.learningLanguageTag, style: 'sentence' },
+      (mimeType) => exampleAudioClipPath({ clipId: crypto.randomUUID(), exampleId: example.exampleId, learnerId: request.learnerId, mimeType }),
+    );
   } catch (error) {
     logThemeFailure('Example Audio Clip synthesis', error);
-    return { exampleId: example.exampleId };
+    const { error: settleError } = await attach({});
+    if (settleError) logThemeFailure('Example Audio Clip attachment', settleError);
+    return 0;
+  }
+  try {
+    return await attachUploadedClip(request.client, clip, () => attach(clip));
+  } catch (error) {
+    logThemeFailure('Example Audio Clip attachment', error);
+    return 0;
   }
 }
 
@@ -72,15 +96,7 @@ export async function attachThemeExampleAudioClips(request: ThemeExampleAudioCli
     const { data: pending, error } = await request.client.rpc('pending_theme_example_audio_clips', { p_theme_id: request.themeId });
     if (error) throw error;
     const examples = (pending ?? []) as { exampleId: string; text: string }[];
-    if (!examples.length) return 0;
-    const clips = await Promise.all(examples.map((example) => storeExampleClip(request, example)));
-    const { data: attached, error: attachError } = await request.client.rpc('attach_theme_example_audio_clips', { p_theme_id: request.themeId, p_clips: clips });
-    if (attachError) {
-      const stored = clips.flatMap((clip) => (clip.path ? [clip.path] : []));
-      if (stored.length) await request.client.storage.from(AUDIO_CLIP_BUCKET).remove(stored);
-      throw attachError;
-    }
-    return typeof attached === 'number' ? attached : 0;
+    return total(await Promise.all(examples.map((example) => attachExampleClip(request, example))));
   } catch (error) {
     logThemeFailure('Example Audio Clip attachment', error);
     return 0;

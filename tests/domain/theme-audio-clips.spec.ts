@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attachThemeAudioClips, attachThemeExampleAudioClips } from '../../apps/web/lib/themes/audio';
+import { attachThemeAudioClips, attachThemeExampleAudioClips, synthesiseThemeAudioClips } from '../../apps/web/lib/themes/audio';
 import { DeterministicSpeechProvider, wavDurationMs, type SpeechProvider, type SpeechRequest } from '../../apps/web/lib/themes/speech';
 import { registerThemeLearner } from '../support/themes';
 
@@ -61,6 +61,25 @@ function failingFor(failing: (text: string) => boolean): SpeechProvider {
       return inner.synthesize(request);
     },
   };
+}
+
+function holding(held: (text: string) => boolean) {
+  const inner = new DeterministicSpeechProvider();
+  let release = () => {};
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  const provider: SpeechProvider = {
+    async synthesize(request) {
+      if (held(request.text)) await released;
+      return inner.synthesize(request);
+    },
+  };
+  return { provider, release: () => release() };
+}
+
+async function storedFiles(learner: Awaited<ReturnType<typeof registerThemeLearner>>, folder: string) {
+  const { data, error } = await learner.client.storage.from('vocabulary-audio-clips').list(folder);
+  if (error) throw error;
+  return data.map((file) => file.name);
 }
 
 test.describe('deterministic speech', () => {
@@ -141,6 +160,92 @@ test.describe('Theme Audio Clips', () => {
 
     expect(attached).toBe(0);
     expect((await themeEntries(learner, theme.libraryId)).every((entry) => entry.audio_clip_path === null)).toBe(true);
+  });
+});
+
+test.describe('Theme Audio Clips that arrive during a Lesson', () => {
+  test('a slow synthesis never holds back the Audio Clips that are ready', async () => {
+    const { learner, theme } = await learnerWithTheme('theme-audio-slow');
+    const { provider, release } = holding((text) => text === 'aduana' || text === 'Una frase con aduana.');
+
+    const synthesis = synthesiseThemeAudioClips({
+      client: learner.client,
+      learnerId: learner.userId,
+      learningLanguageId: learner.learningLanguageId,
+      learningLanguageTag: 'es',
+      themeId: theme.id,
+      libraryId: theme.libraryId,
+      provider,
+    });
+    try {
+      await expect.poll(async () => (await themeEntries(learner, theme.libraryId)).filter((entry) => !entry.audio_clip_path).map((entry) => entry.expression)).toEqual(['aduana']);
+      await expect.poll(async () => (await themeExamples(learner)).filter((example) => !example.audio_clip_path).map((example) => example.text)).toEqual(['Una frase con aduana.']);
+    } finally {
+      release();
+      await synthesis;
+    }
+
+    expect((await themeEntries(learner, theme.libraryId)).every((entry) => entry.audio_clip_path !== null)).toBe(true);
+    expect((await themeExamples(learner)).every((example) => example.audio_clip_path !== null)).toBe(true);
+  });
+
+  test('a recording the Learner makes during synthesis stays, and the synthesised file is removed', async () => {
+    const { learner, theme } = await learnerWithTheme('theme-audio-overtaken');
+    const { data: entry, error } = await learner.client.from('learning_vocabulary_entries').select('id').eq('library_id', theme.libraryId).eq('expression', 'aduana').single();
+    if (error) throw error;
+    const folder = `${learner.userId}/${learner.learningLanguageId}/${entry.id}`;
+    const { provider, release } = holding((text) => text === 'aduana');
+
+    const synthesis = attachThemeAudioClips({
+      client: learner.client,
+      learnerId: learner.userId,
+      learningLanguageId: learner.learningLanguageId,
+      learningLanguageTag: 'es',
+      themeId: theme.id,
+      libraryId: theme.libraryId,
+      provider,
+    });
+    let attached = 0;
+    try {
+      const { error: uploadError } = await learner.client.storage.from('vocabulary-audio-clips').upload(`${folder}/mine.webm`, new Blob(['recording'], { type: 'audio/webm' }), { contentType: 'audio/webm' });
+      if (uploadError) throw uploadError;
+      const { error: recordError } = await learner.client.rpc('set_vocabulary_entry_audio_clip', { p_learning_vocabulary_entry_id: entry.id, p_audio_clip_path: `${folder}/mine.webm`, p_audio_clip_duration_ms: 600 });
+      if (recordError) throw recordError;
+    } finally {
+      release();
+      attached = await synthesis;
+    }
+
+    expect(attached).toBe(expressions.length - 1);
+    expect((await themeEntries(learner, theme.libraryId)).find((candidate) => candidate.expression === 'aduana')?.audio_clip_path).toBe(`${folder}/mine.webm`);
+    expect(await storedFiles(learner, folder)).toEqual(['mine.webm']);
+  });
+
+  test('an Example edited during synthesis never receives speech of its old text', async () => {
+    const { learner, theme } = await learnerWithTheme('theme-audio-edited');
+    const { data: example, error } = await learner.client.from('examples').select('id').eq('text', 'Una frase con aduana.').single();
+    if (error) throw error;
+    const { provider, release } = holding((text) => text === 'Una frase con aduana.');
+
+    const synthesis = attachThemeExampleAudioClips({ client: learner.client, learnerId: learner.userId, learningLanguageTag: 'es', themeId: theme.id, provider });
+    try {
+      const { data: library, error: libraryError } = await learner.client.rpc('library_page', { p_learning_language_id: learner.learningLanguageId, p_library_id: theme.libraryId });
+      if (libraryError) throw libraryError;
+      const entry = (library as { entries: { id: string; expression: string; senses: { examples: { id: string; text: string }[] }[] }[] }).entries.find((candidate) => candidate.expression === 'aduana');
+      if (!entry) throw new Error('The Vocabulary Entry is missing from the Library.');
+      const { error: editError } = await learner.client.rpc('update_vocabulary_entry', {
+        p_vocabulary_entry_id: entry.id,
+        p_expression: entry.expression,
+        p_senses: entry.senses.map((sense) => ({ ...sense, examples: sense.examples.map((candidate) => ({ ...candidate, text: 'Pasamos la aduana.' })) })),
+      });
+      if (editError) throw editError;
+    } finally {
+      release();
+      await synthesis;
+    }
+
+    expect((await themeExamples(learner)).find((candidate) => candidate.text === 'Pasamos la aduana.')).toMatchObject({ audio_clip_path: null });
+    expect(await storedFiles(learner, `${learner.userId}/examples/${example.id}`)).toEqual([]);
   });
 });
 
