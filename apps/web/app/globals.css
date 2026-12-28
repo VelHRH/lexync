@@ -713,7 +713,8 @@ html:has(.lesson-footer) { scroll-padding-bottom: 7rem; }
 .lesson-correction-meaning { color: var(--web-ink); overflow-wrap: anywhere; }
 @keyframes lesson-feedback-enter { from { opacity: 0; transform: translateY(-.35rem); } }
 @media (prefers-reduced-motion: reduce) { .lesson-feedback-card { animation: none; } }
-.lesson-correction-audio { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; color: var(--web-muted); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-semibold); }
+.lesson-correction-audio, .lesson-correction-example-audio { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; color: var(--web-muted); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-semibold); }
+.lesson-correction-audio + .lesson-correction-example-audio { margin-top: .5rem; }
 .lesson-correction-example { display: grid; gap: .2rem; margin: 0; padding-top: .55rem; border-top: 1px solid var(--lesson-feedback-edge); }
 .lesson-correction-example-sentence { font-family: var(--lexync-type-family-material); font-weight: var(--lexync-type-weight-regular); font-style: italic; overflow-wrap: anywhere; }
 .lesson-correction-example-word { background-color: transparent; color: inherit; font-weight: var(--lexync-type-weight-semibold); }
