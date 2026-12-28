@@ -12,7 +12,7 @@ import { LessonCelebration, lessonCelebrationMs } from './LessonCelebration';
 import { LessonStreakMoment, lessonStreakMomentMs } from './LessonStreakMoment';
 import { LessonAccessoryReveal } from './AccessoryReveal';
 import { readUnrevealedAccessories, type UnrevealedAccessory } from '../lib/companion';
-import { AudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
+import { AudioClipPlayer, ExampleAudioClipPlayer, ListeningClip } from './VocabularyAudioClip';
 import { VocabularyCaptureDialog } from './VocabularyCaptureDialog';
 import { reviewNoticeText, type ReviewNotice } from '../lib/themes/notice';
 import { continueThemeLesson, type ThemeArtistProposal } from '../lib/themes/continue';
@@ -42,6 +42,8 @@ type LessonQuestion = {
   audio_clip_path: string | null;
   audio_clip_duration_ms: number | null;
   audio_clip_expression: string | null;
+  revealed_example_audio_clip_path: string | null;
+  revealed_example_audio_clip_duration_ms: number | null;
 };
 
 type LessonState = {
@@ -116,6 +118,8 @@ function parseQuestion(value: unknown): LessonQuestion | null {
     audio_clip_path: typeof value.audio_clip_path === 'string' ? value.audio_clip_path : null,
     audio_clip_duration_ms: typeof value.audio_clip_duration_ms === 'number' ? value.audio_clip_duration_ms : null,
     audio_clip_expression: typeof value.audio_clip_expression === 'string' ? value.audio_clip_expression : null,
+    revealed_example_audio_clip_path: typeof value.revealed_example_audio_clip_path === 'string' ? value.revealed_example_audio_clip_path : null,
+    revealed_example_audio_clip_duration_ms: typeof value.revealed_example_audio_clip_duration_ms === 'number' ? value.revealed_example_audio_clip_duration_ms : null,
   };
 }
 
@@ -536,6 +540,7 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
             </div>}
           </div>
           {question.audio_clip_path && question.audio_clip_expression && <div className="lesson-correction-audio"><span className="lesson-correction-label">Pronunciation</span><AudioClipPlayer dataUi="lesson-audio-clip" durationMs={question.audio_clip_duration_ms} expression={question.audio_clip_expression} path={question.audio_clip_path} /></div>}
+          {question.revealed_example && question.revealed_example_audio_clip_path && <div className="lesson-correction-example-audio"><span className="lesson-correction-label">Example</span><ExampleAudioClipPlayer example={{ audioClipDurationMs: question.revealed_example_audio_clip_duration_ms, audioClipPath: question.revealed_example_audio_clip_path, text: question.revealed_example }} /></div>}
         </section>
         {lesson.source === 'dynamic' && <section className="lesson-capture" role="region" aria-label="Save to vocabulary" data-ui="lesson-capture" tabIndex={-1} ref={captureRegionRef}>
           {capturedSelection ? <>

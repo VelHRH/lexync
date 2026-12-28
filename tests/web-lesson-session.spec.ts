@@ -339,6 +339,25 @@ async function recordPronunciation(page: Page, fixture: { client: SupabaseClient
   if (error) throw error;
 }
 
+async function recordExamples(page: Page, fixture: { client: SupabaseClient; learnerId: string }, options: { upload?: boolean } = {}) {
+  const { data: examples, error: examplesError } = await fixture.client.from('examples').select('id');
+  if (examplesError) throw examplesError;
+  const bytes = options.upload === false ? [] : await recordedClip(page);
+  for (const example of examples) {
+    const path = `${fixture.learnerId}/examples/${example.id}/${crypto.randomUUID()}.webm`;
+    if (options.upload !== false) {
+      const { error: uploadError } = await fixture.client.storage.from('vocabulary-audio-clips').upload(path, new Blob([new Uint8Array(bytes)], { type: 'audio/webm' }), { contentType: 'audio/webm' });
+      if (uploadError) throw uploadError;
+    }
+    const { error } = await fixture.client.rpc('set_example_audio_clip', { p_audio_clip_duration_ms: 600, p_audio_clip_path: path, p_example_id: example.id });
+    if (error) throw error;
+  }
+}
+
+function exampleRecordingControl(page: Page, state: 'Play' | 'Stop' = 'Play') {
+  return lessonQuestion(page).getByRole('button', { name: new RegExp(`^${state} the recording of `) });
+}
+
 async function seedExampleEntries(prefix: string, entries: ReadonlyArray<readonly [string, string]>, options: { translateExample?: boolean } = {}) {
   const fixture = await registerLearner(prefix);
   const captured: CapturedEntry[] = [];
@@ -864,6 +883,59 @@ test.describe('web Lesson', () => {
     await expect(control).toBeVisible();
     await control.press('Enter');
     await expect(lessonQuestion(page).getByRole('button', { name: `Stop the pronunciation of ${questionEntry.expression}` })).toBeVisible();
+  });
+
+  test('withholds the revealed Example recording until a translation question is answered and then plays it on request', async ({ page }) => {
+    const fixture = await seedExampleEntries('lesson-example-audio', vocabulary.slice(0, 10), { translateExample: true });
+    await signIn(page, fixture.account);
+    await recordExamples(page, fixture);
+    await startFromHome(page);
+    await driveToTranslationQuestion(page, fixture.client, fixture.learningLanguageId, fixture.captured);
+    await expect(lessonQuestion(page)).toBeVisible();
+    await expect(lessonQuestion(page).locator('[data-ui="example-audio-clip"]')).toHaveCount(0);
+    await expect(exampleRecordingControl(page)).toHaveCount(0);
+
+    await answerCurrentQuestion(page);
+    const control = exampleRecordingControl(page);
+    await expect(control).toBeVisible();
+    await expect(control).toBeInViewport();
+    expect(await lessonQuestion(page).locator('[data-ui="example-audio-clip"]').evaluate((element) => (element as HTMLAudioElement).paused)).toBe(true);
+    await control.press('Enter');
+    await expect(exampleRecordingControl(page, 'Stop')).toBeVisible();
+  });
+
+  test('keeps the sentence recording of a Cloze question hidden until it is answered', async ({ page }) => {
+    const fixture = await seedExampleEntries('lesson-example-audio-cloze', vocabulary.slice(0, 10), { translateExample: true });
+    await signIn(page, fixture.account);
+    await recordExamples(page, fixture);
+    await startFromHome(page);
+    const { questionEntry } = await driveToClozeQuestion(page, fixture.client, fixture.learningLanguageId, fixture.captured);
+    await page.reload();
+    await expect(lessonQuestion(page)).toBeVisible();
+    expect((await questionSnapshot(page)).type).toBe('cloze');
+    await expect(lessonQuestion(page).locator('[data-ui="example-audio-clip"]')).toHaveCount(0);
+    await expect(exampleRecordingControl(page)).toHaveCount(0);
+
+    await answerCurrentQuestion(page, questionEntry.expression);
+    const control = exampleRecordingControl(page);
+    await expect(control).toBeVisible();
+    await control.press('Enter');
+    await expect(exampleRecordingControl(page, 'Stop')).toBeVisible();
+  });
+
+  test('lets the Learner continue past a revealed Example whose recording cannot play', async ({ page }) => {
+    const fixture = await seedExampleEntries('lesson-example-audio-missing', vocabulary.slice(0, 10), { translateExample: true });
+    await signIn(page, fixture.account);
+    await recordExamples(page, fixture, { upload: false });
+    await startFromHome(page);
+    await answerCurrentQuestion(page);
+    await expect(lessonShell(page).getByRole('status')).toContainText(/Correct|Not quite/);
+    await exampleRecordingControl(page).click();
+    await expect(lessonQuestion(page).getByText('Recording unavailable', { exact: true })).toBeVisible();
+    await expect(continueButton(page)).toBeEnabled();
+    await continueToNextQuestion(page);
+    await answerCurrentQuestion(page);
+    await expect(continueButton(page)).toBeEnabled();
   });
 
   test('offers no pronunciation control on a Dynamic Lesson question, which stands behind no recorded word', async ({ page }) => {
