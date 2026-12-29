@@ -328,6 +328,16 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
     {
+      name: 'web-theme-words-isolated',
+      testMatch: /web-theme-words-isolated\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'web-theme-words-isolated-mobile',
+      testMatch: /web-theme-words-isolated\.spec\.ts/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
       name: 'web-theme-learning-material',
       testMatch: /web-theme-learning-material\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

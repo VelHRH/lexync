@@ -9,6 +9,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useToast } from '@lexync/design-system/toast';
 import { clearLibraryStore, refreshLibrary } from '../lib/libraryStore';
 import { supabase } from '../lib/supabase';
+import { themeWordsNotice } from '../lib/themes/notice';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { LearningLanguageOnboarding, type LearningLanguage } from './LearningLanguageOnboarding';
 import { BrandArtwork, BrandMark } from './BrandArtwork';
@@ -175,6 +176,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const [languageError, setLanguageError] = useState('');
   const toast = useToast();
   const [eligibleSenseCount, setEligibleSenseCount] = useState(0);
+  const [hasThemes, setHasThemes] = useState(false);
   const [lessonReadiness, setLessonReadiness] = useState({ requiredSenseCount: 2, includesLearnedSenses: true });
   const [activeLesson, setActiveLesson] = useState<ActiveLesson | null>(null);
   const [lessonLoading, setLessonLoading] = useState(true);
@@ -222,9 +224,10 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       return;
     }
     setLessonLoading(true);
-    const [{ data: eligibleData, error: eligibleError }, { data: lessonData, error: lessonError }] = await Promise.all([
+    const [{ data: eligibleData, error: eligibleError }, { data: lessonData, error: lessonError }, { data: themes }] = await Promise.all([
       supabase.rpc('vocabulary_lesson_readiness', { p_learning_language_id: learningLanguageId }),
       supabase.rpc('lesson_overview', { p_learning_language_id: learningLanguageId }),
+      supabase.from('themes').select('id').eq('learning_language_id', learningLanguageId).limit(1),
     ]);
     if (requestId !== lessonRequestId.current) return;
     if (eligibleError || lessonError) {
@@ -235,6 +238,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
       return;
     }
     setLessonError('');
+    setHasThemes((themes ?? []).length > 0);
     const readiness = eligibleData && typeof eligibleData === 'object' && !Array.isArray(eligibleData) ? eligibleData as { eligible_sense_count?: unknown; required_sense_count?: unknown; includes_learned_senses?: unknown } : {};
     const parsedEligibleSenseCount = Number(readiness.eligible_sense_count);
     const parsedRequiredSenseCount = Number(readiness.required_sense_count);
@@ -327,6 +331,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
   const lessonAvailable = eligibleSenseCount >= lessonReadiness.requiredSenseCount;
   const lessonInProgress = activeLesson !== null;
   const vocabularyTileBlocked = lessonInProgress || (!lessonLoading && !lessonAvailable);
+  const themeWordsLeftOut = hasThemes && !lessonLoading && !lessonError && !lessonInProgress && !lessonAvailable;
   const vocabularyTileState = lessonLoading
     ? 'Checking availability…'
     : lessonInProgress ? 'Finish the Lesson in progress first'
@@ -452,7 +457,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
           </div>}
           {activeSection === 'New Theme' && <>
             <ThemeContinueCard key={`theme-continue-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} activeLessonId={lessonLoading ? null : activeLesson?.id ?? null} />
-            <ThemeComposer key={`theme-composer-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
+            <ThemeComposer key={`theme-composer-${activeLanguage.id}`} accessToken={session.access_token} learningLanguageId={activeLanguage.id} activeLessonId={activeLesson?.id ?? null} vocabularyLessonAvailable={!lessonLoading && lessonAvailable} vocabularyLessonNotice={themeWordsLeftOut ? themeWordsNotice : ''} onLessonCreated={() => void refreshLessonState(activeLanguage.id)} onDiscardLesson={(lessonId) => void discardLesson(lessonId, activeLanguage.id)} />
             <ExtensionRecommendation extensionId={extensionId} />
           </>}
           {activeSection === 'Lessons' && activeLesson && <section className="lesson-progress-banner" data-ui="lesson-in-progress" aria-labelledby="lesson-in-progress-heading">
@@ -471,7 +476,7 @@ export function AuthenticatedApp({ section = 'dynamic', publicContent, onboardin
             </Link>
             <Link className="lesson-tile" data-ui="lesson-tile-vocabulary" href="/lessons/vocabulary" aria-disabled={vocabularyTileBlocked || undefined} tabIndex={vocabularyTileBlocked ? -1 : undefined}>
               <h2>Vocabulary Lesson</h2>
-              <p>Practise the Senses you have already captured in this Learning Language.</p>
+              <p>{themeWordsLeftOut ? themeWordsNotice : 'Practise the Senses you have already captured in this Learning Language.'}</p>
               <p className="lesson-tile-state">{vocabularyTileState}</p>
             </Link>
             <ThemeContinueTile key={`theme-tile-${activeLanguage.id}`} learningLanguageId={activeLanguage.id} activeLessonId={lessonLoading ? null : activeLesson?.id ?? null} languageName={languageName(displayedLanguage.languageTag)} />

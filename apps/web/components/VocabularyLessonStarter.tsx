@@ -4,10 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
+import { themeWordsNotice } from '../lib/themes/notice';
+import { ThemeContinueCard } from './ThemeContinueCard';
 
 export function VocabularyLessonStarter() {
   const router = useRouter();
   const [error, setError] = useState('');
+  const [shortLanguageId, setShortLanguageId] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -42,6 +45,10 @@ export function VocabularyLessonStarter() {
       if (cancelled) return;
       if (startError) {
         setError(startError.message);
+        const { data: readinessData } = await supabase.rpc('vocabulary_lesson_readiness', { p_learning_language_id: activeId });
+        if (cancelled) return;
+        const readiness = readinessData as { eligible_sense_count: number; required_sense_count: number } | null;
+        if (readiness && readiness.eligible_sense_count < readiness.required_sense_count) setShortLanguageId(activeId);
         return;
       }
       const lessonId = data && typeof data === 'object' && 'id' in data && typeof (data as { id: unknown }).id === 'string' ? (data as { id: string }).id : '';
@@ -65,6 +72,7 @@ export function VocabularyLessonStarter() {
           <p>{error}</p>
           <Link className="secondary-button" href="/lessons">Back to Lessons</Link>
         </div>
+        {shortLanguageId && <ThemeContinueCard learningLanguageId={shortLanguageId} activeLessonId={null} notice={themeWordsNotice} />}
       </div>
     </main>;
   }
