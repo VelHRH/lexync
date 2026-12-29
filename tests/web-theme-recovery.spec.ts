@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { armGenerationFault, clearGenerationFault } from './support/generation-faults';
 import { holdSpeech, releaseSpeech } from './support/speech-hold';
-import { composeTheme, createTheme, discardLesson, registerThemeLearner, signIn, themeComposer, themeState, type ThemeLearner } from './support/themes';
+import { composeTheme, createTheme, discardLesson, registerThemeLearner, signIn, spokenTopUp, themeComposer, themeState, type ThemeLearner } from './support/themes';
 
 const FIRST_LESSON_RETRY_MESSAGE = 'Lexync could not build your first Theme Lesson just now. Please try again.';
 const PLAN_RETRY_MESSAGE = 'Lexync could not plan that Theme just now. Please try again.';
@@ -113,6 +113,24 @@ test.describe('web Theme recovery', () => {
 
     releaseSpeech();
     await expect.poll(async () => (await clipCounts(learner, created.theme.libraryId)).missing, { timeout: 20_000 }).toBe(0);
+  });
+
+  test('a prepared Theme Lesson opens with every Audio Clip and asks for no speech', async ({ page }) => {
+    const learner = await registerThemeLearner('theme-speech-prepared', { access: true });
+    await signIn(page, learner.account);
+    await composeTheme(page, 'travelling by train');
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    const prepared = await spokenTopUp(learner);
+    const { themes: [theme], lessons: [lesson] } = await themeState(learner.client);
+    await expect.poll(async () => (await clipCounts(learner, theme.library_id)).missing, { timeout: 20_000 }).toBe(0);
+    await discardLesson(learner, lesson.id);
+
+    holdSpeech();
+    await page.goto('/');
+    await page.locator('[data-ui="theme-continue"]').getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
+    expect((await themeState(learner.client)).themes[0].source_position).toEqual(prepared.source_position);
+    expect((await clipCounts(learner, theme.library_id)).missing).toBe(0);
   });
 
   test('a failed plan keeps the description, creates nothing, and offers a retry', async ({ page }) => {

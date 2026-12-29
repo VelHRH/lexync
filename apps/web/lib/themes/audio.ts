@@ -106,3 +106,25 @@ export async function attachThemeExampleAudioClips(request: ThemeExampleAudioCli
 export async function synthesiseThemeAudioClips(request: ThemeAudioClipsRequest): Promise<void> {
   await Promise.all([attachThemeAudioClips(request), attachThemeExampleAudioClips(request)]);
 }
+
+export type PreparedSpeech = { id: string; style: SpeechRequest['style']; text: string };
+
+export type PreparedAudioClipsRequest = Pick<ThemeAudioClipsRequest, 'client' | 'learnerId' | 'learningLanguageId' | 'learningLanguageTag' | 'provider'>;
+
+async function attachPreparedClip(request: PreparedAudioClipsRequest, { id, style, text }: PreparedSpeech): Promise<void> {
+  try {
+    const clip = await uploadSpeech(request.client, request.provider, { text, languageTag: request.learningLanguageTag, style }, (mimeType) => (
+      style === 'expression'
+        ? audioClipPath({ clipId: crypto.randomUUID(), entryId: id, languageId: request.learningLanguageId, learnerId: request.learnerId, mimeType })
+        : exampleAudioClipPath({ clipId: crypto.randomUUID(), exampleId: id, learnerId: request.learnerId, mimeType })
+    ));
+    const { error } = await request.client.rpc('attach_prepared_audio_clip', { p_id: id, p_path: clip.path, p_duration_ms: clip.durationMs });
+    if (error) throw error;
+  } catch (error) {
+    logThemeFailure('Prepared Audio Clip synthesis', error);
+  }
+}
+
+export async function attachPreparedAudioClips(request: PreparedAudioClipsRequest, speech: readonly PreparedSpeech[]): Promise<void> {
+  await Promise.all(speech.map((item) => attachPreparedClip(request, item)));
+}
