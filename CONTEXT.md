@@ -70,11 +70,15 @@ The configurable number of Theme generations a Learner may use per day: each pla
 
 ## Published Library
 
-A Library its owner has made available to other Learners. Publishing needs at least 10 Vocabulary Entries, and the owner can unpublish at any time. It always shows its author's Username. It shares Expressions, Senses with Translations in the Library's Answer Language, Examples with Example Translations in that language, Collections, and Audio Clips. Learning progress, Learning Materials, Translations in other Answer Languages, a Theme with its Theme Source and Source Position, and the owner's email never leave the account.
+A Library its owner has made available to other Learners. Publishing needs at least 10 Vocabulary Entries that would be shared, and the owner can unpublish at any time; a Library already published stays published when fewer remain. It always shows its author's Username. It shares Expressions, Senses with Translations in the Library's Answer Language, Examples with Example Translations in that language, Collections, and Audio Clips, but never Protected material. Learning progress, Learning Materials, Translations in other Answer Languages, a Theme with its Theme Source and Source Position, and the owner's email never leave the account.
 
 ## Library Copy
 
 A Library a Learner added from another Learner's Published Library. It holds its own Vocabulary Entries and progress, keeps only what the Published Library shares (no progress or Lesson history), remembers its source and author, and survives the source being unpublished or deleted. Its Vocabulary Entries play the author's Audio Clips rather than copies of them: a clip the author replaces or removes is replaced or removed in the Library Copy too, and the clips are unavailable while the source is unpublished or hidden and gone once it is deleted. Its Examples follow the author's Example clips the same way. Recording or removing a clip on a Library Copy's Vocabulary Entry or Example, or editing that Example's sentence, stops it following the author's. A Learner adds a given Published Library at most once, never their own, and a Library Copy can never be published itself or become a Theme.
+
+## Protected material
+
+What is never shared with other Learners, whichever Library holds it: an Example that quotes a lyric line of a music artist Theme, with its Example Translations and Audio Clip, and a Vocabulary Entry that has been in a Library Copy, with everything in it. A word from a music artist Theme is shared without its lyric line. Protection is permanent: it survives moves and edits, covers the same sentence typed again while the Example exists, and passes to the result when Examples or Vocabulary Entries merge. A new, different Example on a Theme's word is not protected. The owner sees and practises Protected material as any other, and the publish dialog says how much of it stays out.
 
 ## Catalogue
 
