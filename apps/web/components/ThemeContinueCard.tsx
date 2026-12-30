@@ -66,7 +66,7 @@ function useThemeContinuation(learningLanguageId: string, activeLessonId: string
   return { theme, online, starting, error, proposal, setProposal, resuming, blocked, continueTheme };
 }
 
-export function ThemeContinueCard({ learningLanguageId, activeLessonId }: { learningLanguageId: string; activeLessonId: string | null }) {
+export function ThemeContinueCard({ learningLanguageId, activeLessonId, notice }: { learningLanguageId: string; activeLessonId: string | null; notice?: string }) {
   const headingId = useId();
   const reasonId = useId();
   const { theme, online, starting, error, proposal, setProposal, resuming, blocked, continueTheme } = useThemeContinuation(learningLanguageId, activeLessonId);
@@ -77,6 +77,7 @@ export function ThemeContinueCard({ learningLanguageId, activeLessonId }: { lear
   return <section className="theme-continue" data-ui="theme-continue" aria-labelledby={headingId}>
     <div className="theme-continue-text">
       <h2 id={headingId}>Continue: {theme.name}</h2>
+      {notice && <p>{notice}</p>}
       {theme.nextPosition && <p>Next: {theme.nextPosition}</p>}
       {blocked && <p id={reasonId}>Finish the Lesson in progress first.</p>}
     </div>

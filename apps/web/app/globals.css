@@ -375,6 +375,7 @@ button.lesson-tile:disabled .lesson-tile-state { color: var(--web-muted); }
 .theme-continue p { margin: 0; color: var(--web-muted); font-size: var(--lexync-type-size-sm); overflow-wrap: anywhere; }
 .theme-continue .primary-button { flex: 0 0 auto; min-width: 9rem; }
 .theme-continue .theme-continue-error { flex-basis: 100%; }
+.lesson-error + .theme-continue { align-self: start; margin: 1.5rem 0 0; }
 .theme-proposal-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .dynamic-lesson-request { display: grid; gap: 1.25rem; width: min(100%, 44rem); margin: 0 auto; }
 .dynamic-lesson-request-heading { display: grid; gap: .6rem; text-align: center; }

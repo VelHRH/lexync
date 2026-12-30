@@ -107,6 +107,12 @@ select is(
   'practising an older Theme again makes it the one to continue'
 );
 
+select public.create_library((select id from languages where language_tag = 'es'), 'Everyday', 'en');
+select public.capture_learning_language_entry(
+  (select id from languages where language_tag = 'es'), 'en', expression, translation,
+  null, null, false, null, (select id from public.libraries where name = 'Everyday')
+)
+from (values ('casa', 'house'), ('perro', 'dog')) as words(expression, translation);
 select public.start_or_resume_vocabulary_lesson((select id from languages where language_tag = 'es'));
 
 select is(

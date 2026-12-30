@@ -430,12 +430,13 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
     setStartingAnother(true);
     setError('');
     const { data, error: startError } = await supabase.rpc('start_or_resume_vocabulary_lesson', { p_learning_language_id: lesson.learning_language_id });
-    if (startError) setError(startError.message);
-    else {
-      const nextLesson = parseLesson(data);
-      if (nextLesson) onLessonStarted(nextLesson.id);
-      else setError('The Lesson response was invalid.');
+    if (startError) {
+      router.push('/lessons/vocabulary');
+      return;
     }
+    const nextLesson = parseLesson(data);
+    if (nextLesson) onLessonStarted(nextLesson.id);
+    else setError('The Lesson response was invalid.');
     setStartingAnother(false);
   }
 

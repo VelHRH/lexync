@@ -7,6 +7,8 @@ export type ReviewNotice =
 export const themeDailyLimitError = 'You reached today’s limit for new Theme words.';
 export const themeDailyNewThemeError = 'You reached today’s limit for new Themes.';
 
+export const themeWordsNotice = 'Theme words are practised in their Themes and don’t count towards a Vocabulary Lesson.';
+
 const reviewing = 'This Lesson reviews words you already have.';
 
 export function parseReviewNotice(notice: unknown, returns: unknown): ReviewNotice | null {

@@ -16,7 +16,7 @@ type Failure = { message: string; retry: boolean };
 
 const fallbackError = 'A Theme could not be created right now. Please try again.';
 
-export function ThemeComposer({ accessToken, learningLanguageId, activeLessonId, vocabularyLessonAvailable, onLessonCreated, onDiscardLesson }: { accessToken: string; learningLanguageId: string; activeLessonId: string | null; vocabularyLessonAvailable: boolean; onLessonCreated: () => void; onDiscardLesson: (lessonId: string) => void }) {
+export function ThemeComposer({ accessToken, learningLanguageId, activeLessonId, vocabularyLessonAvailable, vocabularyLessonNotice, onLessonCreated, onDiscardLesson }: { accessToken: string; learningLanguageId: string; activeLessonId: string | null; vocabularyLessonAvailable: boolean; vocabularyLessonNotice: string; onLessonCreated: () => void; onDiscardLesson: (lessonId: string) => void }) {
   const online = useOnlineStatus();
   const router = useRouter();
   const fieldId = useId();
@@ -102,7 +102,7 @@ export function ThemeComposer({ accessToken, learningLanguageId, activeLessonId,
     if (plan && chosenArtist && plan.name.trim()) void startTheme({ plan, artist: chosenArtist });
   }
 
-  const vocabularyLessonLink = <Link className="secondary-button composer-alternative" data-ui="front-door-vocabulary-lesson" href="/lessons/vocabulary" aria-disabled={!vocabularyLessonAvailable || undefined} tabIndex={vocabularyLessonAvailable ? undefined : -1}>Start a Vocabulary Lesson</Link>;
+  const vocabularyLessonLink = <Link className="secondary-button composer-alternative" data-ui="front-door-vocabulary-lesson" href="/lessons/vocabulary" aria-disabled={!vocabularyLessonAvailable || undefined} aria-describedby={vocabularyLessonNotice ? `${fieldId}-vocabulary-lesson-notice` : undefined} tabIndex={vocabularyLessonAvailable ? undefined : -1}>Start a Vocabulary Lesson</Link>;
 
   const heading = activeLessonId ? 'Finish your Lesson first'
     : step === 'plan' ? 'Which artist do you mean?'
@@ -157,6 +157,7 @@ export function ThemeComposer({ accessToken, learningLanguageId, activeLessonId,
       </div>
       <p className="composer-or" aria-hidden="true">or</p>
       {vocabularyLessonLink}
+      {vocabularyLessonNotice && <p className="composer-help" id={`${fieldId}-vocabulary-lesson-notice`}>{vocabularyLessonNotice}</p>}
     </form>}
     {!activeLessonId && step === 'describe' && !online && <p className="form-notice" role="status">You are offline. Starting a Theme requires a connection.</p>}
     {failure && !activeLessonId && step !== 'building' && <div className="dynamic-lesson-failure form-notice error" data-ui="theme-failure">
