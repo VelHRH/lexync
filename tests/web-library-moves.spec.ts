@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { createTheme, discardLesson, registerThemeLearner } from './support/themes';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
@@ -189,4 +190,43 @@ test('the Move dialog fits a phone-sized screen', async ({ page }) => {
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
+test('a Theme word moves only to an ordinary Library, and nothing moves into a Theme', async ({ page }) => {
+  const learner = await registerThemeLearner('web-theme-moves', { access: true });
+  const travel = await createTheme(learner, 'Travel Theme', 'Airports');
+  await discardLesson(learner, travel.lesson.id);
+  const food = await createTheme(learner, 'Food Theme', 'Kitchens');
+  await discardLesson(learner, food.lesson.id);
+
+  await signIn(page, learner.account);
+  await page.goto('/library');
+  await expect(librarySwitcher(page)).toContainText('My Library');
+  await entry(page, 'casa').locator('summary').click();
+  await expect(entry(page, 'casa').getByRole('button', { name: 'Edit casa', exact: true })).toBeVisible();
+  await expect(entry(page, 'casa').getByRole('button', { name: 'Move casa', exact: true })).toHaveCount(0);
+
+  await switchLibrary(page, 'Travel Theme');
+  await entry(page, 'maleta').locator('summary').click();
+  await entry(page, 'maleta').getByRole('button', { name: 'Move maleta', exact: true }).click();
+  const moveDialog = page.getByRole('dialog', { name: 'Move “maleta”' });
+  await expect(moveDialog.getByRole('radio')).toHaveCount(1);
+  await moveDialog.getByRole('radio', { name: /My Library/ }).check();
+  await moveDialog.getByRole('button', { name: 'Move Vocabulary Entry' }).click();
+  await expect(moveDialog).toBeHidden();
+  await expect(page.getByText('Moved “maleta” to “My Library”.')).toBeVisible();
+  await expect(entryList(page).getByText('maleta', { exact: true })).toHaveCount(0);
+
+  await switchLibrary(page, 'My Library');
+  await entry(page, 'maleta').locator('summary').click();
+  await expect(entry(page, 'maleta').getByRole('button', { name: 'Edit maleta', exact: true })).toBeVisible();
+  await expect(entry(page, 'maleta').getByRole('button', { name: 'Move maleta', exact: true })).toHaveCount(0);
+
+  await createLibrary(learner.client, learner.learningLanguageId, 'Work');
+  await page.reload();
+  await entry(page, 'casa').locator('summary').click();
+  await entry(page, 'casa').getByRole('button', { name: 'Move casa', exact: true }).click();
+  const ordinaryDialog = page.getByRole('dialog', { name: 'Move “casa”' });
+  await expect(ordinaryDialog.getByRole('radio', { name: /Work/ })).toBeVisible();
+  await expect(ordinaryDialog.getByRole('radio')).toHaveCount(1);
 });

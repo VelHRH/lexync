@@ -84,6 +84,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
   const requestedLibraryId = searchParams.get('library') || null;
   const shownLibraryId = requestedLibraryId ?? snapshot.libraryId;
   const shownLibrary = libraries.find((library) => library.id === shownLibraryId) ?? null;
+  const moveTargets = libraries.filter((library) => library.id !== shownLibrary?.id && !library.isTheme);
   const staleLibrary = Boolean(requestedLibraryId) && snapshot.loadedAt !== null && !snapshot.loading && !shownLibrary;
   const requestedScope = searchParams.get('collection') ?? '';
   const scopeParam = confirmedId(requestedScope);
@@ -499,7 +500,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
       {entryToMove && shownLibrary && <VocabularyEntryMoveDialog
         key={entryToMove.id}
         entry={entryToMove}
-        libraries={libraries.filter((library) => library.id !== shownLibrary.id)}
+        libraries={moveTargets}
         memberCollections={filedIn(entryToMove)}
         onClose={() => setEntryToMove(null)}
         onMove={(target) => moveEntryToLibrary(entryToMove, target)}
@@ -602,7 +603,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
           onChangeMembership={(collection, member) => void changeMembership(entry, collection, member)}
           onCreateCollection={(name) => void fileEntryIntoNewCollection(entry, name)}
           onEdit={() => { setShowForm(false); setNotice(''); setDraft(toDraft(entry)); }}
-          onMove={shownLibrary && libraries.length > 1 ? () => { setNotice(''); setEntryToMove(entry); } : undefined}
+          onMove={shownLibrary && moveTargets.length > 0 ? () => { setNotice(''); setEntryToMove(entry); } : undefined}
           onDelete={() => { setNotice(''); setEntryToDelete(entry); }}
           onClipChange={changeClip}
         />)}
