@@ -1,3 +1,5 @@
+'use client';
+
 import { supabase } from './supabase';
 
 export type LibrarySharing = { entryCount: number; sharedEntryCount: number; copiedEntryCount: number; untranslatedEntryCount: number; lyricExampleCount: number };

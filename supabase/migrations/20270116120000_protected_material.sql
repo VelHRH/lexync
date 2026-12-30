@@ -4,12 +4,12 @@ alter table public.examples
 alter table public.learning_vocabulary_entries
   add column from_library_copy boolean not null default false;
 
-CREATE OR REPLACE FUNCTION public.collect_theme_song_entry(p_library_id uuid, p_song text, p_captured jsonb)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.collect_theme_song_entry(p_library_id uuid, p_song text, p_captured jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
   clean_song text := btrim(coalesce(p_song, ''));
   song_collection public.collections%rowtype;
@@ -50,14 +50,14 @@ begin
   values (song_collection.learner_id, song_collection.id, song_collection.learning_language_id, (p_captured ->> 'vocabularyEntryId')::uuid)
   on conflict do nothing;
 end;
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.add_prepared_theme_example(p_theme_id uuid, p_sense_id uuid, p_example theme_prepared_examples, p_answer_language_tag text)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.add_prepared_theme_example(p_theme_id uuid, p_sense_id uuid, p_example theme_prepared_examples, p_answer_language_tag text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
   added_example_id uuid;
 begin
@@ -92,14 +92,14 @@ begin
     where id = added_example_id;
   end if;
 end;
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.merge_duplicate_examples(p_learner_id uuid, p_example_ids uuid[])
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.merge_duplicate_examples(p_learner_id uuid, p_example_ids uuid[])
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
   duplicate record;
 begin
@@ -194,7 +194,7 @@ begin
       and examples.id = duplicate.example_id;
   end loop;
 end;
-$function$;
+$$;
 
 create trigger sync_shared_example_audio_clips_from_protected_example
 after update of quotes_lyrics on public.examples
@@ -250,12 +250,12 @@ for each row
 when (old.learning_vocabulary_entry_id is distinct from new.learning_vocabulary_entry_id)
 execute function public.carry_library_copy_origin();
 
-CREATE OR REPLACE FUNCTION public.move_vocabulary_entries(p_vocabulary_entry_ids uuid[], p_destination_study_pair_id uuid)
- RETURNS integer
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.move_vocabulary_entries(p_vocabulary_entry_ids uuid[], p_destination_study_pair_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
   current_learner_id uuid := auth.uid();
   destination_pair public.study_pairs%rowtype;
@@ -432,7 +432,7 @@ begin
 
   return cardinality(p_vocabulary_entry_ids);
 end;
-$function$;
+$$;
 
 create or replace function public.sync_audio_clips_from_protected_entry()
 returns trigger
@@ -465,12 +465,12 @@ for each row
 when (old.from_library_copy is distinct from new.from_library_copy)
 execute function public.sync_audio_clips_from_protected_entry();
 
-CREATE OR REPLACE FUNCTION public.sync_shared_audio_clips(p_source_entry_ids uuid[])
- RETURNS void
- LANGUAGE sql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.sync_shared_audio_clips(p_source_entry_ids uuid[])
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
   update public.learning_vocabulary_entries as copies
   set audio_clip_path = shared.audio_clip_path,
       audio_clip_duration_ms = shared.audio_clip_duration_ms
@@ -489,14 +489,15 @@ AS $function$
       copies.audio_clip_path is distinct from shared.audio_clip_path
       or copies.audio_clip_duration_ms is distinct from shared.audio_clip_duration_ms
     );
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.shareable_library_senses(p_library_id uuid)
- RETURNS TABLE(learning_vocabulary_entry_id uuid, sense_id uuid)
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.shareable_library_senses(p_library_id uuid)
+returns table (learning_vocabulary_entry_id uuid, sense_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
   select distinct learning_vocabulary_entries.id, senses.id
   from public.libraries
   join public.learning_vocabulary_entries
@@ -516,14 +517,15 @@ AS $function$
         and translations.learner_id = libraries.learner_id
         and translations.answer_language_tag = libraries.answer_language_tag
     );
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.published_example(p_example_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.published_example(p_example_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
   select exists (
     select 1
     from public.sense_examples
@@ -552,14 +554,15 @@ AS $function$
           and translations.answer_language_tag = libraries.answer_language_tag
       )
   );
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.published_audio_clip(p_object_name text)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.published_audio_clip(p_object_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
   select exists (
     select 1
     from public.learning_vocabulary_entries
@@ -577,14 +580,15 @@ AS $function$
       and examples.shared_audio_example_id is null
       and public.published_example(examples.id)
   );
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.shared_sense_json(p_sense_id uuid, p_answer_language_tag text)
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.shared_sense_json(p_sense_id uuid, p_answer_language_tag text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
   select jsonb_build_object(
     'translations', coalesce((
       select jsonb_agg(translations.text order by translations.created_at, translations.id)
@@ -614,14 +618,14 @@ AS $function$
         and not examples.quotes_lyrics
     ), '[]'::jsonb)
   );
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.add_published_library(p_library_id uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.add_published_library(p_library_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
   current_learner_id uuid := auth.uid();
   source_library public.libraries%rowtype;
@@ -826,7 +830,7 @@ begin
 
   return public.library_json(copy_library) || jsonb_build_object('learning_language_tag', source_language_tag);
 end;
-$function$;
+$$;
 
 create or replace function public.library_sharing_json(p_library public.libraries)
 returns jsonb
@@ -898,12 +902,12 @@ $$;
 revoke all on function public.library_sharing(uuid) from public, anon;
 grant execute on function public.library_sharing(uuid) to authenticated;
 
-CREATE OR REPLACE FUNCTION public.publish_library(p_library_id uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.publish_library(p_library_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
   current_learner_id uuid := auth.uid();
   selected_library public.libraries%rowtype;
@@ -954,7 +958,7 @@ begin
 
   return public.library_json(selected_library);
 end;
-$function$;
+$$;
 
 create or replace function public.protect_existing_material()
 returns void
