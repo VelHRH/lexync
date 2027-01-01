@@ -11,7 +11,7 @@ import { fetchLibrarySharing, type LibrarySharing } from '../lib/librarySharing'
 import { changeLibrary, type LibrarySummary } from '../lib/libraryStore';
 import { supabase } from '../lib/supabase';
 import { fetchUsername } from '../lib/username';
-import { entriesNoun } from './VocabularyEntryMoveDialog';
+import { entriesNoun } from './VocabularyEntryTransferDialog';
 
 export const PUBLISH_MINIMUM_ENTRIES = 10;
 

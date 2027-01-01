@@ -27,7 +27,7 @@ import { LibraryPublishDialog } from './LibraryPublishDialog';
 import { LibrarySwitcher } from './LibrarySwitcher';
 import { continueThemeLesson, type ThemeArtistProposal } from '../lib/themes/continue';
 import { ThemeProposal } from './ThemeProposal';
-import { VocabularyEntryMoveDialog, entriesNoun } from './VocabularyEntryMoveDialog';
+import { VocabularyEntryTransferDialog, entriesNoun, type EntryTransfer } from './VocabularyEntryTransferDialog';
 
 type LearningLanguage = { id: string; languageTag: string };
 
@@ -73,7 +73,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
   const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
   const [libraryToPublish, setLibraryToPublish] = useState<LibrarySummary | null>(null);
   const [libraryToDelete, setLibraryToDelete] = useState<LibrarySummary | null>(null);
-  const [entryToMove, setEntryToMove] = useState<LibraryEntry | null>(null);
+  const [entryToTransfer, setEntryToTransfer] = useState<{ entry: LibraryEntry; transfer: EntryTransfer } | null>(null);
   const online = useOnlineStatus();
   const toast = useToast();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
@@ -84,7 +84,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
   const requestedLibraryId = searchParams.get('library') || null;
   const shownLibraryId = requestedLibraryId ?? snapshot.libraryId;
   const shownLibrary = libraries.find((library) => library.id === shownLibraryId) ?? null;
-  const moveTargets = libraries.filter((library) => library.id !== shownLibrary?.id && !library.isTheme);
+  const transferTargets = libraries.filter((library) => library.id !== shownLibrary?.id && !library.isTheme);
   const staleLibrary = Boolean(requestedLibraryId) && snapshot.loadedAt !== null && !snapshot.loading && !shownLibrary;
   const requestedScope = searchParams.get('collection') ?? '';
   const scopeParam = confirmedId(requestedScope);
@@ -325,6 +325,15 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
     return null;
   }
 
+  async function copyEntryToLibrary(entry: LibraryEntry, target: LibrarySummary) {
+    const { error } = await supabase.rpc('copy_vocabulary_entry_to_library', { p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId, p_library_id: target.id });
+    if (error) return error.message;
+    changeLibrary(language.id, changeLibraries((items) => items.map((item) => item.id === target.id ? { ...item, entryCount: item.entryCount + 1 } : item))).settle();
+    toast.success(`Copied “${entry.expression}” to “${target.name}”.`);
+    void onEntriesChanged();
+    return null;
+  }
+
   async function deleteLibrary(library: LibrarySummary) {
     const { data, error } = await supabase.rpc('delete_library', { p_library_id: library.id });
     if (error) return `The Library could not be deleted. ${error.message}`;
@@ -497,13 +506,14 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
         onClose={() => setLibraryToDelete(null)}
         onDelete={() => deleteLibrary(libraryToDelete)}
       />}
-      {entryToMove && shownLibrary && <VocabularyEntryMoveDialog
-        key={entryToMove.id}
-        entry={entryToMove}
-        libraries={moveTargets}
-        memberCollections={filedIn(entryToMove)}
-        onClose={() => setEntryToMove(null)}
-        onMove={(target) => moveEntryToLibrary(entryToMove, target)}
+      {entryToTransfer && shownLibrary && <VocabularyEntryTransferDialog
+        key={`${entryToTransfer.transfer}-${entryToTransfer.entry.id}`}
+        transfer={entryToTransfer.transfer}
+        entry={entryToTransfer.entry}
+        libraries={transferTargets}
+        memberCollections={filedIn(entryToTransfer.entry)}
+        onClose={() => setEntryToTransfer(null)}
+        onTransfer={(target) => entryToTransfer.transfer === 'copy' ? copyEntryToLibrary(entryToTransfer.entry, target) : moveEntryToLibrary(entryToTransfer.entry, target)}
       />}
       {!online && <p className="form-notice" role="status" id="library-offline-notice">You are offline. Vocabulary and Collection changes require a connection.</p>}
 
@@ -603,7 +613,8 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
           onChangeMembership={(collection, member) => void changeMembership(entry, collection, member)}
           onCreateCollection={(name) => void fileEntryIntoNewCollection(entry, name)}
           onEdit={() => { setShowForm(false); setNotice(''); setDraft(toDraft(entry)); }}
-          onMove={shownLibrary && moveTargets.length > 0 ? () => { setNotice(''); setEntryToMove(entry); } : undefined}
+          onMove={shownLibrary && transferTargets.length > 0 ? () => { setNotice(''); setEntryToTransfer({ entry, transfer: 'move' }); } : undefined}
+          onCopy={shownLibrary && transferTargets.length > 0 ? () => { setNotice(''); setEntryToTransfer({ entry, transfer: 'copy' }); } : undefined}
           onDelete={() => { setNotice(''); setEntryToDelete(entry); }}
           onClipChange={changeClip}
         />)}

@@ -76,6 +76,10 @@ A Library its owner has made available to other Learners. Publishing needs at le
 
 A Library a Learner added from another Learner's Published Library. It holds its own Vocabulary Entries and progress, keeps only what the Published Library shares (no progress or Lesson history), remembers its source and author, and survives the source being unpublished or deleted. Its Vocabulary Entries play the author's Audio Clips rather than copies of them: a clip the author replaces or removes is replaced or removed in the Library Copy too, and the clips are unavailable while the source is unpublished or hidden and gone once it is deleted. Its Examples follow the author's Example clips the same way. Recording or removing a clip on a Library Copy's Vocabulary Entry or Example, or editing that Example's sentence, stops it following the author's. A Learner adds a given Published Library at most once, never their own, and a Library Copy can never be published itself or become a Theme.
 
+## Copied Entry
+
+A Vocabulary Entry a Learner made by copying one of their own into another of their Libraries of the same Learning Language. It starts with the same Senses, Translations in every Answer Language and Audio Clip, and is linked to the same Examples, but joins no Collection and has no progress. From then on the two are independent: editing, practising or deleting one, or changing its Audio Clip, leaves the other as it is, except that Examples are shared, so editing one changes it for both. A copy of a Vocabulary Entry that follows an author's Audio Clip follows it the same way, and Protected material stays protected in the copy. A Theme's Library can be copied from but is never the target of a copy, and a copy into a Library that already has the Expression is refused. Copying a word out of a Theme leaves it in the Theme and makes the Copied Entry available to Vocabulary Lessons scoped to the whole Learning Language. A Copied Entry stays one after it is edited or moved. It never counts toward Own words or toward the 10 Vocabulary Entries that earn a Library its Reputation, and counts as a Vocabulary Entry everywhere else. It is distinct from a Library Copy, which is a whole Library added from another Learner.
+
 ## Protected material
 
 What is never shared with other Learners, whichever Library holds it: an Example that quotes a lyric line of a music artist Theme, with its Example Translations and Audio Clip, and a Vocabulary Entry that has been in a Library Copy, with everything in it. A word from a music artist Theme is shared without its lyric line. Protection is permanent: it survives moves and edits, covers the same sentence typed again while the Example exists, and passes to the result when Examples or Vocabulary Entries merge. A new, different Example on a Theme's word is not protected. The owner sees and practises Protected material as any other, and the publish dialog says how much of it stays out.
@@ -90,7 +94,7 @@ The unique name, compared without regard to letter case, that every Learner has 
 
 ## Reputation
 
-The standing a Learner earns for building and sharing Libraries, kept as a ledger of awards that are never taken back. A Library the Learner created, private or published, earns 5 once when it first holds 10 Vocabulary Entries; a Library Copy earns nothing. Each distinct Learner who adds any of the Learner's Published Libraries earns them 10, once per adding Learner. Unpublishing or deleting a Library, removing entries, or an adder deleting their Library Copy keeps every award.
+The standing a Learner earns for building and sharing Libraries, kept as a ledger of awards that are never taken back. A Library the Learner created, private or published, earns 5 once when it first holds 10 Vocabulary Entries that are not Copied Entries; a Library Copy earns nothing. Each distinct Learner who adds any of the Learner's Published Libraries earns them 10, once per adding Learner. Unpublishing or deleting a Library, removing entries, or an adder deleting their Library Copy keeps every award.
 
 ## Rank
 
@@ -106,7 +110,7 @@ A measure of long-term effort with ascending tiers: Own words (10, 100, 500, 100
 
 ## Own words
 
-The Achievement family counting the Vocabulary Entries a Learner currently holds in Libraries that are not Library Copies. Entries in a Library Copy never count, and a later drop in the count never removes an earned tier.
+The Achievement family counting the Vocabulary Entries a Learner currently holds in Libraries that are not Library Copies. Entries in a Library Copy and Copied Entries never count, and a later drop in the count never removes an earned tier.
 
 ## Completed Lessons Achievement
 
@@ -154,7 +158,7 @@ The one Library per Learner and Language Pair that receives captures when no Lib
 
 ## Vocabulary Entry
 
-A Learner's private record of an Expression within one Library of a Learning Language. An Expression is unique within a Library rather than within the Learning Language: the same Expression may exist in two Libraries as independent Vocabulary Entries with their own progress. It owns the Learner's Senses, Collection memberships, and learning progress. It can be moved to another Library of the same Learning Language, keeping its Senses, Examples, Audio Clip and progress but leaving its Collections; a move into a Library that already has the Expression is refused. A move into a Theme's Library is refused too, while a move out of one is allowed and makes the Theme avoid that Expression from then on. Examples are linked to a Sense rather than directly to the Vocabulary Entry.
+A Learner's private record of an Expression within one Library of a Learning Language. An Expression is unique within a Library rather than within the Learning Language: the same Expression may exist in two Libraries as independent Vocabulary Entries with their own progress. It owns the Learner's Senses, Collection memberships, and learning progress. It can be moved to another Library of the same Learning Language, keeping its Senses, Examples, Audio Clip and progress but leaving its Collections; a move into a Library that already has the Expression is refused. A move into a Theme's Library is refused too, while a move out of one is allowed and makes the Theme avoid that Expression from then on. It can also be copied to another Library, which creates a Copied Entry and leaves the original unchanged. Examples are linked to a Sense rather than directly to the Vocabulary Entry.
 
 ## Sense
 
@@ -174,7 +178,7 @@ A Learner's rendering of one Example's sentence in exactly one Answer Language. 
 
 ## Audio Clip
 
-Optional audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced, or for one Example, saying its whole sentence. It is private unless it belongs to a Published Library. A Vocabulary Entry or an Example has at most one Audio Clip, and may have none; Example clips are recorded in the web app only. Vocabulary Entries generated for a Theme receive a synthesised Audio Clip when they have none, and so does every Example a Theme generates, a song's lyric line included, spoken rather than sung; a clip that cannot be synthesised is simply missing. An Example is synthesised only once, when the Theme generates it, so an Example generated earlier or one whose clip the Learner removed never receives one. The Learner may replace or remove it at any time; apart from a Library Copy following its author's clips and a Theme's synthesised clips, nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
+Optional audio a Learner records for one Vocabulary Entry, saying how its Expression is pronounced, or for one Example, saying its whole sentence. It is private unless it belongs to a Published Library. A Vocabulary Entry or an Example has at most one Audio Clip, and may have none; Example clips are recorded in the web app only. Vocabulary Entries generated for a Theme receive a synthesised Audio Clip when they have none, and so does every Example a Theme generates, a song's lyric line included, spoken rather than sung; a clip that cannot be synthesised is simply missing. An Example is synthesised only once, when the Theme generates it, so an Example generated earlier or one whose clip the Learner removed never receives one. The Learner may replace or remove it at any time; apart from a Library Copy following its author's clips, a Copied Entry starting with the original's clip and a Theme's synthesised clips, nothing else creates, replaces, or removes it. A missing Audio Clip does not prevent saving or learning the material.
 
 ## Example Recording Limit
 

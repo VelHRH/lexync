@@ -8,7 +8,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { changeLibraries } from '../lib/libraryChanges';
 import { changeLibrary, mutateLibrary, type LibrarySummary } from '../lib/libraryStore';
 import { supabase } from '../lib/supabase';
-import { entriesNoun } from './VocabularyEntryMoveDialog';
+import { entriesNoun } from './VocabularyEntryTransferDialog';
 
 export type LibraryDialogRequest = { kind: 'create'; answerLanguageTag: string } | { kind: 'rename'; library: LibrarySummary };
 
