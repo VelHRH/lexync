@@ -11,7 +11,7 @@ import { normalizeSearchText } from '../lib/searchText';
 import { supabase } from '../lib/supabase';
 import { CompanionLoader } from './Companion';
 import { SearchablePicker } from './SearchablePicker';
-import { listNames } from './VocabularyEntryMoveDialog';
+import { listNames } from './VocabularyEntryTransferDialog';
 import { VocabularyCaptureAudioRecorder, currentAudioClip, storeAudioClip, useAudioClipRecorder, type AudioClipRecording } from './VocabularyAudioClip';
 
 export type Translation = { answer_language_tag: string; id: string; text: string };

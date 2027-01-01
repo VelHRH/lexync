@@ -230,3 +230,91 @@ test('a Theme word moves only to an ordinary Library, and nothing moves into a T
   await expect(ordinaryDialog.getByRole('radio', { name: /Work/ })).toBeVisible();
   await expect(ordinaryDialog.getByRole('radio')).toHaveCount(1);
 });
+
+test('a Learner copies a Theme word to an ordinary Library and a duplicate copy is refused', async ({ page }) => {
+  const learner = await registerThemeLearner('web-theme-copies', { access: true });
+  const travel = await createTheme(learner, 'Travel Theme', 'Airports');
+  await discardLesson(learner, travel.lesson.id);
+  const food = await createTheme(learner, 'Food Theme', 'Kitchens');
+  await discardLesson(learner, food.lesson.id);
+
+  await signIn(page, learner.account);
+  await page.goto('/library');
+  await expect(librarySwitcher(page)).toContainText('My Library');
+  await entry(page, 'casa').locator('summary').click();
+  await expect(entry(page, 'casa').getByRole('button', { name: 'Edit casa', exact: true })).toBeVisible();
+  await expect(entry(page, 'casa').getByRole('button', { name: 'Copy casa', exact: true })).toHaveCount(0);
+
+  await switchLibrary(page, 'Travel Theme');
+  await entry(page, 'maleta').locator('summary').click();
+  await entry(page, 'maleta').getByRole('button', { name: 'Copy maleta', exact: true }).click();
+  const copyDialog = page.getByRole('dialog', { name: 'Copy “maleta”' });
+  await expect(copyDialog).toContainText('The copy joins no Collection and starts without progress.');
+  await expect(copyDialog).toContainText('Examples stay shared');
+  await expect(copyDialog.getByRole('radio')).toHaveCount(1);
+  await copyDialog.getByRole('button', { name: 'Copy Vocabulary Entry' }).click();
+  await expect(copyDialog.getByRole('alert')).toHaveText('Choose a Library.');
+  await copyDialog.getByRole('radio', { name: /My Library/ }).check();
+  await copyDialog.getByRole('button', { name: 'Copy Vocabulary Entry' }).click();
+
+  await expect(copyDialog).toBeHidden();
+  await expect(page.getByText('Copied “maleta” to “My Library”.')).toBeVisible();
+  await expect(entryList(page).getByText('maleta', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-ui="library-meta"]')).toContainText('8 expressions');
+
+  await entry(page, 'maleta').getByRole('button', { name: 'Copy maleta', exact: true }).click();
+  await expect(copyDialog.getByRole('radio', { name: /My Library/ })).toHaveAccessibleName(/2 entries/);
+  await copyDialog.getByRole('radio', { name: /My Library/ }).check();
+  await copyDialog.getByRole('button', { name: 'Copy Vocabulary Entry' }).click();
+  await expect(copyDialog.getByRole('alert')).toHaveText('“My Library” already has “maleta”. Edit or delete that Vocabulary Entry first.');
+  await copyDialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await switchLibrary(page, 'My Library');
+  await entry(page, 'maleta').locator('summary').click();
+  await expect(entry(page, 'maleta').locator('.vocabulary-sense')).toContainText('suitcase');
+  await expect(entry(page, 'maleta').locator('.vocabulary-sense')).toContainText('Busco maleta aquí.');
+  await expect(entry(page, 'maleta').locator('[data-ui="entry-collection"]')).toHaveCount(0);
+  await expect(page.locator('[data-ui="library-meta"]')).toContainText('2 expressions');
+});
+
+test('the Copy dialog works by keyboard on a phone-sized screen and explains being offline', async ({ page }) => {
+  const account = credentials();
+  const { client, learningLanguageId } = await register(account);
+  await capture(client, learningLanguageId, 'casa', 'house');
+  await createLibrary(client, learningLanguageId, 'A considerably long Library name for small screens');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, account);
+  await page.goto('/library');
+  await entry(page, 'casa').locator('summary').click();
+  const copyButton = entry(page, 'casa').getByRole('button', { name: 'Copy casa', exact: true });
+  await copyButton.focus();
+  await page.keyboard.press('Enter');
+
+  const copyDialog = page.getByRole('dialog', { name: 'Copy “casa”' });
+  const target = copyDialog.getByRole('radio', { name: /A considerably long Library name/ });
+  await expect(target).toBeVisible();
+  const box = await copyDialog.boundingBox();
+  if (!box) throw new Error('The Copy dialog is not laid out.');
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+
+  await page.context().setOffline(true);
+  await expect(copyDialog.getByRole('status')).toHaveText('You are offline. Copying a Vocabulary Entry requires a connection.');
+  await expect(copyDialog.getByRole('button', { name: 'Copy Vocabulary Entry' })).toBeDisabled();
+  await page.context().setOffline(false);
+  await expect(copyDialog.getByRole('button', { name: 'Copy Vocabulary Entry' })).toBeEnabled();
+
+  await page.keyboard.press('Escape');
+  await expect(copyDialog).toBeHidden();
+  await expect(copyButton).toBeFocused();
+  await page.keyboard.press('Enter');
+  await target.focus();
+  await page.keyboard.press('Space');
+  await expect(target).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(copyDialog).toBeHidden();
+  await expect(page.getByText('Copied “casa” to “A considerably long Library name for small screens”.')).toBeVisible();
+  await expect(entryList(page).getByText('casa', { exact: true })).toBeVisible();
+});
