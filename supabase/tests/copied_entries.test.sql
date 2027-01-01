@@ -145,6 +145,7 @@ begin
   from public.lesson_questions
   join public.vocabulary_entries on vocabulary_entries.id = lesson_questions.vocabulary_entry_id
   where lesson_questions.lesson_id = p_lesson_id
+    and vocabulary_entries.expression not in ('vuelo', 'billete')
   order by lesson_questions.id
   limit 1;
   perform public.submit_lesson_answer(p_lesson_id, question.id, question.correct_answer);
