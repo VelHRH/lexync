@@ -463,6 +463,25 @@ begin
 end;
 $$;
 
+create function public.check_transfer_selection_size(p_learning_vocabulary_entry_ids uuid[])
+returns void
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  if coalesce(cardinality(p_learning_vocabulary_entry_ids), 0) = 0 then
+    raise exception 'Select at least one Vocabulary Entry.';
+  end if;
+
+  if cardinality(p_learning_vocabulary_entry_ids) > 500 then
+    raise exception 'Select at most 500 Vocabulary Entries.';
+  end if;
+end;
+$$;
+
+revoke all on function public.check_transfer_selection_size(uuid[]) from public, anon, authenticated;
+
 create function public.vocabulary_entries_to_transfer(p_learner_id uuid, p_learning_vocabulary_entry_ids uuid[], p_library_id uuid)
 returns table (entry_id uuid, skipped boolean)
 language plpgsql
@@ -477,13 +496,7 @@ begin
     raise exception 'Authentication is required.';
   end if;
 
-  if coalesce(cardinality(p_learning_vocabulary_entry_ids), 0) = 0 then
-    raise exception 'Select at least one Vocabulary Entry.';
-  end if;
-
-  if cardinality(p_learning_vocabulary_entry_ids) > 500 then
-    raise exception 'Select at most 500 Vocabulary Entries.';
-  end if;
+  perform public.check_transfer_selection_size(p_learning_vocabulary_entry_ids);
 
   select * into target_library
   from public.libraries
@@ -541,6 +554,8 @@ security definer
 set search_path = ''
 as $$
 begin
+  perform public.check_transfer_selection_size(p_learning_vocabulary_entry_ids);
+
   perform 1
   from public.libraries
   where id = p_library_id
