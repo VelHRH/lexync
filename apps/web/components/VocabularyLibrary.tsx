@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@lexync/design-system/toast';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { supabase } from '../lib/supabase';
-import { EMPTY_LIBRARY_SNAPSHOT, changeLibrary, confirmOptimisticId, confirmedId, loadLibrary, loadMoreLibrary, librarySnapshot, mutateLibrary, revalidateLibrary, subscribeLibrary, type Collection, type LibraryChange, type LibraryEntry, type LibraryFilter, type LibrarySummary } from '../lib/libraryStore';
+import { EMPTY_LIBRARY_SNAPSHOT, changeLibrary, confirmOptimisticId, confirmedId, loadLibrary, loadMoreLibrary, librarySnapshot, mutateLibrary, refreshLibrary, revalidateLibrary, subscribeLibrary, type Collection, type LibraryChange, type LibraryEntry, type LibraryFilter, type LibrarySummary } from '../lib/libraryStore';
 import { addCollection, addMembership, changeLibraries, combineChanges, isOptimisticId, moveEntry, optimisticId, removeEntry, removeLibrary, removeMembership, replaceEntry } from '../lib/libraryChanges';
 import { normalizeSearchText } from '../lib/searchText';
 import { AllCollectionsDialog } from './AllCollectionsDialog';
@@ -27,11 +27,15 @@ import { LibraryPublishDialog } from './LibraryPublishDialog';
 import { LibrarySwitcher } from './LibrarySwitcher';
 import { continueThemeLesson, type ThemeArtistProposal } from '../lib/themes/continue';
 import { ThemeProposal } from './ThemeProposal';
-import { VocabularyEntryTransferDialog, entriesNoun, type EntryTransfer } from './VocabularyEntryTransferDialog';
+import { TRANSFER_WORDS, VocabularyEntryTransferDialog, entriesNoun, skippedEntriesSentence } from './VocabularyEntryTransferDialog';
+import { VocabularySelectionBar } from './VocabularySelectionBar';
+import { VocabularySelectionTransferDialog } from './VocabularySelectionTransferDialog';
+import { fetchMatchingEntryIds, transferEntries, type EntryTransfer } from '../lib/entryTransfers';
 
 type LearningLanguage = { id: string; languageTag: string };
 
 const SEARCH_DELAY_MS = 250;
+const NO_ENTRY_IDS: ReadonlySet<string> = new Set();
 
 function libraryHref(libraryId: string | null, collectionId: string) {
   const params = new URLSearchParams();
@@ -74,11 +78,16 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
   const [libraryToPublish, setLibraryToPublish] = useState<LibrarySummary | null>(null);
   const [libraryToDelete, setLibraryToDelete] = useState<LibrarySummary | null>(null);
   const [entryToTransfer, setEntryToTransfer] = useState<{ entry: LibraryEntry; transfer: EntryTransfer } | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selectingAll, setSelectingAll] = useState(false);
+  const [selection, setSelection] = useState({ view: '', ids: NO_ENTRY_IDS });
+  const [selectionToTransfer, setSelectionToTransfer] = useState<{ entryIds: string[]; transfer: EntryTransfer } | null>(null);
   const online = useOnlineStatus();
   const toast = useToast();
   const allCollectionsRef = useRef<HTMLButtonElement>(null);
   const allCollectionsSearchRef = useRef<HTMLInputElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const selectToggleRef = useRef<HTMLButtonElement>(null);
 
   const normalizedQuery = normalizeSearchText(query);
   const requestedLibraryId = searchParams.get('library') || null;
@@ -99,6 +108,12 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
     unfiled: selectedCollectionId === NO_COLLECTION_SCOPE,
     progress: progress === 'all' ? null : progress,
   }), [filteredCollectionId, progress, requestedLibraryId, searchedQuery, selectedCollectionId]);
+
+  const selectionView = JSON.stringify([shownLibraryId, normalizedQuery, selectedCollectionId, progress]);
+  if (selection.view !== selectionView) {
+    setSelection({ view: selectionView, ids: NO_ENTRY_IDS });
+    setSelectingAll(false);
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchedQuery(normalizedQuery), normalizedQuery ? SEARCH_DELAY_MS : 0);
@@ -226,6 +241,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
     if (error) deleting.error(`Vocabulary Entry could not be deleted. ${error.message}`);
     else {
       deleting.dismiss();
+      deselectEntry(entry.learningVocabularyEntryId);
       await onEntriesChanged();
     }
   }
@@ -320,6 +336,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
     const { error } = await supabase.rpc('move_vocabulary_entry_to_library', { p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId, p_library_id: target.id });
     if (error) return error.message;
     if (draft?.id === entry.id) setDraft(null);
+    deselectEntry(entry.learningVocabularyEntryId);
     changeLibrary(language.id, moveEntry(entry, shownLibrary.id, target.id)).settle();
     toast.success(`Moved “${entry.expression}” to “${target.name}”.`);
     return null;
@@ -330,6 +347,57 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
     if (error) return error.message;
     changeLibrary(language.id, changeLibraries((items) => items.map((item) => item.id === target.id ? { ...item, entryCount: item.entryCount + 1 } : item))).settle();
     toast.success(`Copied “${entry.expression}” to “${target.name}”.`);
+    void onEntriesChanged();
+    return null;
+  }
+
+  function setEntrySelected(entryId: string, selected: boolean) {
+    setSelection((current) => {
+      const ids = new Set(current.ids);
+      if (selected) ids.add(entryId);
+      else ids.delete(entryId);
+      return { ...current, ids };
+    });
+  }
+
+  function deselectEntry(entryId: string) {
+    setEntrySelected(entryId, false);
+  }
+
+  function clearSelection() {
+    setSelection((current) => ({ ...current, ids: NO_ENTRY_IDS }));
+  }
+
+  function toggleSelecting() {
+    clearSelection();
+    setSelectingAll(false);
+    setSelecting(!selecting);
+  }
+
+  async function selectAllMatching() {
+    if (!shownLibrary) return;
+    setSelectingAll(true);
+    const result = await fetchMatchingEntryIds(shownLibrary.id, filter);
+    setSelectingAll(false);
+    if ('error' in result) toast.error(`The Vocabulary Entries could not be selected. ${result.error}`);
+    else setSelection((current) => current.view === selectionView ? { ...current, ids: new Set(result.ids) } : current);
+  }
+
+  async function transferSelection(transfer: EntryTransfer, entryIds: string[], target: LibrarySummary) {
+    const result = await transferEntries(transfer, entryIds, target.id);
+    if ('error' in result) return result.error;
+    await refreshLibrary(language.id);
+    const skippedIds = new Set(result.skippedEntryIds);
+    if (!result.transferredCount) return `Nothing was ${TRANSFER_WORDS[transfer].participle}. “${target.name}” already has every selected Expression.`;
+    const editedEntry = entries.find((item) => item.id === draft?.id);
+    if (transfer === 'move' && editedEntry && entryIds.includes(editedEntry.learningVocabularyEntryId) && !skippedIds.has(editedEntry.learningVocabularyEntryId)) setDraft(null);
+    setSelection((current) => ({ ...current, ids: skippedIds }));
+    if (!skippedIds.size) {
+      setSelecting(false);
+      window.setTimeout(() => (selectToggleRef.current ?? allCollectionsRef.current)?.focus());
+    }
+    const transferred = `${transfer === 'move' ? 'Moved' : 'Copied'} ${entriesNoun(result.transferredCount)} to “${target.name}”.`;
+    toast.success(skippedIds.size ? `${transferred} ${skippedEntriesSentence(skippedIds.size, target.name)}` : transferred);
     void onEntriesChanged();
     return null;
   }
@@ -515,6 +583,13 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
         onClose={() => setEntryToTransfer(null)}
         onTransfer={(target) => entryToTransfer.transfer === 'copy' ? copyEntryToLibrary(entryToTransfer.entry, target) : moveEntryToLibrary(entryToTransfer.entry, target)}
       />}
+      {selectionToTransfer && <VocabularySelectionTransferDialog
+        transfer={selectionToTransfer.transfer}
+        entryIds={selectionToTransfer.entryIds}
+        libraries={transferTargets}
+        onClose={() => setSelectionToTransfer(null)}
+        onTransfer={(target) => transferSelection(selectionToTransfer.transfer, selectionToTransfer.entryIds, target)}
+      />}
       {!online && <p className="form-notice" role="status" id="library-offline-notice">You are offline. Vocabulary and Collection changes require a connection.</p>}
 
       <LibraryFilterBar
@@ -589,10 +664,25 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
         <p>{noResultsMessage}</p>
       </div>}
       {snapshot.error && <p className="form-notice error" role="alert">{snapshot.error}</p>}
+      {shownLibrary && transferTargets.length > 0 && (selecting || visibleEntries.length > 0) && <VocabularySelectionBar
+        selecting={selecting}
+        selectedCount={selection.ids.size}
+        matchingCount={matchingCount}
+        selectingAll={selectingAll}
+        selectAllReady={!snapshot.loading && !snapshot.refreshing && normalizedQuery === searchedQuery}
+        online={online}
+        offlineReason={offlineReason}
+        toggleRef={selectToggleRef}
+        onToggle={toggleSelecting}
+        onSelectAll={() => void selectAllMatching()}
+        onClear={clearSelection}
+        onTransfer={(transfer) => setSelectionToTransfer({ transfer, entryIds: [...selection.ids] })}
+      />}
       <div className="vocabulary-entry-list" data-has-clips={visibleEntries.some((entry) => entry.audioClipPath) ? 'true' : undefined}>
         {visibleEntries.map((entry) => <VocabularyEntryCard
           key={normalizeSearchText(entry.expression)}
           entry={entry}
+          selected={selection.ids.has(entry.learningVocabularyEntryId)}
           editor={draft?.id === entry.id ? <VocabularyEntryEditor
             entry={entry}
             entries={entries}
@@ -617,6 +707,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
           onCopy={shownLibrary && transferTargets.length > 0 ? () => { setNotice(''); setEntryToTransfer({ entry, transfer: 'copy' }); } : undefined}
           onDelete={() => { setNotice(''); setEntryToDelete(entry); }}
           onClipChange={changeClip}
+          onSelectedChange={selecting ? (selected) => setEntrySelected(entry.learningVocabularyEntryId, selected) : undefined}
         />)}
       </div>
       {snapshot.nextCursor && !snapshot.loading && <div className="library-load-more" ref={loadMoreRef} data-ui="library-load-more">

@@ -1077,6 +1077,20 @@ h1, h2, h3, h4,
 .vocabulary-entry-audio .audio-clip-control::after { display: none; }
 .vocabulary-entry-audio .audio-clip-length { display: none; }
 .vocabulary-entry-audio .audio-clip-note { position: absolute; top: calc(100% + .25rem); left: 0; z-index: var(--lexync-z-dropdown); padding: .3rem .55rem; border-radius: var(--lexync-radius-md); background: var(--web-surface); box-shadow: var(--lexync-elevation-high); white-space: nowrap; }
+.vocabulary-selection-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem 1rem; margin-top: 1rem; }
+.vocabulary-selection-bar[data-selecting='true'] { justify-content: flex-start; position: sticky; top: .5rem; z-index: var(--lexync-z-sticky); padding: .5rem 1rem; border-radius: var(--lexync-radius-lg); background: var(--web-selected); box-shadow: var(--web-lift-low); }
+.vocabulary-selection-bar .inline-button:not(:disabled):hover { background: var(--web-strong); }
+.vocabulary-selection-count { color: var(--web-ink); font-size: var(--lexync-type-size-sm); font-weight: var(--lexync-type-weight-bold); font-variant-numeric: tabular-nums; }
+.vocabulary-selection-actions { display: flex; gap: .5rem; margin-left: auto; }
+.vocabulary-selection-limit { flex: 1 1 100%; margin: 0; color: var(--web-ink); font-size: var(--lexync-type-size-sm); line-height: var(--lexync-type-line-normal); }
+.vocabulary-entry-item[data-selecting='true'] { padding-left: 2.75rem; }
+.vocabulary-entry-item[data-selecting='true'] .vocabulary-entry-audio { left: 2.75rem; }
+.vocabulary-entry-list[data-has-clips='true'] .vocabulary-entry-item[data-selecting='true'] .vocabulary-entry summary { padding-left: 2.75rem; }
+.vocabulary-entry-item[data-selecting='true'] .vocabulary-entry summary { padding-left: .25rem; }
+.vocabulary-entry-item[data-selected='true'], .vocabulary-entry-item[data-selected='true'] .vocabulary-entry[open], .vocabulary-entry-item[data-selected='true'] .vocabulary-entry summary:hover { background: var(--web-selected); }
+.vocabulary-entry-select { position: absolute; z-index: 1; top: 0; left: 0; display: grid; place-items: center; width: 2.75rem; height: 3.5rem; cursor: pointer; }
+.vocabulary-entry-select input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--web-primary); cursor: inherit; }
+.collection-dialog p.transfer-preview { color: var(--web-ink); font-size: var(--lexync-type-size-sm); }
 .library-skeleton { display: grid; gap: .35rem; margin-top: 1rem; }
 .library-skeleton-row { height: 3.5rem; border-radius: var(--lexync-radius-md); }
 
@@ -1092,6 +1106,8 @@ h1, h2, h3, h4,
   .vocabulary-entry-audio { left: .75rem; }
   .vocabulary-entry > div, .vocabulary-entry-list[data-has-clips='true'] .vocabulary-entry > div { padding: 0 .9rem 1.1rem; }
   .vocabulary-progress-badge { width: auto; }
+  .vocabulary-selection-bar[data-selecting='true'] { justify-content: space-between; }
+  .vocabulary-selection-actions { margin-left: 0; }
 }
 
 .all-collections-dialog { display: flex; flex-direction: column; gap: 1rem; width: min(calc(100% - 2rem), 32rem); max-height: min(40rem, calc(100dvh - 2rem)); padding: 1.25rem 1.25rem 1rem; overflow: hidden; }

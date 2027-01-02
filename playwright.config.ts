@@ -233,6 +233,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'web-library-selection',
+      testMatch: /web-library-selection\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       name: 'web-library-capture-target',
       testMatch: /web-library-capture-target\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },

@@ -7,8 +7,9 @@ import { PROGRESS_STATE_LABELS } from '../lib/vocabularyProgress';
 import { SearchablePicker } from './SearchablePicker';
 import { ExampleAudioClipPlayer, VocabularyAudioClipPlayer, VocabularyAudioClipRecorder } from './VocabularyAudioClip';
 
-export function VocabularyEntryCard({ entry, editor, memberCollections, otherCollections, online, offlineReason, onChangeMembership, onCreateCollection, onEdit, onMove, onCopy, onDelete, onClipChange }: {
+export function VocabularyEntryCard({ entry, selected, editor, memberCollections, otherCollections, online, offlineReason, onChangeMembership, onCreateCollection, onEdit, onMove, onCopy, onDelete, onClipChange, onSelectedChange }: {
   entry: LibraryEntry;
+  selected: boolean;
   editor: ReactNode;
   memberCollections: Collection[];
   otherCollections: Collection[];
@@ -21,6 +22,7 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
   onCopy?: () => void;
   onDelete: () => void;
   onClipChange: (change: LibraryChange) => LibraryChangeHandle;
+  onSelectedChange?: (selected: boolean) => void;
 }) {
   const actionable = online && !isOptimisticId(entry.id) && !entry.senses.some((sense) => isOptimisticId(sense.id));
   const [picking, setPicking] = useState(false);
@@ -46,7 +48,10 @@ export function VocabularyEntryCard({ entry, editor, memberCollections, otherCol
   }
 
   return (
-    <article className="vocabulary-entry-item" data-has-clip={entry.audioClipPath ? 'true' : undefined}>
+    <article className="vocabulary-entry-item" data-has-clip={entry.audioClipPath ? 'true' : undefined} data-selecting={onSelectedChange ? 'true' : undefined} data-selected={onSelectedChange && selected ? 'true' : undefined}>
+      {onSelectedChange && <label className="vocabulary-entry-select">
+        <input type="checkbox" aria-label={`Select ${entry.expression}`} checked={selected} disabled={isOptimisticId(entry.learningVocabularyEntryId)} onChange={(event) => onSelectedChange(event.target.checked)} />
+      </label>}
       {entry.audioClipPath && <span className="vocabulary-entry-audio" data-ui="vocabulary-row-audio"><VocabularyAudioClipPlayer entry={entry} /></span>}
       <details className="vocabulary-entry" open={editor ? true : undefined}>
         <summary>
