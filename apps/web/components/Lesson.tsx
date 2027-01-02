@@ -221,11 +221,9 @@ export function Lesson({ lessonId, languages, reviewNotice = null, onExit, onPra
   useEffect(() => {
     if (!lessonLibraryId) return;
     let active = true;
-    void supabase.from('themes').select('id,name,source_kind,source_position').eq('library_id', lessonLibraryId).maybeSingle().then(({ data }) => {
-      const position = data?.source_position as { subtopic?: unknown; track?: unknown; line?: unknown } | null | undefined;
-      const label = data?.source_kind === 'music_artist'
-        ? (typeof position?.track === 'string' && position.track && typeof position.line === 'number' ? `Song · ${position.track} · line ${position.line}` : '')
-        : (typeof position?.subtopic === 'string' && position.subtopic ? `Subtopic · ${position.subtopic}` : '');
+    void supabase.from('themes').select('id,name,source_position').eq('library_id', lessonLibraryId).maybeSingle().then(({ data }) => {
+      const position = data?.source_position as { subtopic?: unknown } | null | undefined;
+      const label = typeof position?.subtopic === 'string' && position.subtopic ? `Subtopic · ${position.subtopic}` : '';
       if (!active) return;
       setThemePosition(label);
       setLessonTheme(typeof data?.id === 'string' && typeof data.name === 'string' ? { id: data.id, name: data.name, libraryId: lessonLibraryId } : null);
