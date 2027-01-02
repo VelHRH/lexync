@@ -30,7 +30,7 @@ import { ThemeProposal } from './ThemeProposal';
 import { TRANSFER_WORDS, VocabularyEntryTransferDialog, entriesNoun, skippedEntriesSentence } from './VocabularyEntryTransferDialog';
 import { VocabularySelectionBar } from './VocabularySelectionBar';
 import { VocabularySelectionTransferDialog } from './VocabularySelectionTransferDialog';
-import { fetchMatchingEntryIds, transferEntries, type EntryTransfer } from '../lib/entryTransfers';
+import { fetchMatchingEntryIds, transferDestination, transferEntries, transferEntry, type EntryTransfer, type TransferCollection } from '../lib/entryTransfers';
 
 type LearningLanguage = { id: string; languageTag: string };
 
@@ -331,22 +331,27 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
     else unpublishing.success(`“${library.name}” is private again.`);
   }
 
-  async function moveEntryToLibrary(entry: LibraryEntry, target: LibrarySummary) {
+  function countNewCollection(target: LibrarySummary, collection: TransferCollection | null): LibraryChange {
+    return changeLibraries((items) => items.map((item) => item.id === target.id && collection && !collection.id ? { ...item, collectionCount: item.collectionCount + 1 } : item));
+  }
+
+  async function moveEntryToLibrary(entry: LibraryEntry, target: LibrarySummary, collection: TransferCollection | null) {
     if (!shownLibrary) return 'The Library could not be found.';
-    const { error } = await supabase.rpc('move_vocabulary_entry_to_library', { p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId, p_library_id: target.id });
-    if (error) return error.message;
+    const error = await transferEntry('move', entry.learningVocabularyEntryId, target.id, collection);
+    if (error) return error;
     if (draft?.id === entry.id) setDraft(null);
     deselectEntry(entry.learningVocabularyEntryId);
-    changeLibrary(language.id, moveEntry(entry, shownLibrary.id, target.id)).settle();
-    toast.success(`Moved “${entry.expression}” to “${target.name}”.`);
+    changeLibrary(language.id, combineChanges(moveEntry(entry, shownLibrary.id, target.id), countNewCollection(target, collection))).settle();
+    toast.success(`Moved “${entry.expression}” to ${transferDestination(target.name, collection)}.`);
     return null;
   }
 
-  async function copyEntryToLibrary(entry: LibraryEntry, target: LibrarySummary) {
-    const { error } = await supabase.rpc('copy_vocabulary_entry_to_library', { p_learning_vocabulary_entry_id: entry.learningVocabularyEntryId, p_library_id: target.id });
-    if (error) return error.message;
-    changeLibrary(language.id, changeLibraries((items) => items.map((item) => item.id === target.id ? { ...item, entryCount: item.entryCount + 1 } : item))).settle();
-    toast.success(`Copied “${entry.expression}” to “${target.name}”.`);
+  async function copyEntryToLibrary(entry: LibraryEntry, target: LibrarySummary, collection: TransferCollection | null) {
+    const error = await transferEntry('copy', entry.learningVocabularyEntryId, target.id, collection);
+    if (error) return error;
+    const countCopy = changeLibraries((items) => items.map((item) => item.id === target.id ? { ...item, entryCount: item.entryCount + 1 } : item));
+    changeLibrary(language.id, combineChanges(countCopy, countNewCollection(target, collection))).settle();
+    toast.success(`Copied “${entry.expression}” to ${transferDestination(target.name, collection)}.`);
     void onEntriesChanged();
     return null;
   }
@@ -383,8 +388,8 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
     else setSelection((current) => current.view === selectionView ? { ...current, ids: new Set(result.ids) } : current);
   }
 
-  async function transferSelection(transfer: EntryTransfer, entryIds: string[], target: LibrarySummary) {
-    const result = await transferEntries(transfer, entryIds, target.id);
+  async function transferSelection(transfer: EntryTransfer, entryIds: string[], target: LibrarySummary, collection: TransferCollection | null) {
+    const result = await transferEntries(transfer, entryIds, target.id, collection);
     if ('error' in result) return result.error;
     await refreshLibrary(language.id);
     const skippedIds = new Set(result.skippedEntryIds);
@@ -396,7 +401,7 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
       setSelecting(false);
       window.setTimeout(() => (selectToggleRef.current ?? allCollectionsRef.current)?.focus());
     }
-    const transferred = `${transfer === 'move' ? 'Moved' : 'Copied'} ${entriesNoun(result.transferredCount)} to “${target.name}”.`;
+    const transferred = `${transfer === 'move' ? 'Moved' : 'Copied'} ${entriesNoun(result.transferredCount)} to ${transferDestination(target.name, collection)}.`;
     toast.success(skippedIds.size ? `${transferred} ${skippedEntriesSentence(skippedIds.size, target.name)}` : transferred);
     void onEntriesChanged();
     return null;
@@ -580,15 +585,17 @@ export function VocabularyLibrary({ activeLessonId, onEntriesChanged, language, 
         entry={entryToTransfer.entry}
         libraries={transferTargets}
         memberCollections={filedIn(entryToTransfer.entry)}
+        suggestedCollectionName={selectedCollection?.name ?? ''}
         onClose={() => setEntryToTransfer(null)}
-        onTransfer={(target) => entryToTransfer.transfer === 'copy' ? copyEntryToLibrary(entryToTransfer.entry, target) : moveEntryToLibrary(entryToTransfer.entry, target)}
+        onTransfer={(target, collection) => entryToTransfer.transfer === 'copy' ? copyEntryToLibrary(entryToTransfer.entry, target, collection) : moveEntryToLibrary(entryToTransfer.entry, target, collection)}
       />}
       {selectionToTransfer && <VocabularySelectionTransferDialog
         transfer={selectionToTransfer.transfer}
         entryIds={selectionToTransfer.entryIds}
         libraries={transferTargets}
+        suggestedCollectionName={selectedCollection?.name ?? ''}
         onClose={() => setSelectionToTransfer(null)}
-        onTransfer={(target) => transferSelection(selectionToTransfer.transfer, selectionToTransfer.entryIds, target)}
+        onTransfer={(target, collection) => transferSelection(selectionToTransfer.transfer, selectionToTransfer.entryIds, target, collection)}
       />}
       {!online && <p className="form-notice" role="status" id="library-offline-notice">You are offline. Vocabulary and Collection changes require a connection.</p>}
 

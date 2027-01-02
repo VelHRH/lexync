@@ -3,8 +3,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useModalDialog } from '../hooks/useModalDialog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { previewEntriesTransfer, type EntryTransfer, type TransferPreview } from '../lib/entryTransfers';
+import { previewEntriesTransfer, type EntryTransfer, type TransferCollection, type TransferPreview } from '../lib/entryTransfers';
 import type { LibrarySummary } from '../lib/libraryStore';
+import { TransferCollectionPicker } from './TransferCollectionPicker';
 import { TRANSFER_WORDS, TransferTargetPicker, entriesNoun, skippedEntriesSentence } from './VocabularyEntryTransferDialog';
 
 function previewSentence(transfer: EntryTransfer, target: LibrarySummary, { transferCount, skippedCount }: TransferPreview) {
@@ -13,16 +14,18 @@ function previewSentence(transfer: EntryTransfer, target: LibrarySummary, { tran
   return skippedCount ? `${transferred} ${skippedEntriesSentence(skippedCount, target.name, 'will be')}` : transferred;
 }
 
-export function VocabularySelectionTransferDialog({ transfer, entryIds, libraries, onClose, onTransfer }: {
+export function VocabularySelectionTransferDialog({ transfer, entryIds, libraries, suggestedCollectionName, onClose, onTransfer }: {
   transfer: EntryTransfer;
   entryIds: string[];
   libraries: LibrarySummary[];
+  suggestedCollectionName: string;
   onClose: () => void;
-  onTransfer: (library: LibrarySummary) => Promise<string | null>;
+  onTransfer: (library: LibrarySummary, collection: TransferCollection | null) => Promise<string | null>;
 }) {
   const online = useOnlineStatus();
   const dialogRef = useModalDialog();
   const [targetId, setTargetId] = useState('');
+  const [collection, setCollection] = useState<TransferCollection | null>(null);
   const [preview, setPreview] = useState<TransferPreview | null>(null);
   const [notice, setNotice] = useState('');
   const [transferring, setTransferring] = useState(false);
@@ -46,6 +49,7 @@ export function VocabularySelectionTransferDialog({ transfer, entryIds, librarie
 
   function chooseTarget(id: string) {
     setTargetId(id);
+    setCollection(null);
     setPreview(null);
     setNotice('');
   }
@@ -59,7 +63,7 @@ export function VocabularySelectionTransferDialog({ transfer, entryIds, librarie
     if (!preview?.transferCount || transferring) return;
     setNotice('');
     setTransferring(true);
-    const error = await onTransfer(target);
+    const error = await onTransfer(target, collection);
     setTransferring(false);
     if (error) setNotice(error);
     else onClose();
@@ -73,10 +77,11 @@ export function VocabularySelectionTransferDialog({ transfer, entryIds, librarie
       <h2 id="transfer-selection-heading">{verb} {entriesNoun(entryIds.length)}</h2>
       <p id="transfer-selection-description">
         {transfer === 'copy'
-          ? 'Each copy is a separate Vocabulary Entry with the same Senses, Examples and Audio Clip. Examples stay shared, so editing one changes it in both. Copies join no Collection and start without progress.'
+          ? 'Each copy is a separate Vocabulary Entry with the same Senses, Examples and Audio Clip. Examples stay shared, so editing one changes it in both. Copies start without progress, and in no Collection unless you choose one.'
           : 'They keep their Senses, Examples, Audio Clips and learning progress, and leave their Collections.'}
       </p>
       <TransferTargetPicker transfer={transfer} libraries={libraries} targetId={targetId} disabled={!online || transferring} describedBy={offlineId} onChange={chooseTarget} />
+      {target && <TransferCollectionPicker key={target.id} libraryId={target.id} libraryName={target.name} suggestedName={suggestedCollectionName} value={collection} disabled={!online || transferring} describedBy={offlineId} onChange={(choice) => { setCollection(choice); setNotice(''); }} />}
       <div className="collection-dialog-notice">
         {notice && <p className="form-notice error" role="alert">{notice}</p>}
         {online && !notice && <p className="transfer-preview" role="status">{target && (preview ? previewSentence(transfer, target, preview) : 'Checking for Expressions it already has…')}</p>}

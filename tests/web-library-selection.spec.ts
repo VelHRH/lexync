@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const supabaseUrl = process.env.LEXYNC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const supabasePublishableKey = process.env.LEXYNC_SUPABASE_PUBLISHABLE_KEY;
@@ -77,6 +77,10 @@ function selectionBar(page: Page) {
   return page.getByRole('group', { name: 'Vocabulary Entry selection' });
 }
 
+function preview(dialog: Locator) {
+  return dialog.locator('.transfer-preview');
+}
+
 function checkbox(page: Page, expression: string) {
   return page.getByRole('checkbox', { name: `Select ${expression}`, exact: true });
 }
@@ -113,7 +117,7 @@ test('a Learner moves selected Vocabulary Entries, and skipped ones stay selecte
   await expect(dialog).toContainText('leave their Collections');
   await expect(dialog.getByRole('radio', { name: /Home/ })).toHaveCount(0);
   await dialog.getByRole('radio', { name: /Travel/ }).check();
-  await expect(dialog.getByRole('status')).toHaveText('2 Vocabulary Entries will be moved. 1 will be skipped because “Travel” already has the Expression.');
+  await expect(preview(dialog)).toHaveText('2 Vocabulary Entries will be moved. 1 will be skipped because “Travel” already has the Expression.');
 
   await capture(learner, travelId, ['gato']);
   await dialog.getByRole('button', { name: 'Move 2 Vocabulary Entries' }).click();
@@ -129,7 +133,7 @@ test('a Learner moves selected Vocabulary Entries, and skipped ones stay selecte
   await selectionBar(page).getByRole('button', { name: 'Move', exact: true }).click();
   const skippedDialog = page.getByRole('dialog', { name: 'Move 2 Vocabulary Entries' });
   await skippedDialog.getByRole('radio', { name: /Travel/ }).check();
-  await expect(skippedDialog.getByRole('status')).toHaveText('“Travel” already has every selected Expression, so there is nothing to move.');
+  await expect(preview(skippedDialog)).toHaveText('“Travel” already has every selected Expression, so there is nothing to move.');
   await expect(skippedDialog.getByRole('button', { name: /^Move/ })).toHaveCount(0);
   await skippedDialog.getByRole('button', { name: 'Cancel' }).click();
 
@@ -169,7 +173,7 @@ test('selecting all covers entries that are not loaded, and changing the view cl
   const dialog = page.getByRole('dialog', { name: 'Copy 70 Vocabulary Entries' });
   await expect(dialog).toContainText('start without progress');
   await dialog.getByRole('radio', { name: /Travel/ }).check();
-  await expect(dialog.getByRole('status')).toHaveText('70 Vocabulary Entries will be copied.');
+  await expect(preview(dialog)).toHaveText('70 Vocabulary Entries will be copied.');
   await dialog.getByRole('button', { name: 'Copy 70 Vocabulary Entries' }).click();
   await expect(page.getByText('Copied 70 Vocabulary Entries to “Travel”.')).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);

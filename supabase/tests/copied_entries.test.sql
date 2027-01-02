@@ -371,7 +371,7 @@ select ok(not exists (select 1 from shared where entry ->> 'expression' in ('mar
 
 reset role;
 select ok(
-  not has_function_privilege('anon', 'public.copy_vocabulary_entry_to_library(uuid, uuid)', 'execute'),
+  not has_function_privilege('anon', 'public.copy_vocabulary_entry_to_library(uuid, uuid, uuid, text)', 'execute'),
   'copying is closed to visitors'
 );
 

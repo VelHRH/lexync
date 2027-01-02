@@ -3,9 +3,10 @@
 import { useState, type FormEvent } from 'react';
 import { useModalDialog } from '../hooks/useModalDialog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import type { EntryTransfer } from '../lib/entryTransfers';
+import type { EntryTransfer, TransferCollection } from '../lib/entryTransfers';
 import type { Collection, LibraryEntry, LibrarySummary } from '../lib/libraryStore';
 import { libraryCountsDetail } from './LibrarySwitcher';
+import { TransferCollectionPicker } from './TransferCollectionPicker';
 
 export function listNames(names: string[]) {
   if (names.length < 2) return names.join('');
@@ -47,31 +48,33 @@ export function TransferTargetPicker({ transfer, libraries, targetId, disabled, 
   </fieldset>;
 }
 
-export function VocabularyEntryTransferDialog({ transfer, entry, libraries, memberCollections, onClose, onTransfer }: {
+export function VocabularyEntryTransferDialog({ transfer, entry, libraries, memberCollections, suggestedCollectionName, onClose, onTransfer }: {
   transfer: EntryTransfer;
   entry: LibraryEntry;
   libraries: LibrarySummary[];
   memberCollections: Collection[];
+  suggestedCollectionName: string;
   onClose: () => void;
-  onTransfer: (library: LibrarySummary) => Promise<string | null>;
+  onTransfer: (library: LibrarySummary, collection: TransferCollection | null) => Promise<string | null>;
 }) {
   const online = useOnlineStatus();
   const dialogRef = useModalDialog();
   const [targetId, setTargetId] = useState('');
+  const [collection, setCollection] = useState<TransferCollection | null>(null);
   const [notice, setNotice] = useState('');
   const [transferring, setTransferring] = useState(false);
   const { verb, gerund } = TRANSFER_WORDS[transfer];
+  const target = libraries.find((library) => library.id === targetId);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const target = libraries.find((library) => library.id === targetId);
     if (!target) {
       setNotice('Choose a Library.');
       return;
     }
     setNotice('');
     setTransferring(true);
-    const error = await onTransfer(target);
+    const error = await onTransfer(target, collection);
     setTransferring(false);
     if (error) setNotice(error);
     else onClose();
@@ -84,13 +87,14 @@ export function VocabularyEntryTransferDialog({ transfer, entry, libraries, memb
       <h2 id="transfer-entry-heading">{verb} “{entry.expression}”</h2>
       <p id="transfer-entry-description">
         {transfer === 'copy'
-          ? 'This creates a separate Vocabulary Entry with the same Senses, Examples and Audio Clip. Examples stay shared, so editing one changes it in both. The copy joins no Collection and starts without progress.'
+          ? 'This creates a separate Vocabulary Entry with the same Senses, Examples and Audio Clip. Examples stay shared, so editing one changes it in both. The copy starts without progress, and in no Collection unless you choose one.'
           : <>
             It keeps its Senses, Examples, Audio Clip and learning progress.
             {memberCollections.length > 0 && <> Moving removes it from {listNames(memberCollections.map((collection) => collection.name))}.</>}
           </>}
       </p>
-      <TransferTargetPicker transfer={transfer} libraries={libraries} targetId={targetId} disabled={!online || transferring} describedBy={offlineId} onChange={(id) => { setTargetId(id); setNotice(''); }} />
+      <TransferTargetPicker transfer={transfer} libraries={libraries} targetId={targetId} disabled={!online || transferring} describedBy={offlineId} onChange={(id) => { setTargetId(id); setCollection(null); setNotice(''); }} />
+      {target && <TransferCollectionPicker key={target.id} libraryId={target.id} libraryName={target.name} suggestedName={suggestedCollectionName} value={collection} disabled={!online || transferring} describedBy={offlineId} onChange={(choice) => { setCollection(choice); setNotice(''); }} />}
       <div className="collection-dialog-notice">
         {notice && <p className="form-notice error" role="alert" id="transfer-entry-error">{notice}</p>}
         {!online && <p className="form-notice" role="status" id="transfer-entry-offline-notice">You are offline. {gerund} a Vocabulary Entry requires a connection.</p>}

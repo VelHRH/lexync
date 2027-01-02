@@ -1090,6 +1090,8 @@ h1, h2, h3, h4,
 .vocabulary-entry-item[data-selected='true'], .vocabulary-entry-item[data-selected='true'] .vocabulary-entry[open], .vocabulary-entry-item[data-selected='true'] .vocabulary-entry summary:hover { background: var(--web-selected); }
 .vocabulary-entry-select { position: absolute; z-index: 1; top: 0; left: 0; display: grid; place-items: center; width: 2.75rem; height: 3.5rem; cursor: pointer; }
 .vocabulary-entry-select input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--web-primary); cursor: inherit; }
+.library-move-dialog .searchable-picker-panel { inset: auto auto calc(100% + 2rem) 0; max-height: 10.5rem; }
+.transfer-collection-failure { display: grid; justify-items: start; gap: .5rem; }
 .collection-dialog p.transfer-preview { color: var(--web-ink); font-size: var(--lexync-type-size-sm); }
 .library-skeleton { display: grid; gap: .35rem; margin-top: 1rem; }
 .library-skeleton-row { height: 3.5rem; border-radius: var(--lexync-radius-md); }
