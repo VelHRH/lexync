@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useModalDialog } from '../hooks/useModalDialog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import type { EntryTransfer } from '../lib/entryTransfers';
 import type { Collection, LibraryEntry, LibrarySummary } from '../lib/libraryStore';
 import { libraryCountsDetail } from './LibrarySwitcher';
 
@@ -15,12 +16,36 @@ export function entriesNoun(count: number) {
   return `${count} Vocabulary ${count === 1 ? 'Entry' : 'Entries'}`;
 }
 
-export type EntryTransfer = 'move' | 'copy';
-
-const TRANSFER_WORDS: Record<EntryTransfer, { verb: string; gerund: string }> = {
-  move: { verb: 'Move', gerund: 'Moving' },
-  copy: { verb: 'Copy', gerund: 'Copying' },
+export const TRANSFER_WORDS: Record<EntryTransfer, { verb: string; gerund: string; participle: string }> = {
+  move: { verb: 'Move', gerund: 'Moving', participle: 'moved' },
+  copy: { verb: 'Copy', gerund: 'Copying', participle: 'copied' },
 };
+
+export function skippedEntriesSentence(count: number, libraryName: string, auxiliary = count === 1 ? 'was' : 'were') {
+  return `${count} ${auxiliary} skipped because “${libraryName}” already has the ${count === 1 ? 'Expression' : 'Expressions'}.`;
+}
+
+export function TransferTargetPicker({ transfer, libraries, targetId, disabled, describedBy, onChange }: {
+  transfer: EntryTransfer;
+  libraries: LibrarySummary[];
+  targetId: string;
+  disabled: boolean;
+  describedBy: string | undefined;
+  onChange: (libraryId: string) => void;
+}) {
+  return <fieldset className="library-move-options" disabled={disabled} aria-describedby={describedBy}>
+    <legend>{TRANSFER_WORDS[transfer].verb} to</legend>
+    <div className="library-move-list">
+      {libraries.map((library) => <label className="library-move-option" key={library.id}>
+        <input type="radio" name="transfer-entry-library" value={library.id} checked={targetId === library.id} onChange={() => onChange(library.id)} />
+        <span className="library-move-option-text">
+          <span className="library-move-option-name">{library.name}</span>
+          <span className="library-move-option-detail">{libraryCountsDetail(library)}</span>
+        </span>
+      </label>)}
+    </div>
+  </fieldset>;
+}
 
 export function VocabularyEntryTransferDialog({ transfer, entry, libraries, memberCollections, onClose, onTransfer }: {
   transfer: EntryTransfer;
@@ -65,18 +90,7 @@ export function VocabularyEntryTransferDialog({ transfer, entry, libraries, memb
             {memberCollections.length > 0 && <> Moving removes it from {listNames(memberCollections.map((collection) => collection.name))}.</>}
           </>}
       </p>
-      <fieldset className="library-move-options" disabled={!online || transferring} aria-describedby={offlineId}>
-        <legend>{verb} to</legend>
-        <div className="library-move-list">
-          {libraries.map((library) => <label className="library-move-option" key={library.id}>
-            <input type="radio" name="transfer-entry-library" value={library.id} checked={targetId === library.id} onChange={() => { setTargetId(library.id); setNotice(''); }} />
-            <span className="library-move-option-text">
-              <span className="library-move-option-name">{library.name}</span>
-              <span className="library-move-option-detail">{libraryCountsDetail(library)}</span>
-            </span>
-          </label>)}
-        </div>
-      </fieldset>
+      <TransferTargetPicker transfer={transfer} libraries={libraries} targetId={targetId} disabled={!online || transferring} describedBy={offlineId} onChange={(id) => { setTargetId(id); setNotice(''); }} />
       <div className="collection-dialog-notice">
         {notice && <p className="form-notice error" role="alert" id="transfer-entry-error">{notice}</p>}
         {!online && <p className="form-notice" role="status" id="transfer-entry-offline-notice">You are offline. {gerund} a Vocabulary Entry requires a connection.</p>}
