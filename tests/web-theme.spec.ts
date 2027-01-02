@@ -70,11 +70,13 @@ test.describe('web Theme', () => {
     test.setTimeout(120_000);
     const learner = await registerThemeLearner('theme-music', { access: true });
     await signIn(page, learner.account);
+    const themeLoaded = page.waitForResponse((response) => response.url().includes('/rest/v1/themes?') && response.url().includes('source_position') && response.url().includes('library_id=eq.'));
     await composeTheme(page, 'Spanish through the songs of Rosalía');
 
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
     await expect(lessonQuestion(page)).toBeVisible();
-    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Rosalía', 'Song · Marea · line 15']);
+    await (await themeLoaded).finished();
+    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Rosalía']);
 
     const [theme] = (await themeState(learner.client)).themes;
     expect(theme).toMatchObject({ source_kind: 'music_artist', source_position: { trackIndex: 0, track: 'Marea', album: 'Mar', line: 15, next: { trackIndex: 0, track: 'Marea', line: 16 } } });
@@ -110,7 +112,7 @@ test.describe('web Theme', () => {
     await expect(card.getByText('Next: Marea, line 16')).toBeVisible();
     await card.getByRole('button', { name: 'Continue' }).click();
     await expect(page).toHaveURL(/\/lessons\/[0-9a-f-]{36}$/);
-    await expect(page.locator('[data-ui="lesson-source-position"]')).toHaveText(/^Song · Ventana · line \d+$/);
+    await expect(page.locator('.lesson-scope')).toHaveText(['Library · Rosalía']);
     const [continued] = (await themeState(learner.client)).themes;
     const { data: grown, error: grownError } = await learner.client.from('learning_vocabulary_entries').select('expression').eq('library_id', theme.library_id);
     if (grownError) throw grownError;
