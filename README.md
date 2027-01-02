@@ -1,6 +1,6 @@
 # Lexync
 
-Lexync is a private language-learning system for deliberate capture in a Chromium extension and offline practice on Android.
+Lexync is a private language-learning system for deliberate capture in a Chromium extension and practice on the web, with an Expo mobile app planned for Android first.
 
 ## Requirements
 
@@ -73,6 +73,8 @@ SPOTIFY_MARKET=US
 
 ## Android
 
+The mobile client is being replaced by one Expo app for Android and iPhone; see `docs/adr/0015-one-expo-app-for-android-and-iphone.md`. The instructions below cover the earlier Kotlin app, which receives no new features and will be removed.
+
 The native Kotlin and Jetpack Compose application is in `apps/android`. Configure its browser-safe Supabase connection in `~/.gradle/gradle.properties`:
 
 ```properties
@@ -99,4 +101,4 @@ The synchronized library is replaced in one Room transaction and remains availab
 
 Pull requests and updates to `main` run the JavaScript, browser, Supabase, and Android validation lanes. Successful runs retain the deterministic Chromium extension ZIP and installable Android debug APK. Failed runs retain the available Playwright, emulator, and local Supabase diagnostics. The stable required check is `Aggregate`; the active `main protection` ruleset currently requires zero approving reviews while this repository has one maintainer. Increase `required_approving_review_count` to `1` when a second maintainer joins.
 
-The iPhone requirements remain in `SPEC.md`, but iPhone delivery is paused. Xcode builds and XCUITest do not run in continuous integration and do not block pull requests until that roadmap resumes.
+The mobile app is released on Android first. iPhone builds do not run in continuous integration and do not block pull requests.

@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-Lexync lets a Learner capture words and phrases while browsing, keep the resulting private vocabulary synchronized, and practise it across web and native clients. Its original Study Pair model makes the same Learning Language material into separate libraries whenever the Learner uses different Answer Languages. That division complicates onboarding, capture, navigation, Collections, and review, and prevents one Sense from naturally containing equivalent translations such as Spanish `casa`, English `house`, and Ukrainian `дім`.
+Lexync lets a Learner capture words and phrases while browsing, keep the resulting private vocabulary synchronized, and practise it across web and mobile clients. Its original Study Pair model makes the same Learning Language material into separate libraries whenever the Learner uses different Answer Languages. That division complicates onboarding, capture, navigation, Collections, and review, and prevents one Sense from naturally containing equivalent translations such as Spanish `casa`, English `house`, and Ukrainian `дім`.
 
 The current web and extension interfaces also do not express the purple identity of the supplied Lexync logo, and supported lesson adapters do not retain available pronunciation or sentence audio. Product specifications and client tickets still encode the older model inconsistently across web, extension, Android, and future iOS work.
 
@@ -14,7 +14,7 @@ Translations declare their Answer Language inside a Sense. A Sense may contain m
 
 Capture adapters save available pronunciation and sentence audio into learner-private object storage on explicit Save. Audio is optional, never autoplays, and never blocks capture or practice. Existing material and PR #78 review history are migrated without deletion.
 
-Web, extension, Android, and future iOS clients consume one semantic design contract based on the canonical `#00207c` navy of the brand wordmark, its `#611efc` action step, a warm `#df8256` accent, dark ink, white, and sky neutrals. Web and extension are redesigned first in light mode using the project-pinned Impeccable and design-taste skills. Native clients use platform-appropriate adapters to the same semantics.
+The web, extension, and mobile clients consume one semantic design contract based on the canonical `#00207c` navy of the brand wordmark, its `#611efc` action step, a warm `#df8256` accent, dark ink, white, and sky neutrals. Web and extension are redesigned first in light mode using the project-pinned Impeccable and design-taste skills. The mobile app is one Expo application for Android and iPhone, released on Android first, and adapts the same semantics to phone navigation and controls. See ADR 0015.
 
 ## User Stories
 
@@ -62,12 +62,15 @@ Web, extension, Android, and future iOS clients consume one semantic design cont
 42. As a Learner, I want sign-out and account cleanup to remove local cached media, so that private data does not remain on a shared device.
 43. As a Learner, I want the web and extension interfaces to feel like the purple Lexync logo, so that the product has one recognizable identity.
 44. As a Learner, I want extension controls injected into lesson pages to use the same semantic identity, so that capture feels like Lexync.
-45. As a Learner, I want platform-native Android and future iOS interfaces that share Lexync semantics, so that consistency does not erase native usability.
+45. As a Learner, I want the mobile app to share Lexync semantics while following phone conventions, so that consistency does not erase usability.
 46. As a keyboard or assistive-technology user, I want every capture, navigation, playback, and review control to expose clear focus, names, states, and errors, so that I can complete the same workflows.
 47. As a Learner with reduced-motion preferences, I want nonessential motion removed, so that the interface remains comfortable.
 48. As a Learner, I want existing Expressions, Senses, translations, Examples, Collections, suspension state, and review history preserved through migration, so that this redesign costs me no data.
 49. As a Learner, I want legacy duplicate Expressions consolidated conservatively, so that equivalent libraries join without unrelated Senses being merged.
-50. As a future iOS Learner, I want the same language and synchronization contracts documented now, so that the paused client can rejoin without another domain redesign.
+50. As a future iPhone Learner, I want the mobile app kept ready for iPhone while Android ships first, so that it can reach me without a rebuild.
+51. As a mobile Learner, I want to add a word by hand, so that I can keep one I meet away from my computer.
+52. As a mobile Learner, I want my synchronized Library readable offline, so that I can look up my words without a connection.
+53. As a Learner, I want to delete my account from the app and the website, so that I control my private data.
 
 ## Implementation Decisions
 
@@ -93,8 +96,8 @@ Web, extension, Android, and future iOS clients consume one semantic design cont
 - Onboarding asks only for the first Learning Language. Add/remove management lives in Settings; the synchronized selector lives beside the profile in full clients and in a compact extension header.
 - Page-level Study Pair controls are removed as clients adopt the new model.
 - The canonical visual palette starts with brand navy `#00207c`, its action step `#611efc`, a warm `#df8256` accent reserved for atmosphere, dark ink, white, and sky neutrals. Surfaces sit on a blue gradient ground; glass is chrome only and always has an opaque fallback. Initial redesign is light mode. Dark mode is deferred.
-- The project-pinned Impeccable skill guides audit, interaction, accessibility, and platform adaptation. The project-pinned design-taste-frontend skill applies only to web-appropriate visual work. A semantic contract maps into CSS and Jetpack Compose now and SwiftUI later.
-- Supabase remains authoritative. Web and extension use the existing browser synchronization seams; Android uses its native local store and synchronization path; future iOS follows the documented contracts.
+- The project-pinned Impeccable skill guides audit, interaction, accessibility, and platform adaptation. The project-pinned design-taste-frontend skill applies only to web-appropriate visual work. A semantic contract maps into CSS and the mobile app's React Native theme.
+- Supabase remains authoritative. Web and extension use the existing browser synchronization seams; the mobile app uses `supabase-js` and the web API routes, and keeps a local copy of the Library for offline reading. Lessons, Themes, and every edit on mobile need a connection.
 - Portable JSON export describes Learning Languages, Translations with Answer Languages, Collections, audio manifests, Cards, and review history. Import remains separate work.
 
 ## Testing Decisions
@@ -104,8 +107,8 @@ Web, extension, Android, and future iOS clients consume one semantic design cont
 - Playwright exercises onboarding, the synchronized Learning Language selector, multilingual capture, ambiguous Sense selection, mixed-Answer-Language review, audio playback behavior, and responsive/accessibility behavior across web and extension fixtures.
 - Adapter tests use controlled Duolingo and Clozemaster HTML/media fixtures; live third-party pages are not a deterministic test seam.
 - Domain tests prove normalization, Preferred Answer Language selection and tie-breaking, Card identity, session boundaries, and migration mappings.
-- Android emulator instrumentation covers synchronized language switching, library/session scoping, offline review queues, private audio playback, and semantic design adaptation.
-- Future iOS XCUITest scenarios mirror the same user-visible contracts when iOS delivery resumes; they do not block current CI.
+- Maestro flows on an Android emulator run on each pull request and cover sign-in, language switching, Library scoping and offline reading, adding and editing words, Lessons, Themes, and audio playback.
+- The same Maestro flows run on iPhone before iPhone releases, once that delivery starts; they do not block current CI.
 - Existing landing, authentication, extension capture, account snapshot, ownership-policy, vocabulary management, and Review tests are extended rather than replaced.
 - Accessibility acceptance includes keyboard completion, visible focus, semantic names and states, error association, status announcements, contrast, text scaling, touch targets, and reduced motion.
 - Destructive journeys verify retained or removed data, not merely confirmation-dialog presentation.
@@ -123,7 +126,9 @@ Web, extension, Android, and future iOS clients consume one semantic design cont
 - Import and import-specific conflict resolution.
 - Paid subscriptions, social authentication, and administrative invitation systems.
 - Firefox and Safari extension delivery in the first release.
-- Active iOS implementation while the iPhone roadmap remains paused.
+- The iPhone release until there is an Apple Developer account.
+- Mobile capture from other apps through the share sheet or text selection.
+- Offline Lessons on mobile.
 
 ## Further Notes
 
