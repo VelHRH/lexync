@@ -249,7 +249,7 @@ test('a Learner copies a Theme word to an ordinary Library and a duplicate copy 
   await entry(page, 'maleta').locator('summary').click();
   await entry(page, 'maleta').getByRole('button', { name: 'Copy maleta', exact: true }).click();
   const copyDialog = page.getByRole('dialog', { name: 'Copy “maleta”' });
-  await expect(copyDialog).toContainText('The copy joins no Collection and starts without progress.');
+  await expect(copyDialog).toContainText('The copy starts without progress, and in no Collection unless you choose one.');
   await expect(copyDialog).toContainText('Examples stay shared');
   await expect(copyDialog.getByRole('radio')).toHaveCount(1);
   await copyDialog.getByRole('button', { name: 'Copy Vocabulary Entry' }).click();
